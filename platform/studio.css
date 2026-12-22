@@ -1,0 +1,276 @@
+/* UStorE studio skin: the landing page's visual language for the cabinet, the admin panel and the Mini App.
+   Loaded after platform.css. platform.css keeps the layout; this file sets the look. */
+
+:root {
+  --c-bg: #f4f8ff; --c-bg-2: #f8fbff; --c-page-bg: #f4f8ff; --c-surface: #fff; --c-surface-elevated: #fff;
+  --c-primary: #1f5ce6; --c-primary-hover: #1a4fd0; --c-primary-active: #1440b4; --c-primary-soft: #e6efff; --c-primary-softer: #f2f7ff; --c-primary-border: #b9cdfa;
+  --c-text: #0a1b4a; --c-heading: #0a1b4a; --c-text-secondary: #3b4870; --c-text-muted: #525f7a; --c-text-disabled: #9aa3bb;
+  --c-border: #dfe7f7; --c-border-soft: #ebf0fb; --c-border-strong: #c3d0ee;
+  --c-info-text: #1745c4; --c-info-bg: #e6efff; --c-info-border: #b9cdfa;
+  --r-sm: 10px; --r-input: 14px; --r-btn: 15px; --r-card-sm: 18px; --r-card: 24px; --r-hero: 28px; --r-modal: 28px;
+  --sh-sm: 0 2px 6px rgba(10, 27, 74, .06);
+  --sh-card: 0 10px 30px rgba(10, 27, 74, .07), 0 2px 6px rgba(10, 27, 74, .04);
+  --sh-elevated: 0 22px 44px rgba(29, 83, 230, .16);
+  --sh-modal: 0 30px 70px rgba(10, 27, 74, .28);
+  --vv: linear-gradient(115deg, #4a52e0, #1f6fe8, #0b88d6, #2a5ee8, #6050e0);
+  --lively: linear-gradient(120deg, #3730c8 0%, #1f5ce6 26%, #0a8fd6 50%, #0a9fbb 70%, #2a5ee8 86%, #4a3fd0 100%);
+  --plat-header-h: 70px;
+  --st-side-w: 264px;
+}
+body, body.plat-user-mode, body.plat-admin-mode {
+  --u-bg: #f4f8ff; --u-card: #fff; --u-text: #0a1b4a; --u-muted: #525f7a; --u-border: #dfe7f7; --u-blue: #1f5ce6; --u-blue-soft: #e6efff;
+  --plat2-bg: #f4f8ff; --plat2-card: #fff; --plat2-primary: #1f5ce6; --plat2-primary-pressed: #1a4fd0; --plat2-primary-soft: #e6efff;
+  --plat2-title: #0a1b4a; --plat2-text: #0a1b4a; --plat2-muted: #525f7a; --plat2-border: #dfe7f7;
+}
+
+html { background: #f4f8ff; }
+body, body.plat-user-mode, body.plat-admin-mode {
+  background: transparent; color: #0a1b4a;
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+button, input, select, textarea { font-family: inherit; }
+#app { position: relative; z-index: 1; background: transparent; }
+h1, h2, h3, h4, .plat-page-title { letter-spacing: -.02em; }
+
+/* Moving light behind every page. */
+.st-aurora { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.st-aurora i { position: absolute; border-radius: 50%; }
+.st-aurora .a { width: 680px; height: 680px; left: -14%; top: -24%; background: radial-gradient(circle, rgba(58, 225, 255, .44), transparent 66%); animation: st-drift1 18s ease-in-out infinite alternate; }
+.st-aurora .b { width: 620px; height: 620px; right: -12%; top: -14%; background: radial-gradient(circle, rgba(56, 99, 224, .34), transparent 66%); animation: st-drift2 22s ease-in-out infinite alternate; }
+.st-aurora .c { width: 560px; height: 560px; right: 18%; bottom: -30%; background: radial-gradient(circle, rgba(96, 80, 224, .22), transparent 66%); animation: st-drift1 26s ease-in-out infinite alternate-reverse; }
+.st-aurora .d { width: 500px; height: 500px; left: 24%; top: 40%; background: radial-gradient(circle, rgba(125, 252, 234, .3), transparent 66%); animation: st-drift2 20s ease-in-out infinite alternate-reverse; }
+@keyframes st-drift1 { to { transform: translate(120px, 80px) scale(1.14); } }
+@keyframes st-drift2 { to { transform: translate(-130px, 100px) scale(.92); } }
+@keyframes st-shift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+@keyframes st-in { from { opacity: 0; transform: translateY(18px); } }
+@keyframes st-float { from { transform: translateY(-3px); } to { transform: translateY(5px); } }
+@keyframes st-wave { to { background-position-x: -640px; } }
+
+/* A page slides its blocks in once, when you arrive on it. */
+#app.st-enter .plat-content > *, #app.st-enter .plat-page-body > * { animation: st-in .5s cubic-bezier(.2, .9, .3, 1) backwards; }
+#app.st-enter .plat-content > :nth-child(2), #app.st-enter .plat-page-body > :nth-child(2) { animation-delay: .07s; }
+#app.st-enter .plat-content > :nth-child(3), #app.st-enter .plat-page-body > :nth-child(3) { animation-delay: .14s; }
+#app.st-enter .plat-content > :nth-child(4), #app.st-enter .plat-page-body > :nth-child(4) { animation-delay: .21s; }
+#app.st-enter .plat-content > :nth-child(n+5), #app.st-enter .plat-page-body > :nth-child(n+5) { animation-delay: .28s; }
+
+/* ---- header ---- */
+.plat-header, .plat-admin-mode .plat-header {
+  border: 0; background: rgba(255, 255, 255, .8); color: #0a1b4a;
+  box-shadow: 0 8px 30px rgba(10, 27, 74, .08);
+  -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3);
+}
+.plat-header-title { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 800; letter-spacing: -.03em; color: #0a1b4a; }
+.plat-header-title::before, .st-logo b { content: ""; width: 30px; height: 36px; flex: none; background: url("./ustore-mark.png") center / contain no-repeat; filter: drop-shadow(0 6px 10px rgba(31, 111, 224, .25)); }
+.plat-header-btn, .plat-page-header-btn {
+  border: 1px solid #dfe7f7; border-radius: 14px; background: #fff; color: #0a1b4a;
+  box-shadow: var(--sh-sm); transition: transform .25s cubic-bezier(.2, .9, .3, 1.4), box-shadow .25s;
+}
+.plat-header-btn:hover, .plat-page-header-btn:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(29, 83, 230, .18); }
+#plat-person-btn { border: 0; border-radius: 50%; color: #fff; background: linear-gradient(135deg, #3ae1ff, #1f5ce6); }
+
+/* ---- bottom navigation (Telegram) ---- */
+.plat-bottom-nav, .plat-admin-mode .plat-bottom-nav {
+  left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-width: 500px; margin-inline: auto; gap: 2px; padding: 6px;
+  border: 1px solid #fff; border-radius: 26px; background: rgba(255, 255, 255, .92);
+  box-shadow: 0 14px 34px rgba(29, 83, 230, .24), 0 2px 8px rgba(10, 27, 74, .08);
+  -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+}
+.plat-nav-btn { border-radius: 20px; color: #525f7a; transition: transform .3s cubic-bezier(.2, .9, .3, 1.6), color .2s; }
+.plat-nav-btn:active { transform: scale(.94); }
+.plat-nav-btn.active, .plat-admin-mode .plat-nav-btn.active { color: #fff; background: var(--vv); background-size: 300% 300%; animation: st-shift 8s ease-in-out infinite; box-shadow: 0 8px 18px rgba(29, 83, 230, .36); }
+.plat-nav-btn.active .plat-nav-icon { animation: st-float 2.4s ease-in-out infinite alternate; }
+
+/* ---- full pages ---- */
+.plat-page {
+  background:
+    radial-gradient(60% 46% at 100% 0, rgba(58, 225, 255, .3), transparent 70%),
+    radial-gradient(50% 40% at 0 12%, rgba(96, 80, 224, .16), transparent 70%),
+    radial-gradient(60% 40% at 60% 100%, rgba(125, 252, 234, .22), transparent 70%),
+    #f4f8ff;
+}
+.plat-page-header { border: 0; background: rgba(255, 255, 255, .8); box-shadow: 0 8px 26px rgba(10, 27, 74, .07); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.plat-page-header-title { font-size: 17px; font-weight: 800; color: #0a1b4a; }
+.plat-page-title { font-size: clamp(22px, 3vw, 30px); }
+
+/* ---- buttons ---- */
+:is(#app, body) button.primary, :is(#app, body) a.primary, :is(#app, body) button.secondary, :is(#app, body) a.secondary, :is(#app, body) button.danger {
+  border-radius: 15px; font-weight: 700;
+  transition: transform .25s cubic-bezier(.2, .9, .3, 1.4), box-shadow .25s, background-color .2s;
+}
+:is(#app, body) button.primary, :is(#app, body) a.primary, :is(#app, body) .plat-shop-pro-actions a.primary {
+  border: 0; color: #fff; background: var(--vv); background-size: 300% 300%; animation: st-shift 10s ease-in-out infinite;
+  box-shadow: 0 12px 24px rgba(29, 83, 230, .32), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+:is(#app, body) button.primary:hover, :is(#app, body) a.primary:hover { border: 0; color: #fff; background: var(--vv); background-size: 300% 300%; transform: translateY(-3px); box-shadow: 0 18px 32px rgba(29, 83, 230, .42); }
+:is(#app, body) button.primary:active, :is(#app, body) a.primary:active { transform: scale(.97); background: var(--vv); background-size: 300% 300%; }
+:is(#app, body) button.primary:disabled { animation: none; transform: none; box-shadow: none; filter: saturate(.5); opacity: .6; }
+:is(#app, body) button.secondary, :is(#app, body) a.secondary { border: 1.5px solid #dfe7f7; background: #fff; color: #0a1b4a; box-shadow: var(--sh-sm); }
+:is(#app, body) button.secondary:hover, :is(#app, body) a.secondary:hover { border-color: #9db8f5; background: #fff; transform: translateY(-3px); box-shadow: 0 12px 24px rgba(29, 83, 230, .14); }
+.plat-small-btn { border-radius: 12px; }
+
+/* ---- cards ---- */
+.card, .plat-shop-list-card, .plat-user-mode .plat-shop-list-card, .plat-shop-detail-hero, .plat-shop-detail-card,
+.plat-shop-detail-hero-pro, .plat-checkout-plan, .plat-credential-card, .plat-profile-hero, .plat-profile-list,
+.plat-guide-card, .plat-benefit-card, .plat-sub-card, .plat-admin-shop-card, .plat-admin-request-card, .plat-my-request-card,
+.plat-admin-kpi-card, .plat-admin-action-card, .plat-analytics-card, .plat-payment-card, .plat-service-card, .plat-tariff-card,
+.plat-user-mode .plat-pricing-card, .plat-faq-card, .plat-help-primary-card, .plat-admin-owner-card, .plat-admin-tariff-card,
+.plat-payment-method-card, .plat-notification-template-card, .plat-dashboard-shop-card {
+  border: 1px solid #e3eafa; border-radius: 24px; background-color: rgba(255, 255, 255, .92); box-shadow: var(--sh-card);
+}
+.plat-shop-list-card, .plat-user-mode .plat-shop-list-card, .plat-admin-shop-card, .plat-admin-request-card, .plat-my-request-card,
+.plat-admin-kpi-card, .plat-admin-action-card, .plat-admin-owner-card, .plat-dashboard-shop-card {
+  transition: transform .35s cubic-bezier(.2, .9, .3, 1.2), box-shadow .35s, border-color .2s;
+}
+.plat-shop-list-card:hover, .plat-user-mode .plat-shop-list-card:hover, .plat-admin-shop-card:hover, .plat-admin-request-card:hover,
+.plat-my-request-card:hover, .plat-admin-kpi-card:hover, .plat-admin-action-card:hover, .plat-admin-owner-card:hover {
+  transform: translateY(-4px); border-color: #b9cdfa; box-shadow: var(--sh-elevated);
+}
+.plat-shop-list-status, .plat-mini-row { border-radius: 16px; }
+
+/* ---- forms ---- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea {
+  border-radius: 14px; border: 1.5px solid #dfe7f7; background-color: #fff; color: #0a1b4a; transition: border-color .2s, box-shadow .2s;
+}
+input:focus, select:focus, textarea:focus { outline: 0; border-color: #1f5ce6; box-shadow: 0 0 0 4px rgba(58, 225, 255, .28); }
+input[type="checkbox"], input[type="radio"] { accent-color: #1f5ce6; }
+button:focus-visible, a:focus-visible { outline: 3px solid #3ae1ff; outline-offset: 2px; }
+.plat-upload-zone, .plat-category-icon-drop { border-radius: 20px; border: 2px dashed #b9cdfa; background: rgba(255, 255, 255, .7); }
+
+/* ---- pills and tabs ---- */
+.status-pill, .plan-pill, .plat-request-status-pill { border-radius: 99px; font-weight: 800; }
+.plat-filter-btn, .plat-billing-opt, .plat-target-shop-card { border-radius: 99px; }
+.plat-filter-btn.active, .plat-filter-btn.is-active, .plat-billing-opt.active,
+.plat-admin-segment button.active, .plat-admin-period-switch button.active, .plat-support-view-tabs button.active, .plat-admin-quick-tabs button.active,
+.plat-user-mode .plat-pricing-period-toggle .plat-billing-opt.active {
+  color: #fff; border-color: transparent; background: var(--vv); background-size: 300% 300%; animation: st-shift 10s ease-in-out infinite; box-shadow: 0 8px 18px rgba(29, 83, 230, .3);
+}
+
+/* ---- the marketing hero, KPI banner and highlighted plan share the landing page's lively band ---- */
+.plat-landing-hero, .plat-dashboard-focus, .plat-admin-action-required, .plat-guide-hero, .plat-support-hero, .plat-target-hero {
+  position: relative; isolation: isolate; overflow: hidden; border: 0; border-radius: 30px; color: #fff;
+  background: var(--lively); background-size: 260% 260%; animation: st-shift 11s ease-in-out infinite;
+  box-shadow: 0 24px 50px rgba(29, 83, 230, .28);
+}
+.plat-landing-hero::after, .plat-dashboard-focus::after, .plat-guide-hero::after, .plat-support-hero::after, .plat-target-hero::after {
+  content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 74px; opacity: .9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 74' preserveAspectRatio='none'%3E%3Cpath d='M0 37C106 8 214 8 320 37S534 66 640 37V74H0Z' fill='%23ffffff' fill-opacity='.12'/%3E%3C/svg%3E") repeat-x 0 100% / 640px 74px;
+  animation: st-wave 9s linear infinite;
+}
+.plat-landing-hero::before, .plat-dashboard-focus::before, .plat-guide-hero::before, .plat-support-hero::before, .plat-target-hero::before {
+  content: ""; position: absolute; z-index: -1; width: 340px; height: 340px; right: -90px; top: -140px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(130, 240, 255, .7), transparent 68%); animation: st-drift2 13s ease-in-out infinite alternate;
+}
+.plat-landing-hero :is(h1, h2, h3, p, b, strong, small), .plat-dashboard-focus :is(h1, h2, h3, p, b, strong, small, span),
+.plat-guide-hero :is(h1, h2, h3, p, b, strong, small), .plat-support-hero :is(h1, h2, h3, p, b, strong, small), .plat-target-hero :is(h1, h2, h3, p, b, strong, small),
+.plat-admin-action-required > :is(h2, h3, p) { color: #fff; }
+.plat-landing-hero .plat-eyebrow, .plat-dashboard-focus .plat-dashboard-eyebrow { border-color: rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .16); color: #fff; }
+:is(#app, body) .plat-landing-hero .primary, :is(#app, body) .plat-dashboard-focus .primary, :is(#app, body) .plat-guide-hero .primary, :is(#app, body) .plat-support-hero .primary, :is(#app, body) .plat-target-hero .primary {
+  background: #fff; color: #0f33a8; animation: none; box-shadow: 0 12px 24px rgba(10, 27, 74, .22);
+}
+.plat-admin-action-required { padding: 20px; margin-bottom: 18px; }
+.plat-admin-action-required > h2 { font-size: 18px; margin: 0 0 14px; }
+.plat-admin-action-required .plat-admin-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 900px) { .plat-admin-action-required .plat-admin-action-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.plat-admin-action-required .plat-admin-action-card { border: 0; border-radius: 20px; }
+/* glass tiles and pills on the band */
+.plat-dashboard-focus .plat-dashboard-kpis > div { background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3); border-radius: 20px; }
+.plat-dashboard-focus .plat-dashboard-kpis > div > span { background: rgba(255, 255, 255, .2); color: #fff; border-radius: 12px; }
+.plat-dashboard-focus .plat-dashboard-kpis em { color: #d6f6ff; }
+.plat-dashboard-focus .status-pill, .plat-dashboard-focus .status-pill * { background: #fff; color: #0f33a8; }
+:is(#app, body) .plat-landing-hero .secondary, :is(#app, body) .plat-dashboard-focus .secondary { border-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .14); color: #fff; }
+body .plat-landing-hero.plat-landing-hero--solo { grid-template-columns: 1fr; }
+:is(#app, body) .plat-dashboard-focus .plat-dashboard-focus-actions button, :is(#app, body) .plat-dashboard-focus .plat-dashboard-focus-actions a, :is(#app, body) .plat-dashboard-focus .plat-dashboard-open-shop { border: 0; background: #fff; color: #0f33a8; animation: none; box-shadow: 0 12px 24px rgba(10, 27, 74, .22); }
+
+.plat-user-mode .plat-pricing-card.is-recommended, .plat-user-mode .plat-pricing-card.selected, .plat-tariff-card.is-recommended, .plat-tariff-card.is-selected {
+  border: 2px solid #1f5ce6; background: linear-gradient(170deg, #eef4ff, #fff 62%); box-shadow: 0 24px 46px rgba(29, 83, 230, .22);
+}
+.plat-plan-choice.is-selected, .plat-payment-method-choice.is-selected, .plat-service-card.is-selected { border-color: #1f5ce6; box-shadow: 0 0 0 4px rgba(58, 225, 255, .3); }
+
+/* ---- sheets, popovers, toasts ---- */
+.plat-role-popover { border-radius: 18px; border-color: #e3eafa; box-shadow: var(--sh-elevated); }
+.plat-payment-modal, .plat-confirm-sheet { border-radius: 28px; box-shadow: var(--sh-modal); }
+.plat-boot-state { font-family: inherit; }
+.plat-admin-shop-table-wrap { border-radius: 24px; border: 1px solid #e3eafa; background: #fff; box-shadow: var(--sh-card); }
+.plat-admin-shop-table tbody tr { transition: background-color .2s; }
+.plat-admin-shop-table tbody tr:hover { background: #f2f7ff; }
+
+/* narrow phones: let the checkout column shrink and only the current step keep its name */
+.plat-service-checkout-main, .plat-service-checkout-summary { grid-template-columns: minmax(0, 1fr); }
+.plat-stepper-pro { min-width: 0; }
+@media (max-width: 480px) { .plat-stepper-pro .plat-step:not(.active):not(.is-active):not(.current) .plat-step-label { display: none; } }
+
+/* ---- web cabinet: side menu (desktop) and burger drawer (phone) ---- */
+.st-side, .st-scrim, .st-burger { display: none; }
+
+body.ustore-browser-mode #app { background: transparent; }
+body.ustore-browser-mode .plat-bottom-nav { display: none !important; }
+body.ustore-browser-mode .st-side {
+  position: fixed; z-index: 70; top: 14px; bottom: 14px; left: 14px; width: var(--st-side-w);
+  display: flex; flex-direction: column; gap: 6px; padding: 18px 14px; overflow-y: auto;
+  border-radius: 28px; background: rgba(255, 255, 255, .94); border: 1px solid #fff; box-shadow: 0 18px 46px rgba(29, 83, 230, .14);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+}
+.st-logo { display: flex; align-items: center; gap: 10px; padding: 2px 8px 14px; border: 0; background: none; font-size: 21px; font-weight: 800; letter-spacing: -.03em; color: #0a1b4a; cursor: pointer; }
+.st-logo b { width: 34px; height: 41px; }
+.st-logo small { padding: 2px 9px; border-radius: 99px; background: #e6efff; color: #1745c4; font-size: 11px; font-weight: 800; letter-spacing: 0; }
+.st-nav { display: flex; flex-direction: column; gap: 4px; }
+.st-grp { padding: 14px 12px 4px; font-size: 12px; font-weight: 700; color: #525f7a; }
+.st-nv {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 10px 14px;
+  border: 0; border-radius: 15px; background: transparent; color: #525f7a; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer;
+  transition: transform .25s cubic-bezier(.2, .9, .3, 1.5), background-color .2s, color .2s;
+}
+.st-nv:hover { transform: translateX(4px); background: rgba(31, 92, 230, .08); color: #0a1b4a; }
+.st-nv svg { flex: none; }
+.st-nv span { flex: 1; }
+.st-nv em { padding: 1px 8px; border-radius: 99px; background: #70f1fb; color: #05282e; font-size: 12px; font-style: normal; font-weight: 800; }
+.st-nv.active { color: #fff; background: var(--vv); background-size: 300% 300%; animation: st-shift 10s ease-in-out infinite; box-shadow: 0 10px 22px rgba(29, 83, 230, .35); }
+.st-who { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 12px; border-radius: 18px; background: #f0f5ff; }
+.st-who i { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: linear-gradient(135deg, #3ae1ff, #1f5ce6); color: #fff; font-style: normal; font-weight: 800; }
+.st-who div { min-width: 0; }
+.st-who b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.st-who small { color: #525f7a; font-size: 12.5px; }
+
+@media (min-width: 1024px) {
+  body.ustore-browser-mode #app { padding-left: calc(var(--st-side-w) + 28px); }
+  body.ustore-browser-mode .plat-header {
+    position: sticky; top: 0; margin: 0 24px; padding: 14px 14px 12px 20px; height: auto; min-height: var(--plat-header-h); border-radius: 0 0 24px 24px;
+  }
+  body.ustore-browser-mode .plat-header-title { flex: 1; }
+  body.ustore-browser-mode .plat-header-title::before { display: none; }
+  body.ustore-browser-mode .plat-content, body.ustore-browser-mode.plat-admin-mode .plat-content { width: calc(100% - 48px); max-width: 1180px !important; padding-top: 22px !important; }
+  body.ustore-browser-mode .plat-page { left: calc(var(--st-side-w) + 28px); }
+  body.ustore-browser-mode .plat-page-header { margin: 0 24px; padding-block: 14px 12px; border-radius: 0 0 24px 24px; }
+  /* One title bar at a time: an open page brings its own. */
+  body.ustore-browser-mode.st-page-open .plat-header { visibility: hidden; }
+  body.ustore-browser-mode.st-page-open .plat-page { top: 0; }
+  body.ustore-browser-mode .plat-page-body, body.ustore-browser-mode.plat-admin-mode .plat-page-body { width: calc(100% - 48px); max-width: 960px !important; padding-block: 22px 40px; }
+  body.ustore-browser-mode.plat-support-desktop-split .plat-content { max-width: 360px !important; width: 360px; margin: 0; padding-inline: 20px !important; }
+  body.ustore-browser-mode.plat-support-desktop-split .plat-page { left: calc(var(--st-side-w) + 28px + 360px); }
+  body.ustore-browser-mode.plat-support-desktop-split:not(.st-page-open) #app::after { content: "Javob berish uchun chapdan suhbatni tanlang"; position: fixed; top: 50%; left: calc(var(--st-side-w) + 28px + 360px); right: 0; padding: 0 24px; text-align: center; color: #525f7a; font-weight: 700; }
+}
+@media (max-width: 1023px) {
+  body.ustore-browser-mode .plat-header { gap: 10px; padding-inline: 12px; }
+  body.ustore-browser-mode .plat-header-title { flex: 1; min-width: 0; font-size: 17px; white-space: nowrap; }
+  body.ustore-browser-mode .st-burger {
+    flex: none; display: grid; place-items: center; align-content: center; gap: 5px; width: 44px; height: 44px; padding: 0;
+    border: 1px solid #dfe7f7; border-radius: 14px; background: #fff; cursor: pointer;
+  }
+  .st-burger i { display: block; width: 20px; height: 2.5px; border-radius: 3px; background: #0a1b4a; transition: transform .35s cubic-bezier(.2, .9, .3, 1.3), opacity .2s; }
+  body.st-menu-open .st-burger i:nth-child(1) { transform: translateY(7.5px) rotate(45deg); }
+  body.st-menu-open .st-burger i:nth-child(2) { opacity: 0; }
+  body.st-menu-open .st-burger i:nth-child(3) { transform: translateY(-7.5px) rotate(-45deg); }
+  body.ustore-browser-mode .st-side {
+    top: calc(var(--plat-header-h) + 8px); bottom: 10px; left: 10px; width: min(300px, calc(100% - 20px));
+    visibility: hidden; transform: translateX(-112%); transition: transform .4s cubic-bezier(.2, .9, .3, 1.1), visibility 0s .4s;
+  }
+  body.ustore-browser-mode .st-side .st-logo { display: none; }
+  body.ustore-browser-mode .st-side.is-open { visibility: visible; transform: none; transition: transform .4s cubic-bezier(.2, .9, .3, 1.1); }
+  body.ustore-browser-mode.st-menu-open .st-scrim { display: block; position: fixed; z-index: 65; top: var(--plat-header-h); right: 0; bottom: 0; left: 0; border: 0; padding: 0; background: rgba(10, 27, 74, .38); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+  body.ustore-browser-mode .plat-content, body.ustore-browser-mode.plat-admin-mode .plat-content { width: 100%; box-sizing: border-box; padding: 18px 14px 40px !important; }
+  body.ustore-browser-mode .plat-page-body, body.ustore-browser-mode.plat-admin-mode .plat-page-body { width: 100%; min-width: 0; box-sizing: border-box; padding-inline: 14px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

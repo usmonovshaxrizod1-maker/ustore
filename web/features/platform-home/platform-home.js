@@ -1,5 +1,5 @@
 import { createStatePanel } from '../../components/ui.js';
-import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261222live1';
+import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261223a';
 
 function getDocument(documentRef) {
   const doc = documentRef ?? globalThis.document;
@@ -158,6 +158,8 @@ function startLandingEffects(root) {
     if (glow) on(globalThis, 'pointermove', (e) => { if (globalThis.scrollY < 900) glow.style.transform = `translate(${e.clientX - 210}px,${e.clientY + globalThis.scrollY - 210}px)`; }, { passive: true });
   }
 
+  startDock(root, on, cleanups);
+
   for (const card of root.querySelectorAll('.card')) {
     on(card, 'pointermove', (e) => {
       const r = card.getBoundingClientRect();
@@ -166,6 +168,60 @@ function startLandingEffects(root) {
     });
   }
   return () => cleanups.forEach((fn) => fn());
+}
+
+const clamp01 = (n) => Math.max(0, Math.min(1, n));
+
+// The floating section menu: its parcel rides the dashed route to wherever the reader is.
+function startDock(root, on, cleanups) {
+  const dock = root.querySelector('[data-pl="dock"]');
+  if (!dock || typeof globalThis.requestAnimationFrame !== 'function') return;
+  const links = [...dock.querySelectorAll('a')];
+  const sections = links.map((link) => root.querySelector(link.getAttribute('href')));
+  let frame = 0;
+  const place = () => {
+    frame = 0;
+    const y = globalThis.scrollY || 0, view = globalThis.innerHeight || 800;
+    // Where the page rests after a click on each stop (matches scroll-margin-top).
+    const stops = sections.map((section) => (section ? section.getBoundingClientRect().top + y - 100 : Infinity));
+    const centers = links.map((link) => link.offsetLeft + link.offsetWidth / 2);
+    const last = links.length - 1;
+    let passed = -1, active = -1;
+    stops.forEach((top, i) => { if (y >= top) passed = i; if (y >= top - view * 0.3) active = i; });
+    if (y + view >= globalThis.document.documentElement.scrollHeight - 4) passed = active = last;
+    let x;
+    if (passed < 0) x = 18 + (centers[0] - 18) * clamp01(y / Math.max(1, stops[0]));
+    else if (passed === last) x = centers[last];
+    else x = centers[passed] + (centers[passed + 1] - centers[passed]) * clamp01((y - stops[passed]) / Math.max(1, stops[passed + 1] - stops[passed]));
+    dock.style.setProperty('--x', `${x}px`);
+    dock.style.setProperty('--w', `${Math.max(0, x - 18)}px`);
+    links.forEach((link, i) => { if (i === active) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current'); });
+  };
+  const schedule = () => { if (!frame) frame = globalThis.requestAnimationFrame(place); };
+  on(globalThis, 'scroll', schedule, { passive: true });
+  on(globalThis, 'resize', schedule);
+  schedule();
+  cleanups.push(() => globalThis.cancelAnimationFrame(frame));
+}
+
+function replayClass(element, name) {
+  if (!element?.classList) return;
+  element.classList.remove(name);
+  void element.offsetWidth; // restart the CSS animation
+  element.classList.add(name);
+  setTimeout(() => element.classList.remove(name), 1400);
+}
+
+// "#section" links scroll inside the page; the address is updated without asking the router to re-render.
+function goToSection(page, anchor, event) {
+  const id = String(anchor.getAttribute?.('href') || '').slice(1);
+  const target = id === 'platform-top' ? page : page.querySelector?.(`#${id}`);
+  if (!target?.scrollIntoView) return;
+  event.preventDefault?.();
+  target.scrollIntoView({ behavior: prefersCalm() ? 'auto' : 'smooth', block: 'start' });
+  globalThis.history?.replaceState?.(globalThis.history.state, '', `#${id}`);
+  replayClass(target, 'is-arrived');
+  replayClass(page.querySelector?.('.dock .parcel'), 'hop');
 }
 
 function createTariffCard(tariff, { doc, onChoosePlan, billingPeriod = 'monthly', previousPrice = null }) {
@@ -275,12 +331,21 @@ export function createPlatformHomeView({ controller, state = controller?.getStat
   // CTA buttons in the static markup are plain data-act hooks: one delegated listener instead of one per button.
   page.addEventListener('click', (event) => {
     const hook = event.target?.closest?.('[data-act]');
-    if (!hook) return;
+    if (!hook) {
+      const anchor = event.target?.closest?.('a[href^="#"]');
+      if (anchor) goToSection(page, anchor, event);
+      return;
+    }
     if (hook.dataset.act === 'new-shop') onLogin?.({ intent: 'new-shop' });
     else if (hook.dataset.act === 'login') onLogin?.();
   });
 
   const stopEffects = doc === globalThis.document && page.querySelector ? startLandingEffects(page) : () => {};
+  // A shared link such as ustr.uz/#platform-pricing: scroll once the tariffs have settled the page height.
+  const wanted = String(globalThis.location?.hash || '');
+  if (/^#platform-[a-z]+$/.test(wanted) && (state.status === 'ready' || state.status === 'error')) {
+    globalThis.requestAnimationFrame?.(() => page.querySelector?.(wanted)?.scrollIntoView?.({ block: 'start' }));
+  }
   return { element: page, destroy: stopEffects };
 }
 

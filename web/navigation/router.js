@@ -101,7 +101,16 @@ export function createRouter(options = {}) {
     return emit(reason);
   };
 
-  const onPopState = () => read('popstate');
+  // A "#section" link only moves within the current page. Re-rendering the route
+  // for it would rebuild the page and throw the visitor back to the top.
+  const onPopState = () => {
+    const next = matchRoute(currentTarget(windowRef, previewBase));
+    if (next.pathname === state.pathname && next.search === state.search && next.hash !== state.hash) {
+      state = next;
+      return state;
+    }
+    return read('popstate');
+  };
   const onHashChange = () => read('hashchange');
   const hrefFor = (target) => previewBase
     ? `${previewBase}${windowRef.location.search || ''}#${target}`

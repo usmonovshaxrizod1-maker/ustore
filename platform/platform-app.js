@@ -25,6 +25,8 @@
   let platformWelcome = null;
   let tg = browserBridge ? null : window.Telegram?.WebApp || null;
   let browserPlatformActor = null;
+  let studioMenuOpen = false;
+  let lastStudioView = '';
   if (tg) tg.expand();
 
   if (!window.APP_CONFIG) {
@@ -668,6 +670,7 @@
     // USER visual refinements are scoped on <body>; admin styling stays untouched.
     document.body.classList.toggle('plat-user-mode', !isAdminMode);
     document.body.classList.toggle('plat-admin-mode', isAdminMode);
+    document.body.classList.toggle('st-page-open', !!activePage);
     // Platform 2.0, Completion pass (2.8-band): >=1024px'da Support
     // master/detail (ro'yxat + suhbat yonma-yon). Mobil xatti-harakat
     // (ro'yxat tab -> to'liq-ekran suhbat sahifasi) BUTUNLAY o'zgarmadi —
@@ -824,6 +827,10 @@
     // render (data finished loading, a poll, a click) on the SAME page, so
     // the slide-in animation must not replay.
     suppressPageOpenAnimation = preserve;
+    // Blocks slide in only on arriving at a page, not on background re-renders of it.
+    const view = `${isAdminMode}:${currentTab}:${activePage || ''}:${loading}`;
+    document.getElementById('app')?.classList?.toggle('st-enter', view !== lastStudioView);
+    if (view !== lastStudioView) { lastStudioView = view; if (studioMenuOpen) toggleStudioMenu(false); }
     renderNow();
     try { initTariffCarousels(); } catch (_) {}
     if (snapshot) restorePlatformUiState(snapshot);
@@ -838,9 +845,10 @@
 
   function renderChrome(bodyHtml) {
     return `
+      ${browserBridge ? renderStudioSide() : ''}
       <div class="plat-header">
-        <div class="plat-header-title">${isAdminMode ? 'UStorE Admin' : 'UStorE'}</div>
-        ${browserBridge ? renderDesktopNav() : ''}
+        ${browserBridge ? `<button type="button" id="st-burger" class="st-burger" aria-label="Menyu" aria-controls="st-side" aria-expanded="${studioMenuOpen}" onclick="toggleStudioMenu()"><i></i><i></i><i></i></button>` : ''}
+        <div class="plat-header-title">${browserBridge ? (activePage ? 'UStorE' : isAdminMode && currentTab === 'shops' ? 'Do‘konlar' : STUDIO_TITLES[currentTab] || 'UStorE') : isAdminMode ? 'UStorE Admin' : 'UStorE'}</div>
         <div class="plat-header-actions">
           ${!isAdminMode ? `<button class="plat-header-btn plat-header-notice-btn" onclick="openOwnerNotifications()" aria-label="Bildirishnomalar" title="Bildirishnomalar">${pIcon('bell',18)}${ownerNotifications.filter((n)=>!n.readAt).length ? `<em>${Math.min(9,ownerNotifications.filter((n)=>!n.readAt).length)}${ownerNotifications.filter((n)=>!n.readAt).length>9?'+':''}</em>` : ''}</button>` : ''}
           ${!isAdminMode ? `<button class="plat-header-btn plat-header-request-btn" onclick="openMyRequests()" aria-label="Arizalarim">${pIcon('inbox',17)}${myRequests.filter((r)=>r.status==='NEW').length ? `<em>${Math.min(9,myRequests.filter((r)=>r.status==='NEW').length)}${myRequests.filter((r)=>r.status==='NEW').length>9?'+':''}</em>` : ''}</button>` : ''}
@@ -884,12 +892,36 @@
       </nav>`;
   }
 
-  function renderDesktopNav() {
+  // Web cabinet navigation: a side menu on wide screens, a burger drawer on phones.
+  // (Telegram keeps the bottom navigation above.)
+  function toggleStudioMenu(open) {
+    studioMenuOpen = typeof open === 'boolean' ? open : !studioMenuOpen;
+    document.getElementById('st-side')?.classList.toggle('is-open', studioMenuOpen);
+    document.body.classList.toggle('st-menu-open', studioMenuOpen);
+    document.getElementById('st-burger')?.setAttribute('aria-expanded', String(studioMenuOpen));
+  }
+  const STUDIO_TITLES = { home: 'Bosh sahifa', shops: 'Do‘konlarim', subscription: 'To‘lovlar', help: 'Yordam', profile: 'Profil', dashboard: 'Dashboard', requests: 'Arizalar', support: 'Support', settings: 'Sozlamalar' };
+  function renderStudioSide() {
     const tabs = isAdminMode
       ? [['dashboard','dashboard','Dashboard'],['requests','inbox','Arizalar'],['shops','shop','Do‘konlar'],['support','headset','Support'],['settings','gear','Sozlamalar']]
       : [['home','home','Bosh sahifa'],['shops','shop','Do‘konlarim'],['subscription','diamond','To‘lovlar'],['help','chat','Yordam']];
-    return `<nav class="plat-desktop-nav" aria-label="Platforma bo‘limlari">${tabs.map(([id,icon,label]) =>
-      `<button type="button" class="${currentTab===id?'active':''}" ${currentTab===id?'aria-current="page"':''} onclick="switchTab('${id}')">${pIcon(icon,17)}<span>${label}</span></button>`).join('')}</nav>`;
+    const item = (active, icon, label, action, count) => `<button type="button" class="st-nv${active ? ' active' : ''}" ${active ? 'aria-current="page"' : ''} onclick="toggleStudioMenu(false);${action}">${pIcon(icon, 19)}<span>${label}</span>${count ? `<em>${count > 9 ? '9+' : count}</em>` : ''}</button>`;
+    const accountPage = activePage === 'MY_REQUESTS' || activePage === 'MY_REQUEST_DETAILS' || activePage === 'OWNER_NOTIFICATIONS';
+    const name = browserPlatformActor?.displayName || 'UStorE foydalanuvchi';
+    return `
+      <aside class="st-side${studioMenuOpen ? ' is-open' : ''}" id="st-side">
+        <button type="button" class="st-logo" onclick="toggleStudioMenu(false);goHomePage()"><b></b>UStorE${isAdminMode ? '<small>Admin</small>' : ''}</button>
+        <nav class="st-nav" aria-label="Platforma bo‘limlari">
+          ${tabs.map(([id, icon, label]) => item(!accountPage && currentTab === id, icon, label, `switchTab('${id}')`)).join('')}
+          ${isAdminMode ? '' : `<span class="st-grp">Akkaunt</span>
+          ${item(activePage === 'MY_REQUESTS' || activePage === 'MY_REQUEST_DETAILS', 'inbox', 'Arizalarim', 'openMyRequests()', myRequests.filter((r) => r.status === 'NEW').length)}
+          ${item(activePage === 'OWNER_NOTIFICATIONS', 'bell', 'Bildirishnomalar', 'openOwnerNotifications()', ownerNotifications.filter((n) => !n.readAt).length)}
+          ${item(!accountPage && currentTab === 'profile', 'user', 'Profil', "switchTab('profile')")}`}
+          ${isSuperAdmin ? `<span class="st-grp">Boshqaruv</span>${item(false, isAdminMode ? 'user' : 'lock', isAdminMode ? 'Foydalanuvchi rejimi' : 'Admin rejimi', 'toggleAdminRole()')}` : ''}
+        </nav>
+        <div class="st-who"><i aria-hidden="true">${escapeHtml(name.trim().slice(0, 1).toUpperCase() || 'U')}</i><div><b>${escapeHtml(name)}</b><small>${isSuperAdmin ? 'Super admin' : 'Platforma akkaunti'}</small></div></div>
+      </aside>
+      <button type="button" class="st-scrim" aria-label="Menyuni yopish" onclick="toggleStudioMenu(false)"></button>`;
   }
 
   function renderTabBody() {
@@ -5870,6 +5902,7 @@
   window.goHomePage = goHomePage;
   window.switchTab = switchTab;
   window.togglePersonMenu = togglePersonMenu;
+  window.toggleStudioMenu = toggleStudioMenu;
   window.toggleFaq = toggleFaq;
   window.toggleAdminRole = toggleAdminRole;
   window.openTermsPage = openTermsPage;

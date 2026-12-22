@@ -533,7 +533,7 @@ async function renderPlatformHome(routeState, epoch) {
     mountSharedFrame({ kind:'platform', routeState, runtime, viewerAccountId:session.data?.accountId });
     return;
   }
-  const mod = await import('./features/platform-home/index.js?v=20261222live1');
+  const mod = await import('./features/platform-home/index.js?v=20261223a');
   if (epoch !== renderEpoch) return;
   const controller = mod.createPlatformHomeController({ platformPort: runtime.platform });
   const view = reactive(controller, (snapshot) => mod.createPlatformHomeView({
@@ -557,7 +557,7 @@ async function renderPlatformHome(routeState, epoch) {
 
 async function renderPlatformLogin(routeState, epoch) {
   applyPrivateMetadata('UStorE’ga kirish', 'UStorE akkauntiga kirish sahifasi indekslanmaydi.', platformCanonical('/'));
-  const [runtime, loginFeature] = await Promise.all([ensurePlatformRuntime(), loadLoginFeatureModule()]);
+  const [runtime, loginFeature, loginShell] = await Promise.all([ensurePlatformRuntime(), loadLoginFeatureModule(), import('./features/platform-home/platform-login-shell.js?v=20261223a')]);
   if (epoch !== renderEpoch) return;
   const params = new URLSearchParams(routeState.search || '');
   const home = platformHomeTarget();
@@ -589,14 +589,8 @@ async function renderPlatformLogin(routeState, epoch) {
     onRedirect: (url) => location.assign(url),
   });
   if (epoch !== renderEpoch) return;
-  const shell = document.createElement('div');
-  shell.className = 'uw-platform-auth-shell uw-root';
-  const top = document.createElement('div'); top.className = 'uw-platform-auth-shell__top';
-  const back = createButton({ label: '← Bosh sahifa', variant: 'ghost', onClick: () => go(home) });
-  top.append(back);
   const view = reactive(controller, (snapshot) => loginFeature.createLoginView({ controller, state: snapshot, locale:uiLocale, platformStyle: true }));
-  shell.append(top, view.element);
-  mount(shell); remember(view.destroy);
+  mount(loginShell.createPlatformLoginShell({ form: view.element, onHome: () => go(home), locale: uiLocale })); remember(view.destroy);
   // Official Telegram OAuth redirects back with code/state; no polling or
   // second approval in this tab is needed.
 }

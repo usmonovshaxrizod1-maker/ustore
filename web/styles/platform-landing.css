@@ -45,12 +45,7 @@
 .pl .bar{display:flex;align-items:center;gap:20px;padding:10px 10px 10px 18px;border-radius:20px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 30px rgba(10,27,74,.08);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 .pl .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:21px;letter-spacing:-.03em}
 .pl .logo b{width:34px;height:41px;flex:none;background:url("../assets/brand/ustore-mark.png") center/contain no-repeat;filter:drop-shadow(0 6px 10px rgba(31,111,224,.25))}
-.pl .links{display:flex;gap:6px;margin-left:auto}
-.pl .links a{padding:9px 14px;border-radius:11px;font-weight:600;font-size:15px;color:var(--mut);transition:background .2s,color .2s}
-.pl .links a:hover{background:rgba(10,27,74,.06);color:var(--ink)}
-.pl .bar .actions{display:flex;gap:8px}
-@media(max-width:860px){.pl .links{display:none}
-.pl .bar .actions{margin-left:auto}}
+.pl .bar .actions{display:flex;gap:8px;margin-left:auto}
 .pl .hero{padding:56px 0 30px}
 .pl .hero .wrap{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center}
 @media(max-width:960px){.pl .hero .wrap{grid-template-columns:1fr}}
@@ -346,4 +341,100 @@
 .pl .price>span{white-space:nowrap}
 .pl .plan.pop li svg,.pl .duo svg{color:#fff}
 .pl .plans{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
-
+/* Lively bands: shifting colour, roaming light, a perspective floor, waves and a delivery trail. */
+.pl .show,.pl .final{background:linear-gradient(120deg,#3730c8 0%,#1f5ce6 26%,#0a8fd6 50%,#0a9fbb 70%,#2a5ee8 86%,#4a3fd0 100%);background-size:260% 260%;animation:pl-vshift 11s ease-in-out infinite;isolation:isolate}
+.pl .show .wrap,.pl .final .wrap{position:relative;z-index:1}
+.pl .aur2 i{mix-blend-mode:screen}
+.pl .aur2 .a{width:560px;height:560px;left:-12%;top:-18%;background:radial-gradient(circle,rgba(58,225,255,.7),transparent 64%);animation:pl-roam1 11s ease-in-out infinite alternate}
+.pl .aur2 .b{width:620px;height:620px;right:-14%;top:22%;bottom:auto;background:radial-gradient(circle,rgba(112,96,255,.72),transparent 64%);animation:pl-roam2 13s ease-in-out infinite alternate}
+.pl .aur2 .c{width:480px;height:480px;left:28%;top:auto;bottom:-22%;background:radial-gradient(circle,rgba(46,236,208,.55),transparent 64%);animation:pl-roam3 15s ease-in-out infinite alternate}
+@keyframes pl-roam1{to{transform:translate(36vw,150px) scale(1.25)}}
+@keyframes pl-roam2{to{transform:translate(-32vw,-130px) scale(.85)}}
+@keyframes pl-roam3{to{transform:translate(-20vw,-240px) scale(1.2)}}
+.pl .flow{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.pl .flow .floor{position:absolute;left:-30%;right:-30%;bottom:-6%;height:50%;background-image:linear-gradient(rgba(255,255,255,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.22) 1px,transparent 1px);background-size:56px 56px;transform:perspective(420px) rotateX(62deg);transform-origin:50% 100%;-webkit-mask-image:linear-gradient(transparent,#000 75%);mask-image:linear-gradient(transparent,#000 75%);animation:pl-floor 2.6s linear infinite}
+@keyframes pl-floor{to{background-position:0 56px,0 0}}
+.pl .flow .mq{position:absolute;left:0;top:44%;display:flex;width:max-content;font-weight:800;font-size:clamp(64px,10vw,148px);line-height:1;letter-spacing:-.02em;white-space:pre;color:transparent;-webkit-text-stroke:1.5px rgba(255,255,255,.24);animation:pl-slide 34s linear infinite}
+.pl .flow .trail{position:absolute;left:0;top:34%;width:100%;height:48%}
+.pl .flow .trail path{fill:none;stroke:rgba(255,255,255,.7);stroke-width:3;stroke-linecap:round;stroke-dasharray:1 12;animation:pl-dash 1.4s linear infinite}
+@keyframes pl-dash{to{stroke-dashoffset:-26}}
+.pl .flow .wave{position:absolute;left:0;bottom:-2px;width:200%;height:170px;fill:rgba(255,255,255,.1);animation:pl-slide 16s linear infinite}
+.pl .flow .wave.w2{height:112px;fill:rgba(58,225,255,.2);animation:pl-slide 10s linear infinite reverse}
+.pl .ph .cats span{flex:none}
+/* Floating section menu: a delivery route whose parcel follows the reader. */
+.pl .dock{position:fixed;z-index:40;top:20px;left:50%;translate:-50% 0;display:flex;gap:2px;padding:5px;border-radius:99px;background:rgba(255,255,255,.9);border:1px solid #fff;box-shadow:0 14px 34px rgba(29,83,230,.24),0 2px 8px rgba(10,27,74,.08);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);animation:pl-bob 4.5s ease-in-out infinite alternate}
+@keyframes pl-bob{from{transform:translateY(-2px)}to{transform:translateY(3px)}}
+.pl .dock a{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 13px;border-radius:99px;font-weight:700;font-size:14px;color:var(--mut);white-space:nowrap;transition:color .2s,background-color .2s,transform .3s cubic-bezier(.2,.9,.3,1.6)}
+.pl .dock a svg{width:17px;height:17px}
+.pl .dock a:hover{color:var(--ink);background-color:rgba(31,92,230,.09);transform:translateY(-3px)}
+.pl .dock a:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.pl .dock a[aria-current="true"]{color:#fff;background:var(--vv);background-size:300% 300%;animation:pl-vshift 8s ease-in-out infinite;box-shadow:0 8px 18px rgba(29,83,230,.36)}
+.pl .dock .rail{position:absolute;left:18px;right:18px;bottom:-9px;border-top:2px dashed rgba(31,92,230,.42);pointer-events:none}
+.pl .dock .rail i{position:absolute;left:0;top:-2px;height:2px;width:var(--w,0px);background:linear-gradient(90deg,#3ae1ff,#1f5ce6);transition:width .4s ease-out}
+.pl .dock .parcel{position:absolute;left:0;bottom:-23px;width:28px;height:28px;margin-left:-14px;transform:translateX(var(--x,18px));transition:transform .45s cubic-bezier(.3,.8,.3,1.15);pointer-events:none}
+.pl .dock .parcel b{display:grid;place-items:center;width:100%;height:100%;border-radius:10px;background:#fff;color:#1f5ce6;box-shadow:0 0 0 2px #1f5ce6,0 8px 18px rgba(29,83,230,.4);animation:pl-swing 1.8s ease-in-out infinite alternate}
+.pl .dock .parcel b svg{width:17px;height:17px}
+@keyframes pl-swing{from{transform:rotate(-9deg)}to{transform:rotate(9deg)}}
+.pl .dock .parcel.hop b{animation:pl-hop .65s cubic-bezier(.3,.7,.4,1)}
+@keyframes pl-hop{0%{transform:none}40%{transform:translateY(-20px) rotate(180deg) scale(1.2)}100%{transform:rotate(360deg)}}
+.pl section.is-arrived h2{animation:pl-arrive 1.3s ease}
+@keyframes pl-arrive{0%{transform:translateY(16px)}40%{transform:translateY(-6px);filter:drop-shadow(0 8px 18px rgba(58,225,255,.95))}100%{transform:none}}
+@media(max-width:1059px){.pl .dock{top:auto;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:calc(100% - 20px);max-width:460px;border-radius:24px;padding:6px}
+.pl .dock a{flex:1;flex-direction:column;justify-content:center;gap:3px;min-height:52px;padding:0 2px;border-radius:18px;font-size:11px;line-height:1.15;white-space:normal;text-align:center}
+.pl .dock a svg{width:20px;height:20px}
+.pl .dock .rail{bottom:auto;top:-9px}
+.pl .dock .parcel{bottom:auto;top:-23px}
+.pl footer{padding-bottom:128px}}
+@media(prefers-reduced-motion:reduce){.pl *,.pl *::before,.pl *::after{animation:none!important;transition:none!important}}
+/* Platform sign-in page: the landing page's header, background and buttons around the login form. */
+.pl.ps-login{min-height:100dvh;display:flex;flex-direction:column}
+.pl.ps-login .aurora{height:100%}
+.pl.ps-login nav.top{width:100%;top:12px}
+.pl.ps-login .ps-logo{border:0;background:none;padding:0;font:800 21px "Plus Jakarta Sans",sans-serif;color:var(--ink);cursor:pointer}
+.pl .ps-grid{position:relative;z-index:1;flex:1;width:100%;max-width:1200px;margin:0 auto;padding:22px max(3vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:22px;align-items:stretch}
+.pl .ps-side{position:relative;overflow:hidden;isolation:isolate;border-radius:36px;color:#fff;padding:52px 44px 150px;background:linear-gradient(120deg,#3730c8 0%,#1f5ce6 26%,#0a8fd6 50%,#0a9fbb 70%,#2a5ee8 86%,#4a3fd0 100%);background-size:260% 260%;animation:pl-vshift 11s ease-in-out infinite;display:flex;flex-direction:column;justify-content:center;box-shadow:0 30px 60px rgba(29,83,230,.3)}
+.pl .ps-side__in{position:relative;z-index:1}
+.pl .ps-eyebrow{display:inline-block;font-weight:700;font-size:14px;color:#d6f6ff;margin-bottom:14px}
+.pl .ps-side h2{font-size:clamp(28px,3.4vw,44px);max-width:11em}
+.pl .ps-side ul{list-style:none;margin:26px 0 0;padding:0;display:flex;flex-direction:column;gap:14px;font-weight:600}
+.pl .ps-side li{display:flex;gap:12px;align-items:center}
+.pl .ps-side li svg{width:28px;height:28px;padding:7px;border-radius:10px;background:rgba(255,255,255,.18)}
+.pl .ps-pop{position:absolute;z-index:1;display:flex;align-items:center;gap:10px;padding:11px 16px;border-radius:16px;background:#fff;color:var(--ink);font-weight:700;font-size:13.5px;box-shadow:0 18px 34px rgba(10,27,74,.28);animation:pl-float 5s ease-in-out infinite alternate}
+.pl .ps-pop i{width:28px;height:28px;border-radius:10px;background:linear-gradient(135deg,#3ae1ff,#1f5ce6)}
+.pl .ps-pop.one{right:26px;bottom:74px}
+.pl .ps-pop.two{left:30px;bottom:26px;animation-delay:-2.5s}
+.pl .ps-pop.two i{background:linear-gradient(135deg,#7dfcef,#0a9fbb)}
+.pl .ps-card{display:flex;flex-direction:column;justify-content:center;padding:26px;border-radius:36px;background:rgba(255,255,255,.84);border:1px solid #fff;box-shadow:0 30px 60px rgba(10,27,74,.12);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.pl .ps-card .uw-auth{width:100%;margin:0;padding:0;gap:16px;background:none;border:0;box-shadow:none}
+.pl .ps-card .uw-auth .uw-auth-profile-card{background:none;border:0;box-shadow:none;padding:0 2px 4px;display:flex;gap:14px;align-items:center}
+.pl .ps-card .uw-auth .uw-auth-profile-card__avatar{flex:none;width:58px;height:58px;border-radius:20px;background:var(--vv);background-size:300% 300%;animation:pl-vshift 9s ease-in-out infinite;color:#fff;box-shadow:0 12px 24px rgba(29,83,230,.35)}
+.pl .ps-card .uw-auth .uw-auth-profile-card__eyebrow{color:#1f5ce6;font-weight:700;font-size:13px;letter-spacing:0;text-transform:none}
+.pl .ps-card .uw-auth .uw-auth-profile-card h1{margin:0;font-size:28px;font-weight:800;color:var(--ink)}
+.pl .ps-card .uw-auth .uw-auth-profile-card p{margin:2px 0 0;font-size:14px;line-height:1.45;color:var(--mut)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu{display:flex;flex-direction:column;gap:10px;padding:0;background:none;border:0;box-shadow:none;overflow:visible}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;min-height:76px;padding:14px 16px;border-radius:20px;border:1.5px solid var(--line);background:#fff;text-align:left;cursor:pointer;transition:transform .3s cubic-bezier(.2,.9,.3,1.4),box-shadow .3s,border-color .2s}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row:hover{transform:translateY(-3px);border-color:#9db8f5;box-shadow:0 16px 30px rgba(29,83,230,.16)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row.is-active{border-color:#1f5ce6;background:#eef4ff;box-shadow:0 0 0 3px rgba(58,225,255,.4)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__icon{width:46px;height:46px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,#3ae1ff,#1f5ce6);color:#fff}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__icon svg{width:21px;height:21px}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row:nth-child(2) .uw-auth-profile-menu__icon{background:linear-gradient(135deg,#6050e0,#2a5ee8)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__copy strong{font-size:15.5px;color:var(--ink)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__copy small{font-size:13px;color:var(--mut)}
+.pl .ps-card .uw-auth .uw-auth__body{display:grid;gap:12px}
+.pl .ps-card .uw-auth .uw-auth-profile-panel{padding:18px;border-radius:22px;background:#fff;border:1px solid var(--line);box-shadow:0 14px 30px rgba(10,27,74,.07);animation:pl-fade .35s}
+.pl .ps-card .uw-auth .uw-card h2,.pl .ps-card .uw-auth .uw-card h3{font-size:18px;color:var(--ink)}
+.pl .ps-card .uw-auth .uw-field__control{min-height:48px;border-radius:14px;background:#f5f8fe;border:1.5px solid var(--line);color:var(--ink)}
+.pl .ps-card .uw-auth .uw-field__control:focus{border-color:#1f5ce6;box-shadow:0 0 0 3px rgba(58,225,255,.4);outline:0}
+.pl .ps-card .uw-auth .uw-button--primary{min-height:52px;border:0;border-radius:16px;color:#fff;font-weight:700;background:var(--vv);background-size:300% 300%;animation:pl-vshift 9s ease-in-out infinite;box-shadow:0 12px 26px rgba(29,83,230,.36);transition:transform .25s,box-shadow .25s}
+.pl .ps-card .uw-auth .uw-button--primary:hover{transform:translateY(-3px);box-shadow:0 20px 36px rgba(29,83,230,.42)}
+.pl .ps-card .uw-auth .uw-button--secondary{min-height:46px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-weight:700}
+.pl .ps-card .uw-auth details[data-auth-help="credentials"]{border-radius:18px;background:#fff;border:1px solid var(--line);padding:4px 18px}
+.pl .ps-card .uw-auth details[data-auth-help="credentials"] summary{display:block;padding:12px 0;font-size:14.5px}
+.pl .ps-card .uw-auth details[data-auth-help="credentials"] .uw-auth-credential-help{padding:0 0 14px}
+.pl .ps-card .uw-auth details p{padding:0;animation:none}
+@media(max-width:900px){.pl .ps-grid{grid-template-columns:minmax(0,1fr);max-width:520px;gap:14px;padding-top:14px}
+.pl .ps-side{padding:26px 22px 40px;border-radius:28px}
+.pl .ps-side ul,.pl .ps-pop{display:none}
+.pl .ps-side h2{font-size:26px}
+.pl .ps-eyebrow{margin-bottom:8px}
+.pl .ps-card{padding:18px;border-radius:28px}}
