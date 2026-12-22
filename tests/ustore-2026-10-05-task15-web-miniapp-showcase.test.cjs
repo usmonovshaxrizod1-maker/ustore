@@ -13,22 +13,11 @@ test('task15: landing explicitly presents both web and Telegram Mini App', () =>
   assert.match(app, /Web sayt va Telegram Mini App orqali soting/);
 });
 
-test('task2 supersedes task15: landing renders persistent admin-controlled image slides, not old mockups', () => {
-  assert.match(app, /landingSlides\.slice\(0,10\)/);
-  assert.match(app, /plat-photo-slide/);
+test('the image slider is gone from the landing, admin upload handlers stay', () => {
+  assert.doesNotMatch(app, /renderLandingShowcase|plat-photo-slide|landingShowcaseStep/);
   assert.doesNotMatch(app, /LANDING_SHOWCASE_SLIDES/);
   assert.match(app, /adminLandingSave/);
   assert.match(app, /adminLandingShift/);
-});
-
-test('task2: slider autoplays every five seconds, buttons and swipe remain usable', () => {
-  assert.match(app, /setInterval\(/);
-  assert.match(app, /5000\)/);
-  assert.match(app, /landingShowcaseStep\(-1\)/);
-  assert.match(app, /landingShowcaseStep\(1\)/);
-  assert.match(app, /landingShowcaseGo\(\$\{i\}\)/);
-  assert.match(app, /landingShowcaseTouchStart/);
-  assert.match(app, /landingShowcaseTouchEnd/);
 });
 
 test('task15: responsive showcase is implemented for phone tablet and desktop web', () => {

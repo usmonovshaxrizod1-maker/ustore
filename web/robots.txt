@@ -19,5 +19,6 @@ Disallow: /platform/support
 Disallow: /platform/profile
 Disallow: /platform/admin
 
-# Dynamic shop/product sitemap and route-level social preview HTML require the
-# production server/prerender layer. No fake sitemap URL is advertised here.
+# Only the platform home page is listed. Dynamic shop/product sitemaps and
+# route-level social preview HTML still require a server/prerender layer.
+Sitemap: https://ustr.uz/sitemap.xml

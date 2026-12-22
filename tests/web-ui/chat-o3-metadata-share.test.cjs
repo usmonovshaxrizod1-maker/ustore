@@ -56,13 +56,14 @@ test('O3 private admin/account/auth/search/platform portal routes carry static X
   assert.match(headers, /Content-Security-Policy:/);
 });
 
-test('O3 robots policy blocks private areas without inventing a sitemap endpoint', () => {
+test('O3 robots policy blocks private areas and only advertises a sitemap that exists', () => {
   const robots = read('web/robots.txt');
   assert.match(robots, /User-agent: \*/);
   assert.match(robots, /Allow: \//);
   for (const route of ['/admin','/auth/','/cart','/checkout','/orders','/profile','/search','/platform/admin']) assert.ok(robots.includes(`Disallow: ${route}`), route);
-  assert.doesNotMatch(robots, /^Sitemap:/m);
-  assert.match(robots, /No fake sitemap URL/);
+  assert.match(robots, /^Sitemap: https:\/\/ustr\.uz\/sitemap\.xml$/m);
+  const locations = [...read('web/sitemap.xml').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.deepEqual(locations, ['https://ustr.uz/']);
 });
 
 test('O3 production build preserves source-controlled route indexing headers and records server/prerender boundary', () => {

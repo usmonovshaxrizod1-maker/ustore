@@ -1,13 +1,5 @@
-import { createButton, createStatePanel } from '../../components/ui.js';
-
-const BENEFITS = Object.freeze([
-  ['Katalog va mahsulotlar', 'Mahsulotlar, kategoriyalar, narx va qoldiqni bitta joydan boshqaring.'],
-  ['Buyurtmalar', 'Buyurtmalarni qabul qiling, holatini kuzating va mijoz bilan ishlang.'],
-  ['Ombor nazorati', 'Qoldiq va tugayotgan mahsulotlarni variantlar kesimida kuzating.'],
-  ['Marketing va hisobotlar', 'Aksiyalar, promo-kodlar va mavjud real hisobotlardan foydalaning.'],
-  ['To‘lovlar', 'Do‘koningiz uchun mavjud to‘lov usullarini sozlang.'],
-  ['Yetkazib berish', 'Yetkazib berish usullari, hududlar va shartlarni boshqaring.'],
-]);
+import { createStatePanel } from '../../components/ui.js';
+import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261222live1';
 
 function getDocument(documentRef) {
   const doc = documentRef ?? globalThis.document;
@@ -44,7 +36,7 @@ function normalizeTariff(raw) {
 
 export function createPlatformHomeController({ platformPort } = {}) {
   if (!platformPort?.invoke) throw new TypeError('platformPort.invoke kerak');
-  let state = { status: 'idle', tariffs: [], landingSlides: [], error: null };
+  let state = { status: 'idle', tariffs: [], error: null };
   const listeners = new Set();
   const emit = () => listeners.forEach((fn) => fn({ ...state, tariffs: [...state.tariffs] }));
   const set = (patch) => { state = { ...state, ...patch }; emit(); return state; };
@@ -60,192 +52,238 @@ export function createPlatformHomeController({ platformPort } = {}) {
         return result;
       }
       const tariffs = (Array.isArray(result.data?.tariffs) ? result.data.tariffs : []).map(normalizeTariff).filter(Boolean);
-      const landingSlides = (Array.isArray(result.data?.landingSlides) ? result.data.landingSlides : []).filter(slide => { try { return ['http:','https:'].includes(new URL(slide.imageUrl).protocol); } catch { return false; } }).slice(0,10);
-      set({ status: 'ready', tariffs, landingSlides, error: null });
+      set({ status: 'ready', tariffs, error: null });
       return result;
     },
   });
 }
 
-function makeBrand(doc) {
-  const brand = doc.createElement('a');
-  brand.className = 'uw-platform-brand';
-  brand.href = '#platform-top';
-  brand.setAttribute('aria-label', 'UStorE bosh sahifa');
-  const mark = doc.createElement('span'); mark.className = 'uw-platform-brand__mark'; mark.textContent = 'U';
-  const name = doc.createElement('strong'); name.textContent = 'UStorE';
-  brand.append(mark, name);
-  return brand;
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+const CATEGORY_CHIPS = Object.freeze([
+  ['Sport', '#3ae1ff'], ['Atir va kosmetika', '#70f1fb'], ['Kiyim', '#3863e0'], ['Gullar', '#7dfcef'], ['Elektronika', '#51d9fb'],
+  ['Bolalar uchun', '#3ae1ff'], ['Oziq-ovqat', '#3863e0'], ['Uy-ro‘zg‘or', '#70f1fb'], ['Kitoblar', '#51d9fb'], ['Sovg‘alar', '#7dfcef'],
+]);
+const TYPED_WORDS = Object.freeze(['sport', 'atir', 'kiyim', 'gullar', 'kitob', 'soat']);
+
+const fmtNumber = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+const prefersCalm = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+
+function fragment(doc, html) {
+  const node = doc.createElement('div');
+  node.className = 'pl-frag';
+  node.innerHTML = html; // static, developer-authored markup (platform-landing-markup.js)
+  return node;
 }
 
-function makeShowcase(doc, items = []) {
-  const root = doc.createElement('div');root.className='uw-platform-showcase uw-platform-photo-showcase';
-  root.setAttribute('role','region');root.setAttribute('aria-label','UStorE reklama slayderi');root.setAttribute('aria-roledescription','carousel');
-  const slides = Array.isArray(items)?items.slice(0,10):[];
-  if (!slides.length) {
-    root.className += ' is-empty';
-    root.setAttribute('aria-label','UStorE imkoniyatlari');
-    const preview = doc.createElement('div'); preview.className = 'uw-platform-showcase__fallback';
-    for (const [title, detail] of [['Web do‘kon','Mahsulotlar va katalog'],['Telegram bot + Mini App','Mijoz uchun qulay xarid'],['Boshqaruv','Buyurtma va ombor bir joyda']]) {
-      const card = doc.createElement('div'); card.className = 'uw-platform-showcase__fallback-card';
-      const heading = doc.createElement('strong'); heading.textContent = title;
-      const description = doc.createElement('span'); description.textContent = detail;
-      card.append(heading, description); preview.append(card);
+// CSP forbids inline style attributes, so the markup carries them as data-s="prop:value;..." and they are applied through the CSSOM.
+function applyInlineStyles(root) {
+  root.querySelectorAll?.('[data-s]').forEach((el) => {
+    for (const declaration of String(el.dataset.s || '').split(';')) {
+      const at = declaration.indexOf(':');
+      if (at > 0) el.style.setProperty(declaration.slice(0, at).trim(), declaration.slice(at + 1).trim());
     }
-    root.append(preview);
-    return {element:root,destroy:()=>{}};
-  }
-  const viewport=doc.createElement('div');viewport.className='uw-platform-showcase__viewport';
-  const track=doc.createElement('div');track.className='uw-platform-showcase__track';
-  slides.forEach((item,i)=>{const slide=doc.createElement('div');slide.className='uw-platform-showcase__slide uw-platform-photo-slide';slide.setAttribute('aria-label',`${i+1}/${slides.length}`);const img=doc.createElement('img');img.src=item.imageUrl;img.alt=`UStorE reklama rasmi ${i+1}`;img.loading=i===0?'eager':'lazy';img.decoding='async';img.width=600;img.height=600;slide.append(img);track.append(slide);});
-  viewport.append(track);root.append(viewport);
-  let index=0,timer=null,touchX=null;
-  const controls=doc.createElement('div');controls.className='uw-platform-showcase__controls';
-  const dots=doc.createElement('div');dots.className='uw-platform-showcase__dots';
-  const dotButtons=[];
-  const sync=()=>{track.style.transform=`translateX(-${index*100}%)`;dotButtons.forEach((d,i)=>{d.className=i===index?'is-active':'';d.setAttribute('aria-current',i===index?'true':'false');});};
-  const pause=()=>{if(timer!=null)clearInterval(timer);timer=null;};
-  const play=()=>{pause();if(slides.length>1&&doc===globalThis.document&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)timer=setInterval(()=>{if(!doc.hidden){index=(index+1)%slides.length;sync();}},5000);};
-  const go=(n)=>{index=(n+slides.length)%slides.length;sync();play();};
-  if(slides.length>1){
-    const prev=doc.createElement('button');prev.type='button';prev.textContent='←';prev.setAttribute('aria-label','Oldingi rasm');prev.addEventListener('click',()=>go(index-1));
-    const next=doc.createElement('button');next.type='button';next.textContent='→';next.setAttribute('aria-label','Keyingi rasm');next.addEventListener('click',()=>go(index+1));
-    slides.forEach((_,i)=>{const button=doc.createElement('button');button.type='button';button.setAttribute('aria-label',`${i+1}-rasm`);button.addEventListener('click',()=>go(i));dotButtons.push(button);dots.append(button);});
-    controls.append(prev,dots,next);root.append(controls);
-    root.addEventListener('mouseenter',pause);root.addEventListener('mouseleave',play);
-    root.addEventListener('focusin',pause);root.addEventListener('focusout',e=>{if(!root.contains(e.relatedTarget))play();});
-    root.addEventListener('touchstart',e=>{touchX=e.touches?.[0]?.clientX??null;pause();},{passive:true});
-    root.addEventListener('touchend',e=>{const x=e.changedTouches?.[0]?.clientX??touchX;if(touchX!=null&&Math.abs(x-touchX)>40)go(index+(x<touchX?1:-1));else play();touchX=null;},{passive:true});
-  }
-  sync();play();return {element:root,destroy:pause};
+  });
 }
 
-function createTariffCard(tariff, { doc, onChoosePlan, billingPeriod = 'monthly' }) {
+function fillCategoryStrip(doc, root) {
+  const track = root.querySelector?.('[data-pl="track"]');
+  if (!track) return;
+  for (let round = 0; round < 2; round += 1) {
+    for (const [name, color] of CATEGORY_CHIPS) {
+      const chip = doc.createElement('div'); chip.className = 'chip';
+      const dot = doc.createElement('i'); dot.style.background = color;
+      chip.append(dot, doc.createTextNode(name));
+      if (round === 1) chip.setAttribute('aria-hidden', 'true');
+      track.append(chip);
+    }
+  }
+}
+
+function countTo(el, from, to) {
+  const calm = prefersCalm();
+  if (calm || typeof globalThis.requestAnimationFrame !== 'function') { el.textContent = fmtNumber(to); return; }
+  const started = globalThis.performance.now();
+  const step = (now) => {
+    const k = Math.min(1, (now - started) / 500); const eased = 1 - (1 - k) ** 3;
+    el.textContent = fmtNumber(from + (to - from) * eased);
+    if (k < 1) globalThis.requestAnimationFrame(step);
+  };
+  globalThis.requestAnimationFrame(step);
+}
+
+// Decorative motion only (typed address, tilt, cursor glow). Every listener is removed in destroy().
+function startLandingEffects(root) {
+  const cleanups = [];
+  const on = (target, type, handler, options) => { target.addEventListener(type, handler, options); cleanups.push(() => target.removeEventListener(type, handler, options)); };
+  const calm = prefersCalm();
+
+  if (!calm) {
+    const typed = root.querySelector('[data-pl="tw"]');
+    if (typed) {
+      let word = 0, letters = 0, deleting = false, timer = null;
+      const tick = () => {
+        const text = TYPED_WORDS[word];
+        typed.textContent = text.slice(0, letters);
+        let wait = 70;
+        if (!deleting && letters < text.length) { letters += 1; wait = 130; }
+        else if (!deleting) { deleting = true; wait = 1500; }
+        else if (letters > 0) { letters -= 1; }
+        else { deleting = false; word = (word + 1) % TYPED_WORDS.length; wait = 250; }
+        timer = setTimeout(tick, wait);
+      };
+      typed.textContent = ''; tick();
+      cleanups.push(() => clearTimeout(timer));
+    }
+
+    for (const button of root.querySelectorAll('.btn.pri,.btn.gl')) {
+      on(button, 'pointermove', (e) => {
+        const r = button.getBoundingClientRect();
+        const x = (e.clientX - r.left - r.width / 2) / r.width, y = (e.clientY - r.top - r.height / 2) / r.height;
+        button.style.transform = `translate(${x * 8}px,${y * 8 - 3}px)`;
+      });
+      on(button, 'pointerleave', () => { button.style.transform = ''; });
+    }
+
+    const stage = root.querySelector('[data-pl="stage"]'), tilt = root.querySelector('[data-pl="tilt"]');
+    if (stage && tilt) {
+      on(stage, 'pointermove', (e) => {
+        const r = stage.getBoundingClientRect();
+        tilt.style.setProperty('--ry', `${((e.clientX - r.left) / r.width - 0.5) * 10}deg`);
+        tilt.style.setProperty('--rx', `${-((e.clientY - r.top) / r.height - 0.5) * 8}deg`);
+      });
+      on(stage, 'pointerleave', () => { tilt.style.setProperty('--ry', '0deg'); tilt.style.setProperty('--rx', '0deg'); });
+    }
+
+    const glow = root.querySelector('[data-pl="glow"]');
+    if (glow) on(globalThis, 'pointermove', (e) => { if (globalThis.scrollY < 900) glow.style.transform = `translate(${e.clientX - 210}px,${e.clientY + globalThis.scrollY - 210}px)`; }, { passive: true });
+  }
+
+  for (const card of root.querySelectorAll('.card')) {
+    on(card, 'pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      card.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+  }
+  return () => cleanups.forEach((fn) => fn());
+}
+
+function createTariffCard(tariff, { doc, onChoosePlan, billingPeriod = 'monthly', previousPrice = null }) {
+  const annual = billingPeriod === 'annual';
   const card = doc.createElement('article');
-  card.className = 'uw-platform-plan';
+  card.className = tariff.isPopular ? 'plan pop' : 'plan';
   card.dataset.popular = tariff.isPopular ? 'true' : 'false';
-  if (tariff.isPopular) {
-    const badge = doc.createElement('span'); badge.className = 'uw-platform-plan__badge'; badge.textContent = 'Ommabop · Tavsiya etiladi'; card.append(badge);
-  }
-  const heading = doc.createElement('div'); heading.className = 'uw-platform-plan__heading';
+  if (tariff.isPopular) { const tag = doc.createElement('span'); tag.className = 'tag'; tag.textContent = 'Tavsiya etiladi'; card.append(tag); }
   const name = doc.createElement('h3'); name.textContent = tariff.name;
-  const limit = doc.createElement('div'); limit.className = 'uw-platform-plan__limit';
-  const limitLabel = doc.createElement('small'); limitLabel.textContent = 'Mahsulot limiti';
-  const limitValue = doc.createElement('strong'); limitValue.textContent = productLimitLabel(tariff.productLimit);
-  limit.append(limitLabel, limitValue); heading.append(name, limit);
-  const price = doc.createElement('div'); price.className = 'uw-platform-plan__price';
-  if (billingPeriod === 'annual') {
-    const old = doc.createElement('s'); old.textContent = money(tariff.price * 12); price.append(old);
-  }
-  const amount = doc.createElement('strong'); amount.textContent = money(billingPeriod === 'annual' ? tariff.price * 10 : tariff.price);
-  const period = doc.createElement('span'); period.textContent = billingPeriod === 'annual' ? '/ yil' : '/ oy';
-  price.append(amount, period);
-  if (billingPeriod === 'annual') {
-    const saving = doc.createElement('small'); saving.textContent = `2 oy bepul · ${money(tariff.price * 2)} tejaysiz`; price.append(saving);
-  }
-  card.append(heading, price);
 
-  if (tariff.features.length) {
-    const list = doc.createElement('ul'); list.className = 'uw-platform-plan__features';
-    for (const feature of tariff.features.slice(0, 4)) {
-      const row = doc.createElement('li');
-      const check = doc.createElement('span'); check.setAttribute('aria-hidden', 'true'); check.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
-      const text = doc.createElement('span'); text.textContent = feature;
-      row.append(check, text); list.append(row);
-    }
-    card.append(list);
+  const price = doc.createElement('div'); price.className = 'price';
+  const amount = doc.createElement('span'); amount.dataset.plPrice = String(tariff.price);
+  const target = annual ? tariff.price * 10 : tariff.price;
+  amount.textContent = fmtNumber(previousPrice ?? target);
+  const unit = doc.createElement('small'); unit.textContent = `so‘m / ${annual ? 'yil' : 'oy'}`;
+  price.append(amount, unit);
+  card.append(name, price);
+  if (previousPrice != null && previousPrice !== target) countTo(amount, previousPrice, target);
+
+  if (annual) {
+    const saving = doc.createElement('small'); saving.className = 'was';
+    const old = doc.createElement('s'); old.textContent = `${fmtNumber(tariff.price * 12)} so‘m`;
+    saving.append(old, doc.createTextNode(' · 2 oy bepul'));
+    card.append(saving);
   }
-  card.append(createButton({ label: 'Kirish va tanlash', variant: tariff.isPopular ? 'primary' : 'secondary', onClick: () => onChoosePlan?.(tariff, billingPeriod) }, doc));
+
+  const list = doc.createElement('ul');
+  for (const text of [productLimitLabel(tariff.productLimit), ...tariff.features.slice(0, 3)]) {
+    const row = doc.createElement('li'); row.innerHTML = CHECK_SVG;
+    const label = doc.createElement('span'); label.textContent = text; row.append(label); list.append(row);
+  }
+  card.append(list);
+
+  const choose = doc.createElement('button'); choose.type = 'button'; choose.className = 'btn pri';
+  const inner = doc.createElement('span'); inner.className = 'in';
+  choose.append(inner, doc.createTextNode('Tanlash'));
+  choose.addEventListener('click', () => onChoosePlan?.(tariff, billingPeriod));
+  card.append(choose);
   return card;
+}
+
+function createPricingSection(doc, { controller, state, onChoosePlan }) {
+  const section = doc.createElement('section'); section.className = 'sec'; section.id = 'platform-pricing';
+  const wrap = doc.createElement('div'); wrap.className = 'wrap';
+  const head = doc.createElement('div'); head.className = 'head';
+  const eyebrow = doc.createElement('span'); eyebrow.className = 'eyebrow'; eyebrow.textContent = 'Narxlar';
+  const title = doc.createElement('h2'); title.textContent = 'Biznesingiz hajmiga mos tarif';
+  head.append(eyebrow, title); wrap.append(head);
+
+  let billingPeriod = 'monthly';
+  let plans = null;
+  const toggle = doc.createElement('div'); toggle.className = 'tog'; toggle.setAttribute('role', 'group'); toggle.setAttribute('aria-label', 'To‘lov davri');
+  const knob = doc.createElement('span'); knob.className = 'knob';
+  const monthly = doc.createElement('button'); monthly.type = 'button'; monthly.textContent = 'Oylik';
+  const annual = doc.createElement('button'); annual.type = 'button'; annual.append(doc.createTextNode('Yillik'));
+  const badge = doc.createElement('small'); badge.textContent = '2 oy bepul'; annual.append(badge);
+  toggle.append(knob, monthly, annual); wrap.append(toggle);
+
+  const renderPlans = (animateFrom = null) => {
+    monthly.setAttribute('aria-pressed', billingPeriod === 'monthly' ? 'true' : 'false');
+    annual.setAttribute('aria-pressed', billingPeriod === 'annual' ? 'true' : 'false');
+    toggle.className = billingPeriod === 'annual' ? 'tog y' : 'tog';
+    if (plans) plans.replaceChildren(...state.tariffs.map((tariff) => createTariffCard(tariff, {
+      doc, onChoosePlan, billingPeriod,
+      previousPrice: animateFrom ? (animateFrom === 'annual' ? tariff.price * 10 : tariff.price) : null,
+    })));
+  };
+  monthly.addEventListener('click', () => { if (billingPeriod === 'monthly') return; const from = billingPeriod; billingPeriod = 'monthly'; renderPlans(from); });
+  annual.addEventListener('click', () => { if (billingPeriod === 'annual') return; const from = billingPeriod; billingPeriod = 'annual'; renderPlans(from); });
+
+  if (state.status === 'loading' || state.status === 'idle') {
+    wrap.append(createStatePanel({ kind: 'loading', title: 'Tariflar yuklanmoqda', message: 'Amaldagi tariflar serverdan olinmoqda.', iconText: '…' }, doc));
+  } else if (state.status === 'error') {
+    wrap.append(createStatePanel({ kind: 'error', title: 'Tariflar yuklanmadi', message: state.error?.message || 'Server bilan ulanishda xato yuz berdi.', actionLabel: 'Qayta urinish', onAction: () => controller.load() }, doc));
+  } else if (!state.tariffs.length) {
+    wrap.append(createStatePanel({ kind: 'empty', title: 'Hozircha faol tarif yo‘q', message: 'Faol tariflar qo‘shilganda shu yerda ko‘rinadi.' }, doc));
+  } else {
+    plans = doc.createElement('div'); plans.className = 'plans';
+    wrap.append(plans); renderPlans();
+    const note = doc.createElement('p'); note.className = 'note'; note.textContent = 'Narx va limitlar amaldagi tariflardan olinadi. Yillik to‘lovda 2 oy bepul.';
+    wrap.append(note);
+  }
+  section.append(wrap);
+  return section;
 }
 
 export function createPlatformHomeView({ controller, state = controller?.getState?.() || {}, onLogin, onChoosePlan } = {}, documentRef) {
   const doc = getDocument(documentRef);
   if (!controller) throw new TypeError('controller kerak');
   const page = doc.createElement('div');
-  page.className = 'uw-platform-home uw-root';
+  page.className = 'pl uw-root';
   page.id = 'platform-top';
   page.dataset.feature = 'platform-home';
 
-  const header = doc.createElement('header'); header.className = 'uw-platform-header';
-  const headerInner = doc.createElement('div'); headerInner.className = 'uw-platform-container uw-platform-header__inner';
-  const nav = doc.createElement('nav'); nav.className = 'uw-platform-nav'; nav.setAttribute('aria-label', 'Asosiy navigatsiya');
-  for (const [label, href] of [['Imkoniyatlar','#platform-benefits'], ['Tariflar','#platform-pricing']]) {
-    const link = doc.createElement('a'); link.href = href; link.textContent = label; nav.append(link);
-  }
-  const login = createButton({ label: 'Kirish', variant: 'secondary', size: 'sm', onClick: () => onLogin?.() }, doc);
-  headerInner.append(makeBrand(doc), nav, login); header.append(headerInner);
-
+  const nav = fragment(doc, LANDING_NAV);
   const main = doc.createElement('main'); main.id = 'uw-main-content';
-  const hero = doc.createElement('section'); hero.className = 'uw-platform-hero';
-  const heroInner = doc.createElement('div'); heroInner.className = 'uw-platform-container uw-platform-hero__inner';
-  const heroCopy = doc.createElement('div'); heroCopy.className = 'uw-platform-hero__copy';
-  const eyebrow = doc.createElement('span'); eyebrow.className = 'uw-platform-eyebrow'; eyebrow.textContent = 'WEB SAYT · TELEGRAM BOT · MINI APP';
-  const h1 = doc.createElement('h1'); h1.textContent = 'O‘z internet-do‘koningizni oching.';
-  const intro = doc.createElement('p'); intro.textContent = 'Web sayt, Telegram bot va Mini App orqali soting. Mahsulotlar, buyurtmalar va omborni bir joydan boshqaring.';
-  const heroActions = doc.createElement('div'); heroActions.className = 'uw-platform-hero__actions';
-  heroActions.append(
-    createButton({ label: 'Do‘kon ochishni boshlash', size: 'lg', onClick: () => onLogin?.({ intent: 'new-shop' }) }, doc),
-    createButton({ label: 'Tariflarni ko‘rish', variant: 'secondary', size: 'lg', onClick: () => globalThis.document?.getElementById?.('platform-pricing')?.scrollIntoView?.({ behavior: 'smooth' }) }, doc),
-  );
-  heroCopy.append(eyebrow, h1, intro, heroActions);
+  const top = fragment(doc, LANDING_MAIN_TOP);
+  const bottom = fragment(doc, LANDING_MAIN_BOTTOM);
+  const footer = doc.createElement('footer'); footer.innerHTML = LANDING_FOOTER;
+  const pricing = createPricingSection(doc, { controller, state, onChoosePlan });
+  main.append(top, pricing, bottom);
+  page.append(nav, main, footer);
 
-  const visual = doc.createElement('div'); visual.className = 'uw-platform-visual';
-  const showcase = makeShowcase(doc, state.landingSlides); visual.append(showcase.element);
-  heroInner.append(heroCopy, visual); hero.append(heroInner); main.append(hero);
+  for (const part of [nav, top, bottom, footer]) applyInlineStyles(part);
+  fillCategoryStrip(doc, page);
 
-  const benefits = doc.createElement('section'); benefits.className = 'uw-platform-section'; benefits.id = 'platform-benefits';
-  const benefitsInner = doc.createElement('div'); benefitsInner.className = 'uw-platform-container';
-  const bh = doc.createElement('div'); bh.className = 'uw-platform-section__heading';
-  const bh2 = doc.createElement('h2'); bh2.textContent = 'Savdoni bitta tizimda boshqaring';
-  const bp = doc.createElement('p'); bp.textContent = 'UStorE kundalik savdo jarayonlarini Telegram do‘koni va premium web boshqaruvi bilan birlashtiradi.'; bh.append(bh2,bp);
-  const grid = doc.createElement('div'); grid.className = 'uw-platform-benefit-grid';
-  BENEFITS.forEach(([title, text], index) => { const item=doc.createElement('article'); item.className='uw-platform-benefit'; const num=doc.createElement('span'); num.textContent=String(index+1).padStart(2,'0'); const hh=doc.createElement('h3');hh.textContent=title;const pp=doc.createElement('p');pp.textContent=text;item.append(num,hh,pp);grid.append(item); });
-  benefitsInner.append(bh,grid); benefits.append(benefitsInner); main.append(benefits);
+  // CTA buttons in the static markup are plain data-act hooks: one delegated listener instead of one per button.
+  page.addEventListener('click', (event) => {
+    const hook = event.target?.closest?.('[data-act]');
+    if (!hook) return;
+    if (hook.dataset.act === 'new-shop') onLogin?.({ intent: 'new-shop' });
+    else if (hook.dataset.act === 'login') onLogin?.();
+  });
 
-  const pricing = doc.createElement('section'); pricing.className = 'uw-platform-section uw-platform-pricing'; pricing.id = 'platform-pricing';
-  const pricingInner = doc.createElement('div'); pricingInner.className = 'uw-platform-container';
-  const ph = doc.createElement('div'); ph.className = 'uw-platform-section__heading';
-  const ph2 = doc.createElement('h2'); ph2.textContent = 'Tariflar';
-  const pp = doc.createElement('p'); pp.textContent = 'Oylik yoki yillik to‘lovni tanlang. Yillikda 2 oy bepul; narx va limit amaldagi tariflardan olinadi.'; ph.append(ph2,pp); pricingInner.append(ph);
-  let billingPeriod = 'monthly';
-  const billing = doc.createElement('div'); billing.className = 'uw-platform-billing'; billing.setAttribute('role', 'group'); billing.setAttribute('aria-label', 'Obuna muddati');
-  const monthly = doc.createElement('button'); monthly.type = 'button'; monthly.textContent = 'Oylik';
-  const annual = doc.createElement('button'); annual.type = 'button'; annual.textContent = 'Yillik −17%';
-  billing.append(monthly, annual); pricingInner.append(billing);
-  let plans = null;
-  const renderPlans = () => {
-    monthly.setAttribute('aria-pressed', billingPeriod === 'monthly' ? 'true' : 'false');
-    annual.setAttribute('aria-pressed', billingPeriod === 'annual' ? 'true' : 'false');
-    if (plans) plans.replaceChildren(...state.tariffs.map((tariff) => createTariffCard(tariff, { doc, onChoosePlan, billingPeriod })));
-  };
-  monthly.addEventListener('click', () => { billingPeriod = 'monthly'; renderPlans(); });
-  annual.addEventListener('click', () => { billingPeriod = 'annual'; renderPlans(); });
-  if (state.status === 'loading' || state.status === 'idle') {
-    pricingInner.append(createStatePanel({ kind: 'loading', title: 'Tariflar yuklanmoqda', message: 'Amaldagi tariflar serverdan olinmoqda.', iconText: '…' }, doc));
-  } else if (state.status === 'error') {
-    pricingInner.append(createStatePanel({ kind: 'error', title: 'Tariflar yuklanmadi', message: state.error?.message || 'Server bilan ulanishda xato yuz berdi.', actionLabel: 'Qayta urinish', onAction: () => controller.load() }, doc));
-  } else if (!state.tariffs.length) {
-    pricingInner.append(createStatePanel({ kind: 'empty', title: 'Hozircha faol tarif yo‘q', message: 'Faol tariflar qo‘shilganda shu yerda ko‘rinadi.' }, doc));
-  } else {
-    plans = doc.createElement('div'); plans.className = 'uw-platform-plans';
-    pricingInner.append(plans); renderPlans();
-  }
-  pricing.append(pricingInner); main.append(pricing);
-
-  const cta = doc.createElement('section'); cta.className = 'uw-platform-final-cta';
-  const ctaInner = doc.createElement('div'); ctaInner.className = 'uw-platform-container uw-platform-final-cta__inner';
-  const ctaCopy = doc.createElement('div'); const ctaH = doc.createElement('h2'); ctaH.textContent = 'Do‘koningizni UStorE bilan boshqarishni boshlang'; const ctaP = doc.createElement('p'); ctaP.textContent = 'Kirish markaziy UStorE akkaunti orqali xavfsiz bajariladi.'; ctaCopy.append(ctaH,ctaP);
-  ctaInner.append(ctaCopy, createButton({ label: 'UStorE’ga kirish', size: 'lg', onClick: () => onLogin?.() }, doc)); cta.append(ctaInner); main.append(cta);
-
-  const footer = doc.createElement('footer'); footer.className = 'uw-platform-footer';
-  const footerInner = doc.createElement('div'); footerInner.className = 'uw-platform-container uw-platform-footer__inner';
-  const fBrand = doc.createElement('strong'); fBrand.textContent = 'UStorE';
-  const fText = doc.createElement('span'); fText.textContent = 'Onlayn do‘koningiz uchun yagona savdo platformasi.';
-  footerInner.append(fBrand,fText); footer.append(footerInner);
-
-  page.append(header, main, footer);
-  return { element: page, destroy: showcase.destroy };
+  const stopEffects = doc === globalThis.document && page.querySelector ? startLandingEffects(page) : () => {};
+  return { element: page, destroy: stopEffects };
 }
 
-export const platformHomeCopy = Object.freeze({ benefits: BENEFITS });
+export const platformHomeCopy = Object.freeze({
+  channels: Object.freeze(['Web sayt', 'Telegram Mini App']),
+});

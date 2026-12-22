@@ -14,11 +14,15 @@ class Node {
   setAttribute(k,v){ this.attributes[k]=String(v); }
   addEventListener(k,fn){ this.listeners[k]=fn; }
 }
-class Doc { createElement(tag){ return new Node(tag); } getElementById(){ return null; } }
+class Doc { createElement(tag){ return new Node(tag); } createTextNode(text){ const n=new Node('#text'); n.textContent=String(text); return n; } getElementById(){ return null; } }
 const flat=(n)=>[n,...(n.children||[]).filter(x=>x&&typeof x==='object').flatMap(flat)];
 const texts=(n)=>flat(n).map(x=>x.textContent).filter(Boolean);
 const buttons=(n)=>flat(n).filter(x=>x.tagName==='BUTTON');
 const buttonLabel=(b)=>texts(b).join(' ');
+const markup=(n)=>flat(n).map(x=>x.innerHTML||'').join(' ');
+const plain=(v)=>String(v).replace(/\u00a0/g,' ');
+const planCards=(n)=>flat(n).filter(x=>/^plan( pop)?$/.test(x.className));
+const priceText=(card)=>plain(flat(card).find(x=>x.className==='price').children[0].textContent);
 
 const tariffs=[
   {id:'t-start',name:'Start',price:99000,productLimit:100,isPopular:false,features:["Telegram e-do'kon",'Katalog va mahsulotlar']},
@@ -39,36 +43,51 @@ test('N1 controller reads only platform_public_catalog and keeps server tariff v
   assert.equal(state.tariffs[1].isPopular,true);
 });
 
-test('N1 landing renders existing product explanation and tariff data without invented KPI/customer stats',async()=>{
+test('N1 landing renders product explanation and server tariff data without invented KPI or unimplemented promises',async()=>{
   const {createPlatformHomeController,createPlatformHomeView}=await load('web/features/platform-home/platform-home.js');
   const controller=createPlatformHomeController({platformPort:{invoke:async()=>({ok:true,data:{tariffs}})}});
   await controller.load();
-  const picked=[]; const logins=[];
-  const view=createPlatformHomeView({controller,state:controller.getState(),onLogin:(m)=>logins.push(m||{}),onChoosePlan:(t)=>picked.push(t.id)},new Doc());
-  const all=texts(view.element).join(' | ');
-  assert.match(all,/O‘z internet-do‘koningizni oching\./);
-  assert.match(all,/WEB SAYT · TELEGRAM BOT · MINI APP/);
-  assert.match(all,/199[\s\u00a0]?000 so‘m/);
+  const picked=[];
+  const view=createPlatformHomeView({controller,state:controller.getState(),onChoosePlan:(t)=>picked.push(t.id)},new Doc());
+  const all=plain(texts(view.element).join(' | '));
+  const html=markup(view.element);
+  assert.match(html,/Do‘koningizni/);
+  assert.match(html,/Web sayt/);
+  assert.match(html,/Telegram Mini App/);
+  assert.match(all,/199 000/);
   assert.match(all,/500 tagacha mahsulot/);
-  assert.match(all,/Ommabop/);
-  assert.doesNotMatch(all,/\b\d+[kK+]?\s*(?:mijoz|do‘kon ulangan|buyurtma bugun|foydalanuvchi)/);
-  const choose=buttons(view.element).filter(b=>buttonLabel(b)==='Kirish va tanlash');
+  assert.match(all,/Tavsiya etiladi/);
+  assert.doesNotMatch(html+all,/\b\d+[kK+]?\s*(?:mijoz|do‘kon ulangan|buyurtma bugun|foydalanuvchi)/);
+  // No free trial, Google sign-in or Russian platform UI exists yet, so the page must not promise them.
+  assert.doesNotMatch(html+all,/Google|bepul sinov|7 kun|ruscha/i);
+  // CSP (style-src without 'unsafe-inline') blocks inline style attributes.
+  assert.doesNotMatch(html,/\sstyle="/);
+  const choose=buttons(view.element).filter(b=>buttonLabel(b)==='Tanlash');
   assert.equal(choose.length,2); await choose[1].listeners.click();
   assert.deepEqual(picked,['t-business']);
 });
 
-test('central landing shows only saved images and manual carousel navigation',async()=>{
+test('N1 static call-to-action buttons route through one delegated listener',async()=>{
   const {createPlatformHomeController,createPlatformHomeView}=await load('web/features/platform-home/platform-home.js');
-  const landingSlides=[{id:'first',imageUrl:'https://example.com/first.webp'},{id:'second',imageUrl:'https://example.com/second.webp'}];
+  const controller=createPlatformHomeController({platformPort:{invoke:async()=>({ok:true,data:{tariffs}})}});
+  const logins=[];
+  const view=createPlatformHomeView({controller,state:controller.getState(),onLogin:(m)=>logins.push(m||null)},new Doc());
+  const click=(act)=>view.element.listeners.click({target:{closest:()=>({dataset:{act}})}});
+  click('login'); click('new-shop');
+  view.element.listeners.click({target:{closest:()=>null}});
+  assert.deepEqual(logins,[null,{intent:'new-shop'}]);
+  assert.match(markup(view.element),/data-act="login"/);
+  assert.match(markup(view.element),/data-act="new-shop"/);
+});
+
+test('central landing shows no uploaded images even when the server still returns them',async()=>{
+  const {createPlatformHomeController,createPlatformHomeView}=await load('web/features/platform-home/platform-home.js');
+  const landingSlides=[{id:'first',imageUrl:'https://example.com/first.webp'}];
   const controller=createPlatformHomeController({platformPort:{invoke:async()=>({ok:true,data:{tariffs,landingSlides}})}});
   await controller.load();
   const view=createPlatformHomeView({controller,state:controller.getState()},new Doc());
-  const slides=flat(view.element).filter(n=>n.className.includes('uw-platform-showcase__slide'));
-  assert.deepEqual(slides.map(n=>n.children[0].src),landingSlides.map(s=>s.imageUrl));
-  const next=buttons(view.element).find(n=>n.attributes['aria-label']==='Keyingi rasm');
-  next.listeners.click();
-  const track=flat(view.element).find(n=>n.className==='uw-platform-showcase__track');
-  assert.equal(track.style.transform,'translateX(-100%)');
+  assert.equal(flat(view.element).filter(n=>n.src==='https://example.com/first.webp').length,0);
+  assert.doesNotMatch(markup(view.element),/platform-gallery/);
   view.destroy();
 });
 
@@ -78,17 +97,15 @@ test('central landing annual tariff uses ten months and keeps original twelve-mo
   await controller.load();
   const selections=[];
   const view=createPlatformHomeView({controller,state:controller.getState(),onChoosePlan:(tariff,period)=>selections.push([tariff.id,period])},new Doc());
-  buttons(view.element).find(n=>n.textContent==='Yillik −17%').listeners.click();
-  const cards=flat(view.element).filter(n=>n.className==='uw-platform-plan');
-  const prices=flat(cards[0]).find(n=>n.className==='uw-platform-plan__price');
-  assert.equal(prices.children.find(n=>n.tagName==='S').textContent,'1 188 000 so‘m');
-  assert.equal(prices.children.find(n=>n.tagName==='STRONG').textContent,'990 000 so‘m');
+  buttons(view.element).find(n=>texts(n).includes('Yillik')).listeners.click();
+  const cards=planCards(view.element);
+  assert.equal(priceText(cards[0]),'990 000');
+  assert.equal(plain(flat(cards[0]).find(n=>n.tagName==='S').textContent),'1 188 000 so‘m');
   assert.match(texts(cards[0]).join(' '),/2 oy bepul/);
-  buttons(cards[0]).find(n=>buttonLabel(n)==='Kirish va tanlash').listeners.click();
+  buttons(cards[0]).find(n=>buttonLabel(n)==='Tanlash').listeners.click();
   assert.deepEqual(selections,[['t-start','annual']]);
   buttons(view.element).find(n=>n.textContent==='Oylik').listeners.click();
-  const monthly=flat(view.element).filter(n=>n.className==='uw-platform-plan')[0];
-  assert.equal(flat(monthly).find(n=>n.className==='uw-platform-plan__price').children.find(n=>n.tagName==='STRONG').textContent,'99 000 so‘m');
+  assert.equal(priceText(planCards(view.element)[0]),'99 000');
   view.destroy();
 });
 

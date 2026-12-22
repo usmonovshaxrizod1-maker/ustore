@@ -301,8 +301,8 @@ function applyPlatformHomeMetadata(routeState) {
   const canonical = platformCanonical('/');
   const canonicalRoot = isConfiguredPlatformOrigin() && routeState?.pathname === '/';
   const spec = {
-    title: 'UStorE — Telegram uchun e-do‘kon platformasi',
-    description: 'Mahsulot, buyurtma, ombor, marketing, to‘lov va yetkazib berishni bitta UStorE tizimida boshqaring.',
+    title: 'UStorE — onlayn do‘kon platformasi',
+    description: 'Web sayt va Telegram Mini App bitta do‘konda: mahsulot, buyurtma, ombor, marketing, to‘lov va yetkazib berishni bir joydan boshqaring.',
     canonicalUrl: canonical,
     locale: uiLocale,
     indexable: Boolean(canonicalRoot && canonical),
@@ -533,7 +533,7 @@ async function renderPlatformHome(routeState, epoch) {
     mountSharedFrame({ kind:'platform', routeState, runtime, viewerAccountId:session.data?.accountId });
     return;
   }
-  const mod = await import('./features/platform-home/index.js?v=20261009landing2');
+  const mod = await import('./features/platform-home/index.js?v=20261222live1');
   if (epoch !== renderEpoch) return;
   const controller = mod.createPlatformHomeController({ platformPort: runtime.platform });
   const view = reactive(controller, (snapshot) => mod.createPlatformHomeView({

@@ -237,7 +237,6 @@
   let isAdminMode = false;
   let myShops = [];
   let tariffs = [];
-  let landingSlides = [];
   let adminLandingSlides = [];
   let adminLandingUploadFile = null;
   let adminLandingReplaceId = null;
@@ -637,7 +636,6 @@
       myRequests = Array.isArray(data.myRequests) ? data.myRequests : [];
       ownerNotifications = Array.isArray(data.ownerNotifications) ? data.ownerNotifications : [];
       tariffs = Array.isArray(data.tariffs) ? data.tariffs : [];
-      landingSlides = Array.isArray(data.landingSlides) ? data.landingSlides.slice(0,10) : [];
       if (data.lifecycleSettings && typeof data.lifecycleSettings === 'object') platformLifecycleSettings = { ...platformLifecycleSettings, ...data.lifecycleSettings };
       if (dashboardShopId && !myShops.some((shop) => shop.id === dashboardShopId)) dashboardShopId = null;
       currentTab = isAdminMode ? 'dashboard' : 'home';
@@ -729,8 +727,6 @@
       const body = !isAdminMode && currentTab === 'home' ? `${renderUserRequestsHomeTop()}${baseBody}` : baseBody;
       app.innerHTML = `${renderChrome(body)}`;
       browserBridge?.appReady?.();
-      if (showLanding) requestAnimationFrame(() => { syncLandingShowcaseDom(); startLandingShowcaseAutoplay(); });
-      else stopLandingShowcaseAutoplay();
     } catch (e) {
       console.error('platform render error', { currentTab, activePage, error: e });
       app.innerHTML = `${renderChrome(`<div class="plat-render-error"><span>${pIcon('info',24)}</span><h2>Sahifani ochib bo‘lmadi</h2><p>Ma’lumotlar saqlanib turibdi. Qayta urinib ko‘ring.</p><button class="primary" onclick="retryCurrentView()">Qayta urinish</button></div>`)}`;
@@ -1323,7 +1319,7 @@
   // mavjud bo'lgan real platform imkoniyatlari ko'rsatiladi, haqiqiy farq esa
   // tarif nomi/narxi/productLimit orqali backenddan keladi.
   const TARIFF_FEATURE_LIST = [
-    "Telegram e-do'kon",
+    "Web sayt va Telegram Mini App",
     'Katalog va mahsulotlar',
     'Buyurtmalarni boshqarish',
     'Ombor nazorati',
@@ -1348,7 +1344,7 @@
   }
   function renderAboutBody() {
     return `
-      <div class="plat-guide-hero tone-blue"><span>${pIcon('shop',28)}</span><div><h2>UStorE</h2><p>Telegram ichida e-do'kon yaratish va boshqarish platformasi.</p></div></div>
+      <div class="plat-guide-hero tone-blue"><span>${pIcon('shop',28)}</span><div><h2>UStorE</h2><p>Web sayt va Telegram Mini App'da onlayn do'kon ochish va boshqarish platformasi.</p></div></div>
       <div class="plat-guide-card"><h3>UStorE nima qiladi?</h3><p class="plat-about-copy">Mahsulotlar, buyurtmalar, ombor, marketing, to'lov va yetkazib berish jarayonlarini bitta tizimga birlashtiradi.</p></div>
       <div class="plat-guide-card"><h3>Asosiy imkoniyatlar</h3>${[['box','Mahsulot va katalog'],['bag','Buyurtmalar'],['dashboard','Ombor va hisobotlar'],['card','Click / Payme ekvayring'],['truck','Yetkazib berish'],['bolt','Marketing']].map(([i,t])=>`<div class="plat-guide-row"><span>${pIcon(i,17)}</span><b>${t}</b></div>`).join('')}</div>
       <div class="plat-telegram-security">${pIcon('lock',19)}<div><b>Telegram akkauntingiz bilan xavfsiz kirish</b><small>Alohida login va parol talab qilinmaydi.</small></div>${pIcon('check',18)}</div>
@@ -1371,48 +1367,9 @@
     "Obunani qanday uzaytirish yoki o'zgartirish mumkin?",
   ];
 
-  // Task 2: both Mini App and Web use platform_landing_slides from platform-api.
-  let landingShowcaseIndex = 0;
-  let landingShowcaseTimer = null;
-  let landingShowcaseTouchX = null;
-  function renderLandingShowcase() {
-    const images = landingSlides.slice(0,10).filter(x=>/^https:\/\//i.test(String(x.imageUrl||'')));
-    return `<div id="plat-showcase" class="plat-showcase plat-photo-showcase ${images.length?'':'is-empty'}" role="region" aria-label="UStorE reklama slayderi" aria-roledescription="carousel" onmouseenter="pauseLandingShowcase()" onmouseleave="startLandingShowcaseAutoplay()" onfocusin="pauseLandingShowcase()" onfocusout="startLandingShowcaseAutoplay()" ontouchstart="landingShowcaseTouchStart(event)" ontouchend="landingShowcaseTouchEnd(event)">
-      <div class="plat-showcase-viewport"><div id="plat-showcase-track" class="plat-showcase-track">
-        ${images.map((slide,i)=>`<div class="plat-showcase-slide plat-photo-slide" aria-label="${i+1}/${images.length}"><img loading="${i?'lazy':'eager'}" decoding="async" width="600" height="600" alt="UStorE reklama rasmi ${i+1}" src="${escapeHtml(slide.imageUrl)}"></div>`).join('')}
-      </div></div>
-      ${images.length>1?`<button class="plat-showcase-arrow is-prev" type="button" aria-label="Oldingi rasm" onclick="event.stopPropagation();landingShowcaseStep(-1)">${pIcon('back',18)}</button>
-      <button class="plat-showcase-arrow is-next" type="button" aria-label="Keyingi rasm" onclick="event.stopPropagation();landingShowcaseStep(1)">${pIcon('arrowRight',18)}</button>
-      <div class="plat-showcase-dots" aria-label="Slaydlar">${images.map((_,i)=>`<button type="button" class="plat-showcase-dot" aria-label="${i+1}-rasm" onclick="landingShowcaseGo(${i})"></button>`).join('')}</div>`:''}
-    </div>`;
-  }
-  function syncLandingShowcaseDom(){
-    const root=document.getElementById('plat-showcase'),track=document.getElementById('plat-showcase-track');
-    if(!root||!track)return false;
-    const count=track.children.length;
-    if(!count)return false;
-    landingShowcaseIndex=((landingShowcaseIndex%count)+count)%count;
-    track.style.setProperty('--plat-showcase-offset',`${-landingShowcaseIndex*100}%`);
-    root.dataset.activeIndex=String(landingShowcaseIndex);
-    root.querySelectorAll('.plat-showcase-slide').forEach((el,i)=>{el.classList.toggle('active',i===landingShowcaseIndex);el.setAttribute('aria-hidden',i===landingShowcaseIndex?'false':'true');});
-    root.querySelectorAll('.plat-showcase-dot').forEach((el,i)=>{el.classList.toggle('active',i===landingShowcaseIndex);el.setAttribute('aria-current',i===landingShowcaseIndex?'true':'false');});
-    return true;
-  }
-  function stopLandingShowcaseAutoplay(){if(landingShowcaseTimer)clearInterval(landingShowcaseTimer);landingShowcaseTimer=null;}
-  function startLandingShowcaseAutoplay(){
-    stopLandingShowcaseAutoplay();
-    const track=document.getElementById('plat-showcase-track');
-    if(!track||track.children.length<2||window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)return;
-    landingShowcaseTimer=setInterval(()=>{if(!document.hidden&&document.getElementById('plat-showcase'))landingShowcaseGo(landingShowcaseIndex+1,false);else if(!document.getElementById('plat-showcase'))stopLandingShowcaseAutoplay();},5000);
-  }
-  function landingShowcaseGo(index,restart=true){landingShowcaseIndex=Number(index)||0;syncLandingShowcaseDom();if(restart)startLandingShowcaseAutoplay();}
-  function landingShowcaseStep(delta){landingShowcaseGo(landingShowcaseIndex+Number(delta||0));}
-  function pauseLandingShowcase(){stopLandingShowcaseAutoplay();}
-  function landingShowcaseTouchStart(event){landingShowcaseTouchX=Number(event?.touches?.[0]?.clientX??0);pauseLandingShowcase();}
-  function landingShowcaseTouchEnd(event){const x=Number(event?.changedTouches?.[0]?.clientX??0),delta=x-Number(landingShowcaseTouchX||0);landingShowcaseTouchX=null;if(Math.abs(delta)>=42)landingShowcaseStep(delta<0?1:-1);else startLandingShowcaseAutoplay();}
   function renderLandingHero() {
     return `
-      <section class="plat-landing-hero">
+      <section class="plat-landing-hero plat-landing-hero--solo">
         <div class="plat-landing-hero-copy">
           <span class="plat-eyebrow">${pIcon('bolt', 13)} WEB SAYT · TELEGRAM BOT · MINI APP</span>
           <h1>O‘z internet-do‘koningizni oching.</h1>
@@ -1422,11 +1379,10 @@
             <button class="secondary" onclick="document.getElementById('plat-why-ustore').scrollIntoView({behavior:'smooth'})">${pIcon('bolt', 15)} Imkoniyatlarni ko'rish</button>
           </div>
         </div>
-        ${renderLandingShowcase()}
       </section>
 
       <section id="plat-why-ustore" class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Nega UStorE?</h2><p>Savdoni murakkablashtirmang. Asosiy jarayonlarni Telegram ichida boshqaring.</p></div></div>
+        <div class="plat-section-heading"><div><h2>Nega UStorE?</h2><p>Savdoni murakkablashtirmang. Asosiy jarayonlarni bitta joydan boshqaring.</p></div></div>
         <div class="plat-benefit-grid">
           ${[
             ['box','Mahsulot boshqaruvi',"Mahsulot, kategoriya, narx va qoldiqni boshqaring."],
@@ -1466,7 +1422,7 @@
 
       <section class="plat-landing-section">
         <div class="plat-section-heading"><div><h2>Do'koningiz uchun ishonchli boshqaruv</h2></div></div>
-        <div class="plat-trust-grid">${[['lock',"Ma'lumotlaringiz himoyalangan"],['phone','Telefon orqali boshqarish'],['bolt','Telegram ichida ishlaydi'],['cloud',"Ma'lumotlar xavfsiz serverlarda saqlanadi"]].map(([icon,text])=>`<div class="plat-trust-card"><div class="plat-trust-card-icon">${pIcon(icon,18)}</div><div class="plat-trust-card-text">${text}</div></div>`).join('')}</div>
+        <div class="plat-trust-grid">${[['lock',"Ma'lumotlaringiz himoyalangan"],['phone','Telefon orqali boshqarish'],['bolt','Sayt va Telegramda ishlaydi'],['cloud',"Ma'lumotlar xavfsiz serverlarda saqlanadi"]].map(([icon,text])=>`<div class="plat-trust-card"><div class="plat-trust-card-icon">${pIcon(icon,18)}</div><div class="plat-trust-card-text">${text}</div></div>`).join('')}</div>
       </section>
 
       <section class="plat-landing-section">
@@ -1475,7 +1431,7 @@
       </section>
 
       <section class="plat-final-cta plat-final-cta-pro">
-        <div><b>Savdoni Telegram'da boshlashga tayyormisiz?</b><p>UStorE bilan do'koningizni bitta tizimdan boshqaring.</p></div>
+        <div><b>Savdoni boshlashga tayyormisiz?</b><p>UStorE bilan do'koningizni bitta tizimdan boshqaring.</p></div>
         <button class="primary" onclick="startNewShopFlow()">${pIcon('rocket',16)} Do'kon ochish</button>
       </section>
     `;
@@ -5844,7 +5800,7 @@
       <div class="plat-settings-section-head"><div><span class="plat-admin-eyebrow">${d.id?'Tarif sozlamalari':'Yangi obuna rejasi'}</span><h3>${d.id?escapeHtml(d.name||'Tarifni tahrirlash'):'Yangi tarif yaratish'}</h3><p>User tarif kartasida ko'radigan nom, narx, limit va imkoniyatlarni belgilang.</p></div><button class="plat-editor-close" onclick="cancelTariffDraft()">×</button></div>
       <div class="plat-form-grid"><label><span>Tarif nomi</span><input type="text" id="td-name" value="${escapeHtml(d.name)}" placeholder="Masalan: Standard"></label><label><span>Oylik narx</span><input type="text" id="td-price" inputmode="numeric" value="${escapeHtml(String(d.price))}" placeholder="79000"></label></div>
       <label class="plat-form-field"><span>Mahsulot limiti <em>bo'sh = cheksiz</em></span><input type="text" id="td-limit" inputmode="numeric" value="${escapeHtml(String(d.productLimit))}" placeholder="200"></label>
-      <label class="plat-form-field"><span>Tarif imkoniyatlari <em>har qatorga bittadan</em></span><textarea id="td-features" rows="6" placeholder="Telegram e-do'kon&#10;Katalog va mahsulotlar&#10;Ombor nazorati">${escapeHtml((d.features || []).join('\n'))}</textarea></label>
+      <label class="plat-form-field"><span>Tarif imkoniyatlari <em>har qatorga bittadan</em></span><textarea id="td-features" rows="6" placeholder="Web sayt va Telegram Mini App&#10;Katalog va mahsulotlar&#10;Ombor nazorati">${escapeHtml((d.features || []).join('\n'))}</textarea></label>
       <div class="plat-editor-options"><label><span><b>Tarif faol</b><small>Userlarga ko'rinadi</small></span><input type="checkbox" id="td-active" ${d.isActive ? 'checked' : ''}></label><label><span><b>Ommabop</b><small>Tarif kartasida badge chiqadi</small></span><input type="checkbox" id="td-popular" ${d.isPopular ? 'checked' : ''}></label></div>
       <div class="plat-settings-editor-actions"><button class="secondary" onclick="cancelTariffDraft()">Bekor qilish</button><button class="primary" onclick="saveTariffDraft()">Saqlash</button></div>
     </section>`;
@@ -5915,12 +5871,6 @@
   window.switchTab = switchTab;
   window.togglePersonMenu = togglePersonMenu;
   window.toggleFaq = toggleFaq;
-  window.landingShowcaseGo = landingShowcaseGo;
-  window.landingShowcaseStep = landingShowcaseStep;
-  window.pauseLandingShowcase = pauseLandingShowcase;
-  window.startLandingShowcaseAutoplay = startLandingShowcaseAutoplay;
-  window.landingShowcaseTouchStart = landingShowcaseTouchStart;
-  window.landingShowcaseTouchEnd = landingShowcaseTouchEnd;
   window.toggleAdminRole = toggleAdminRole;
   window.openTermsPage = openTermsPage;
   window.openPrivacyPage = openPrivacyPage;

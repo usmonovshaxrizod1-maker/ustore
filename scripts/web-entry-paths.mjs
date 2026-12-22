@@ -3,6 +3,8 @@
 export function productionWebEntry(html) {
   return String(html)
     .replaceAll('href="./styles/', 'href="/styles/')
+    .replaceAll('href="./favicon', 'href="/favicon')
+    .replaceAll('href="./apple-touch-icon', 'href="/apple-touch-icon')
     .replaceAll('href="./shop-welcome.css', 'href="/shop-welcome.css')
     .replaceAll('src="./shop-welcome.js', 'src="/shop-welcome.js')
     .replaceAll('src="./config.public.js', 'src="/config.public.js')

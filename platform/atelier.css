@@ -89,3 +89,6 @@ button.primary:hover, a.primary:hover { border-color: #f2d384; background: #f2d3
   .plat-landing-hero h1 { font-size: clamp(2.5rem, 10vw, 3.7rem); line-height: .96; }
   .plat-landing-hero-actions { display: grid; }
 }
+
+/* The landing hero no longer has an image slider next to the copy. */
+body .plat-landing-hero.plat-landing-hero--solo { grid-template-columns: 1fr; }
