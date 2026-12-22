@@ -4,6 +4,8 @@ import { fetchJsonWithTimeout } from '../../shared/fetch-json.js';
 const ERROR_SET = new Set(STABLE_ERROR_CODES);
 const CHALLENGE_KEY = 'ustore:web:telegram-challenge:v1';
 const OFFICIAL_TELEGRAM_KEY = 'ustore:web:official-telegram:v1';
+const GOOGLE_KEY = 'ustore:web:google-oidc:v1';
+const GOOGLE_LINK_KEY = 'ustore:web:google-link:v1';
 const ORIGIN_HANDOFF_KEY = 'ustore:web:origin-handoff:v1';
 const SESSION_TOKEN_KEY = 'ustore:web:session-token:v1';
 
@@ -91,6 +93,25 @@ export function createSessionStorageOfficialTelegramStore(storage = globalThis.s
   });
 }
 
+export function createSessionStorageGoogleStore(storage = globalThis.sessionStorage) {
+  if (!storage?.getItem || !storage?.setItem || !storage?.removeItem) throw new TypeError('sessionStorage-compatible storage kerak');
+  return Object.freeze({
+    get() { try { return JSON.parse(storage.getItem(GOOGLE_KEY) || 'null'); } catch (_) { return null; } },
+    set(value) { storage.setItem(GOOGLE_KEY, JSON.stringify(value)); },
+    clear() { storage.removeItem(GOOGLE_KEY); },
+    getLink() {
+      try {
+        const link = JSON.parse(storage.getItem(GOOGLE_LINK_KEY) || 'null');
+        if (link?.ticket && Date.parse(link.expiresAt) > Date.now()) return link;
+        storage.removeItem(GOOGLE_LINK_KEY);
+      } catch (_) {}
+      return null;
+    },
+    setLink(value) { storage.setItem(GOOGLE_LINK_KEY, JSON.stringify(value)); },
+    clearLink() { storage.removeItem(GOOGLE_LINK_KEY); },
+  });
+}
+
 function randomBase64Url() {
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -111,17 +132,18 @@ export function createSessionStorageOriginHandoffStore(storage = globalThis.sess
   });
 }
 
-export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, tokenStore = createMemoryTokenStore(), challengeStore = null, officialTelegramStore = null } = {}) {
+export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, tokenStore = createMemoryTokenStore(), challengeStore = null, officialTelegramStore = null, googleStore = null } = {}) {
   const url = safeEndpoint(endpoint);
   if (typeof fetchImpl !== 'function') throw new TypeError('fetch kerak');
   const challenges = challengeStore || { get: () => null, set: () => {}, clear: () => {} };
   const official = officialTelegramStore || { get: () => null, set: () => {}, clear: () => {} };
+  const google = googleStore || { get: () => null, set: () => {}, clear: () => {}, getLink: () => null, setLink: () => {}, clearLink: () => {} };
 
   let signInGeneration = 0;
   let sessionRequest = null;
   async function request(action, payload = {}, { auth = false } = {}) {
     const tokenAtStart = tokenStore.get();
-    const producesSession = ['sign_in_password','exchange_telegram_sign_in','exchange_telegram_oidc','exchange_origin_handoff'].includes(action);
+    const producesSession = ['sign_in_password','exchange_telegram_sign_in','exchange_telegram_oidc','exchange_google_oidc','exchange_origin_handoff'].includes(action);
     const generation = producesSession ? ++signInGeneration : signInGeneration;
     if (['sign_out','revoke_all_sessions','change_password'].includes(action)) ++signInGeneration;
     const headers = { 'content-type': 'application/json' };
@@ -133,7 +155,7 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
     let response, body;
     try {
       const options = { method: 'POST', headers, body: JSON.stringify({ action, payload }), credentials: 'omit' };
-      if (['get_session', 'begin_origin_handoff', 'get_origin_handoff', 'authorize_origin_handoff', 'exchange_origin_handoff', 'begin_telegram_oidc', 'exchange_telegram_oidc'].includes(action)) {
+      if (['get_session', 'begin_origin_handoff', 'get_origin_handoff', 'authorize_origin_handoff', 'exchange_origin_handoff', 'begin_telegram_oidc', 'exchange_telegram_oidc', 'get_sign_in_methods', 'begin_google_oidc', 'exchange_google_oidc'].includes(action)) {
         ({ response, data: body } = await fetchJsonWithTimeout(fetchImpl, url, options, 30000));
       } else {
         response = await fetchImpl(url, options);
@@ -148,7 +170,8 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
       return normalizeError(body?.error, response.status);
     }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('CONTRACT_MISMATCH', 'Auth javobi noto‘liq.');
-    if (producesSession && (typeof body.accountId !== 'string' || !body.accountId || typeof body.session?.token !== 'string' || !body.session.token)) return fail('CONTRACT_MISMATCH', 'Sessiya javobi noto‘liq.');
+    // A not-yet-linked Google account gets a link ticket instead of a session.
+    if (producesSession && !(action === 'exchange_google_oidc' && body.linkRequired === true) && (typeof body.accountId !== 'string' || !body.accountId || typeof body.session?.token !== 'string' || !body.session.token)) return fail('CONTRACT_MISMATCH', 'Sessiya javobi noto‘liq.');
     return ok(body);
   }
 
@@ -202,6 +225,66 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
       if (!result.ok) return result;
       tokenStore.set(result.data.session.token);
       return ok({ accountId: result.data.accountId, session: result.data.session, returnTo: result.data.returnTo });
+    },
+    async getSignInMethods() {
+      // Any failure simply means "no extra methods"; the page keeps working.
+      const result = await request('get_sign_in_methods');
+      return ok({ google: result.ok && result.data.methods?.google === true });
+    },
+    async beginGoogleSignIn(input) {
+      const verifier = randomBase64Url();
+      const result = await request('begin_google_oidc', {
+        returnTo: input?.returnTo || '/platform/app', codeChallenge: await codeChallenge(verifier),
+      });
+      if (!result.ok) return result;
+      const challenge = result.data.challenge || {};
+      if (!/^[A-Za-z0-9_-]{43}$/.test(challenge.state || '') ||
+          !/^[A-Za-z0-9_-]{43}$/.test(challenge.browserVerifier || '') ||
+          !challenge.expiresAt || new Date(challenge.expiresAt).getTime() <= Date.now())
+        return fail('CONTRACT_MISMATCH', 'Google javobi noto‘liq.');
+      let url;
+      try { url = new URL(challenge.redirectUrl); } catch (_) { return fail('CONTRACT_MISMATCH', 'Google manzili noto‘g‘ri.'); }
+      const expectedRedirect = globalThis.location?.origin ? `${globalThis.location.origin}/auth/google/callback` : null;
+      if (url.origin !== 'https://accounts.google.com' || url.pathname !== '/o/oauth2/v2/auth' ||
+          url.searchParams.get('state') !== challenge.state || !url.searchParams.get('redirect_uri') ||
+          (expectedRedirect && url.searchParams.get('redirect_uri') !== expectedRedirect))
+        return fail('CONTRACT_MISMATCH', 'Google manzili noto‘g‘ri.');
+      google.set({ state: challenge.state, browserVerifier: challenge.browserVerifier,
+        codeVerifier: verifier, expiresAt: challenge.expiresAt });
+      return ok({ redirectUrl: url.href });
+    },
+    async completeGoogleSignIn({ code, state }) {
+      const pending = google.get();
+      if (!pending || pending.state !== state || new Date(pending.expiresAt).getTime() <= Date.now()) {
+        google.clear();
+        return fail('SESSION_EXPIRED', 'Google orqali kirish muddati tugadi. Qayta urinib ko‘ring.');
+      }
+      google.clear(); // Authorization code is one-time, including on failed exchanges.
+      const result = await request('exchange_google_oidc', { code, state,
+        browserVerifier: pending.browserVerifier, codeVerifier: pending.codeVerifier });
+      if (!result.ok) return result;
+      if (result.data.linkRequired === true) {
+        if (!/^[A-Za-z0-9_-]{43}$/.test(result.data.linkTicket || '')) return fail('CONTRACT_MISMATCH', 'Google javobi noto‘liq.');
+        google.setLink({ ticket: result.data.linkTicket, emailHint: String(result.data.emailHint || ''),
+          expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() });
+        return ok({ linkRequired: true, returnTo: result.data.returnTo });
+      }
+      google.clearLink();
+      tokenStore.set(result.data.session.token);
+      return ok({ accountId: result.data.accountId, session: result.data.session, returnTo: result.data.returnTo });
+    },
+    async getGoogleStatus() { return request('get_google_status', {}, { auth: true }); },
+    async getPendingGoogleLink() {
+      const link = google.getLink();
+      return ok({ pending: link ? { emailHint: link.emailHint || '' } : null });
+    },
+    async cancelGoogleLink() { google.clearLink(); return ok({ cancelled: true }); },
+    async linkGoogle() {
+      const link = google.getLink();
+      if (!link) return fail('SESSION_EXPIRED', 'Google ulash so‘rovi muddati tugadi.');
+      const result = await request('link_google', { ticket: link.ticket }, { auth: true });
+      if (result.ok) google.clearLink();
+      return result;
     },
     hasPendingTelegramSignIn() {
       const challenge = challenges.get();

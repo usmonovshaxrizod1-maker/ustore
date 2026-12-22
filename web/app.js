@@ -346,11 +346,11 @@ async function applySharedShopMetadata(routeState, epoch) {
   return true;
 }
 function loadProductionRuntimeModule() {
-  if (!productionRuntimeModulePromise) productionRuntimeModulePromise = import('./runtime/production.js?v=20261011login1');
+  if (!productionRuntimeModulePromise) productionRuntimeModulePromise = import('./runtime/production.js?v=20261223google1');
   return productionRuntimeModulePromise;
 }
 function loadAuthFeatureModule() {
-  if (!authFeatureModulePromise) authFeatureModulePromise = import('./features/auth/origin-handoff.js?v=20261008admin1');
+  if (!authFeatureModulePromise) authFeatureModulePromise = import('./features/auth/origin-handoff.js?v=20261223google1');
   return authFeatureModulePromise;
 }
 async function beginFrameSignIn(routeState, runtime) {
@@ -386,15 +386,24 @@ function loadLoginFeatureModule() {
   // A cached older login module must not be paired with a newer app.js after
   // a manual GitHub Pages upload. Refresh this auth module as a release unit.
   if (!loginFeatureModulePromise) {
-    loginFeatureModulePromise = import('./features/auth/login.js?v=20261011login1')
+    loginFeatureModulePromise = import('./features/auth/login.js?v=20261223google1')
       .catch(() => {
         // Keep the cache-busting fallback as a runtime URL, not a build glob.
-        const retryUrl = './features/auth/login.js?v=20261011login1&retry=' + Date.now();
+        const retryUrl = './features/auth/login.js?v=20261223google1&retry=' + Date.now();
         return import(retryUrl);
       })
       .catch((error) => { loginFeatureModulePromise = null; throw error; });
   }
   return loginFeatureModulePromise;
+}
+function loadGoogleLoginModule() { return import('./features/auth/google-login.js?v=20261223google1'); }
+// Shown right after a normal sign-in when a Google account is waiting to be linked.
+async function showGoogleLink({ authRuntime, emailHint, onDone, wrap = (element) => element }) {
+  const google = await loadGoogleLoginModule();
+  const controller = google.createGoogleLinkController({ authPort: authRuntime.auth, emailHint, onDone });
+  const view = reactive(controller, (state) => google.createGoogleLinkView({ controller, state, locale: uiLocale }));
+  mount(wrap(view.element)); remember(view.destroy);
+  void controller.load();
 }
 function armSlowRouteState(epoch, { delay = 320, title = 'Sahifa yuklanmoqda', message = 'Tarmoq sekin bo‘lsa, ma’lumotlar kelguncha shu holat ko‘rinadi.', auth = false } = {}) {
   const timer = globalThis.setTimeout?.(() => {
@@ -439,13 +448,14 @@ async function renderShopSignIn(routeState, epoch) {
     onRedirect: (url) => location.assign(url),
   });
   const requestedMethod = new URLSearchParams(routeState.search || '').get('method');
-  if (requestedMethod === 'telegram' || requestedMethod === 'password') {
+  if (['telegram', 'password', 'google'].includes(requestedMethod)) {
     const started = await controller.begin(requestedMethod);
     if (epoch !== renderEpoch || started?.ok) return;
   }
   const view = reactive(controller, (state) => createCustomDomainSignInView({ controller, state, botUsername: shopRuntime.tenant?.botUsername, shopName: shopRuntime.tenant?.shopName, logoUrl: shopRuntime.tenant?.logoUrl, locale: uiLocale }));
   mountShell(routeState, view.element, 'Kirish');
   remember(view.destroy);
+  void controller.loadMethods?.();
 }
 
 async function renderCentralHandoff(routeState, epoch) {
@@ -456,6 +466,18 @@ async function renderCentralHandoff(routeState, epoch) {
   const state = handoffParams.get('state') || '';
   const passwordMethod = handoffParams.get('method') === 'password';
   const hadCentralSessionToken = Boolean(authRuntime.tokenStore?.get?.());
+  const pendingGoogle = (await authRuntime.auth.getPendingGoogleLink?.())?.data?.pending || null;
+  if (epoch !== renderEpoch) return;
+  const cancelGoogleLink = async () => { await authRuntime.auth.cancelGoogleLink(); renderRoute(routeState); };
+  if (pendingGoogle && hadCentralSessionToken) {
+    const current = await authRuntime.auth.getSession();
+    if (epoch !== renderEpoch) return;
+    if (current.ok) {
+      centralSignInJustCompleted = false;
+      await showGoogleLink({ authRuntime, emailHint: pendingGoogle.emailHint, onDone: () => renderRoute(routeState) });
+      return;
+    }
+  }
   if (hadCentralSessionToken && centralSignInJustCompleted) {
     centralSignInJustCompleted = false;
     // authorizeOriginHandoff already validates the session, state and target
@@ -478,7 +500,7 @@ async function renderCentralHandoff(routeState, epoch) {
       authPort: authRuntime.auth, returnTo: routeState.target, initialTab: 'password',
       onSignedIn: () => renderRoute(routeState), onRedirect: (url) => location.assign(url),
     });
-    const view = reactive(controller, (snapshot) => loginFeature.createLoginView({ controller, state:snapshot, locale:handoffParams.get('lang') === 'ru' ? 'ru' : 'uz', singleMethod: true }));
+    const view = reactive(controller, (snapshot) => loginFeature.createLoginView({ controller, state:snapshot, locale:handoffParams.get('lang') === 'ru' ? 'ru' : 'uz', singleMethod: true, googleLink: pendingGoogle, onCancelGoogleLink: cancelGoogleLink }));
     mount(view); remember(view.destroy);
   }
   const [session, handoffInfo] = await Promise.all([authRuntime.auth.getSession(), authRuntime.auth.getOriginHandoff({ state })]);
@@ -497,9 +519,15 @@ async function renderCentralHandoff(routeState, epoch) {
       const started = await controller.signInTelegram();
       if (epoch !== renderEpoch || started?.ok) return;
     }
+    if (handoffParams.get('method') === 'google' && !pendingGoogle && handoffInfo.ok &&
+        String(handoffInfo.data?.status || '').toUpperCase() === 'PENDING') {
+      const started = await controller.signInGoogle();
+      if (epoch !== renderEpoch || started?.ok) return;
+    }
     // The automatic Telegram path only needs a form if it actually fails.
-    const view = reactive(controller, (snapshot) => loginFeature.createLoginView({ controller, state:snapshot, shopBotUsername: handoffInfo.ok ? handoffInfo.data?.botUsername || '' : '', locale:handoffParams.get('lang') === 'ru' ? 'ru' : 'uz', singleMethod: passwordMethod }));
+    const view = reactive(controller, (snapshot) => loginFeature.createLoginView({ controller, state:snapshot, shopBotUsername: handoffInfo.ok ? handoffInfo.data?.botUsername || '' : '', locale:handoffParams.get('lang') === 'ru' ? 'ru' : 'uz', singleMethod: passwordMethod, googleLink: pendingGoogle, onCancelGoogleLink: cancelGoogleLink }));
     mount(view); remember(view.destroy);
+    if (!passwordMethod) void controller.loadSignInMethods?.();
     return;
   }
   const controller = authFeature.createCentralOriginHandoffController({ authPort: authRuntime.auth, state, onRedirect:(url)=>location.assign(url) });
@@ -533,7 +561,7 @@ async function renderPlatformHome(routeState, epoch) {
     mountSharedFrame({ kind:'platform', routeState, runtime, viewerAccountId:session.data?.accountId });
     return;
   }
-  const mod = await import('./features/platform-home/index.js?v=20261223a');
+  const mod = await import('./features/platform-home/index.js?v=20261223google1');
   if (epoch !== renderEpoch) return;
   const controller = mod.createPlatformHomeController({ platformPort: runtime.platform });
   const view = reactive(controller, (snapshot) => mod.createPlatformHomeView({
@@ -580,7 +608,15 @@ async function renderPlatformLogin(routeState, epoch) {
   // Validate existing session before showing a guest prompt. No new auth backend.
   const existing = await runtime.auth.getSession();
   if (epoch !== renderEpoch) return;
-  if (existing.ok) { go(returnTo, true); return; }
+  const pendingGoogle = (await runtime.auth.getPendingGoogleLink?.())?.data?.pending || null;
+  if (epoch !== renderEpoch) return;
+  const shell = (form) => loginShell.createPlatformLoginShell({ form, onHome: () => go(home), locale: uiLocale });
+  if (existing.ok) {
+    if (pendingGoogle) { await showGoogleLink({ authRuntime: runtime, emailHint: pendingGoogle.emailHint, onDone: () => go(returnTo, true), wrap: shell }); return; }
+    go(returnTo, true); return;
+  }
+  // While a Google account waits to be linked, sign-in comes back here to confirm it.
+  if (pendingGoogle) returnTo = `/platform/login?${new URLSearchParams({ next: returnTo })}`;
   const controller = loginFeature.createLoginController({
     authPort: runtime.auth,
     returnTo,
@@ -589,8 +625,10 @@ async function renderPlatformLogin(routeState, epoch) {
     onRedirect: (url) => location.assign(url),
   });
   if (epoch !== renderEpoch) return;
-  const view = reactive(controller, (snapshot) => loginFeature.createLoginView({ controller, state: snapshot, locale:uiLocale, platformStyle: true }));
-  mount(loginShell.createPlatformLoginShell({ form: view.element, onHome: () => go(home), locale: uiLocale })); remember(view.destroy);
+  const view = reactive(controller, (snapshot) => loginFeature.createLoginView({ controller, state: snapshot, locale:uiLocale, platformStyle: true,
+    googleLink: pendingGoogle, onCancelGoogleLink: async () => { await runtime.auth.cancelGoogleLink(); renderRoute(routeState); } }));
+  mount(shell(view.element)); remember(view.destroy);
+  void controller.loadSignInMethods?.();
   // Official Telegram OAuth redirects back with code/state; no polling or
   // second approval in this tab is needed.
 }
@@ -960,7 +998,7 @@ async function renderRoute(routeState, reason = 'refresh') {
       await renderCentralHandoff(routeState,epoch); return;
     }
     if(routeState.route?.id==='auth-origin-callback') { await renderOriginCallback(routeState,epoch); return; }
-    if(routeState.route?.id==='auth-telegram-callback') { return; }
+    if(routeState.route?.id==='auth-telegram-callback' || routeState.route?.id==='auth-google-callback') { return; }
     if(!routeState.found) { mount(createNotFoundView({locale:uiLocale,onHome:()=>go('/')})); return; }
     const centralOrigin = isConfiguredPlatformOrigin() || (!!previewBase() && routeState.route?.id === 'home' && !new URLSearchParams(location.search).has('bot_id'));
     if (centralOrigin && routeState.route?.id === 'home') {
@@ -1038,13 +1076,37 @@ async function renderRoute(routeState, reason = 'refresh') {
 }
 
 router=createRouter({previewBase:previewBase(),onChange:(state,reason)=>renderRoute(state,reason)});
+async function finishGoogleRedirect() {
+  const open = (path) => { history.replaceState(history.state, '', path); router.start(); };
+  const failed = (message) => mount(stateView('error', 'Google orqali kirish amalga oshmadi', message,
+    'Kirish sahifasi', () => { router.start(); router.replace('/platform/login'); }));
+  try {
+    const [runtime, google] = await Promise.all([loadProductionRuntimeModule(), loadGoogleLoginModule()]);
+    const result = await google.completeGoogleCallback({ locationRef: location, historyRef: history, authPort: runtime.createProductionAuthRuntime().auth });
+    if (!result) { open('/platform/login'); return; }
+    const path = result.data?.returnTo;
+    if (result.ok && typeof path === 'string' && (path.startsWith('/platform/') || path.startsWith('/auth/handoff?'))) {
+      const handoff = path.startsWith('/auth/handoff?');
+      // An unlinked Google account signs in another way first; that page then offers to link it.
+      if (result.data.linkRequired) { open(handoff ? path : `/platform/login?${new URLSearchParams({ next: path })}`); return; }
+      centralSignInJustCompleted = handoff;
+      open(path); return;
+    }
+    failed(result.error?.message || 'Kirishni qaytadan boshlang.');
+  } catch (_) {
+    history.replaceState(history.state, '', location.pathname);
+    failed('Qayta urinib ko‘ring.');
+  }
+}
+
 async function startWebApp() {
+  if (location.pathname === '/auth/google/callback' && allowExplicitPlatformRoute()) { await finishGoogleRedirect(); return; }
   const params = new URLSearchParams(location.search);
   if ((params.has('code') || params.has('state') || params.has('error')) && allowExplicitPlatformRoute() &&
       (location.pathname === '/auth/telegram/callback' || location.pathname === '/' || !!previewBase())) {
     try {
       const [runtime, callback, authStore] = await Promise.all([
-        loadProductionRuntimeModule(), import('./features/auth/official-telegram-callback.js?v=20261011login1'), import('./services/live/auth.js?v=20261011login1'),
+        loadProductionRuntimeModule(), import('./features/auth/official-telegram-callback.js?v=20261223google1'), import('./services/live/auth.js?v=20261223google1'),
       ]);
       const result = await callback.completeOfficialTelegramCallback({
         locationRef: location, historyRef: history,

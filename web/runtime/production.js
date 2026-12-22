@@ -5,13 +5,14 @@ import {
   createPersistentTokenStore,
   createSessionStorageChallengeStore,
   createSessionStorageOfficialTelegramStore,
+  createSessionStorageGoogleStore,
   createLiveShopPublicAdapters,
   createLiveShopPrivateAdapters,
   createLiveAdminAdapter,
   createLivePlatformAdapter,
   createLiveDomainsAdapter,
   createLiveTenantResolver,
-} from '../services/live/index.js?v=20261011login1';
+} from '../services/live/index.js?v=20261223google1';
 
 function safeBaseUrl(value) {
   const url = new URL(String(value || ''));
@@ -40,7 +41,8 @@ export function createProductionAuthRuntime({
   const sessions = tokenStore || createPersistentTokenStore(localStorage, sessionStorage);
   const challengeStore = createSessionStorageChallengeStore(sessionStorage);
   const officialTelegramStore = createSessionStorageOfficialTelegramStore(sessionStorage);
-  const auth = createLiveAuthAdapter({ endpoint: endpoints.auth, fetchImpl, tokenStore: sessions, challengeStore, officialTelegramStore });
+  const googleStore = createSessionStorageGoogleStore(sessionStorage);
+  const auth = createLiveAuthAdapter({ endpoint: endpoints.auth, fetchImpl, tokenStore: sessions, challengeStore, officialTelegramStore, googleStore });
   return Object.freeze({ endpoints, tokenStore: sessions, auth });
 }
 

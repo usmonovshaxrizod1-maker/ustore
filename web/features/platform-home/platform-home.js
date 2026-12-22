@@ -1,5 +1,5 @@
 import { createStatePanel } from '../../components/ui.js';
-import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261223a';
+import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261223google1';
 
 function getDocument(documentRef) {
   const doc = documentRef ?? globalThis.document;

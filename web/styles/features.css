@@ -963,3 +963,13 @@
 @media (min-width:768px){.uw-platform-auth-shell .uw-auth--platform-style .uw-auth-profile-menu__row{min-height:5.6rem}}
 
 .uw-platform-kpi-link,.uw-platform-owner-card{font:inherit;text-align:left;color:inherit;cursor:pointer}.uw-platform-kpi-link:hover,.uw-platform-owner-card:hover{border-color:#93c5fd}.uw-platform-kpi-link:focus-visible,.uw-platform-owner-card:focus-visible{outline:3px solid #93c5fd;outline-offset:3px}.uw-platform-owner-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}.uw-platform-owner-card{display:grid;gap:.5rem;min-width:0}.uw-platform-owner-card span{overflow-wrap:anywhere}@media(max-width:79.999rem){.uw-platform-owner-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:47.999rem){.uw-platform-owner-grid{grid-template-columns:1fr}.uw-platform-admin-kpis{grid-template-columns:1fr}}
+
+/* Google sign-in: link notice, confirmation pair and the Google mark tile. */
+.uw-auth-google-notice{display:grid;gap:.35rem;padding:.9rem 1rem;border-radius:1rem;border:1px solid #bfdbfe;background:#eff6ff;text-align:left}
+.uw-auth-google-notice strong{font-size:.95rem;color:#0a1b4a}
+.uw-auth-google-notice p{margin:0;font-size:.85rem;line-height:1.5;color:#475569}
+.uw-auth-google-notice button{justify-self:start;min-height:0;padding:.2rem 0;text-decoration:underline}
+.uw-auth-google-pair{display:grid;gap:.5rem;margin:0;text-align:left}
+.uw-auth-google-pair div{display:grid;gap:.1rem;padding:.75rem .9rem;border-radius:.9rem;border:1px solid #dbe4f5;background:#fff}
+.uw-auth-google-pair dt{font-size:.75rem;color:#64748b}
+.uw-auth-google-pair dd{margin:0;font-weight:700;color:#0a1b4a;overflow-wrap:anywhere}

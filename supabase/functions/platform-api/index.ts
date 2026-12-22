@@ -20,6 +20,7 @@ import { verifyTelegramInitData, telegramWebhookSecret, telegramApi } from "../_
 import { ensureTelegramAccount } from "../_shared/account-identity.ts";
 import { approveTelegramWebChallenge } from "../_shared/web-telegram-auth.ts";
 import { changeLogin, issueInitialCredentials, resetCredentialsForTelegram, setCredentialsPasswordForTelegram, resolveSession } from "../_shared/web-auth.ts";
+import { googleIdentityStatus, unlinkGoogleIdentity } from "../_shared/google-oidc.ts";
 import { handlePlatformDomainAction } from "../_shared/shop-domains.ts";
 import { CATEGORY_ICON_IDS } from "../_shared/category-icons.ts";
 import { normalizeSubscriptionAddons,stableSubscriptionInput } from "../_shared/subscription-addons.ts";
@@ -2045,6 +2046,17 @@ Deno.serve(async (req: Request) => {
             features: Array.isArray(t.features) ? t.features : [],
           })),
         });
+      }
+
+      case "platform_google_status": {
+        const available = !!String(Deno.env.get("USTORE_GOOGLE_CLIENT_ID") || "").trim() &&
+          !!String(Deno.env.get("USTORE_GOOGLE_CLIENT_SECRET") || "").trim();
+        return json({ ok: true, available, ...(await googleIdentityStatus(db, accountId)) });
+      }
+      case "platform_unlink_google": {
+        // Also ends every web session of this account (see the SQL function).
+        await unlinkGoogleIdentity(db, accountId);
+        return json({ ok: true });
       }
 
       case "platform_list_owner_notifications": {

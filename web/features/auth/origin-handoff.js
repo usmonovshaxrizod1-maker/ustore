@@ -1,4 +1,5 @@
 import { createButton, createStatePanel } from '../../components/ui.js';
+import { GOOGLE_ICON, isEmbeddedBrowser } from './google-login.js?v=20261223google1';
 
 const STORE_KEY = 'ustore:web:origin-handoff:v1';
 
@@ -44,7 +45,7 @@ export async function beginCustomDomainLogin({ authPort, returnTo = '/', method 
   store.set({ state, codeVerifier, expiresAt, targetOrigin: targetOrigin || null, fallbackOrigin: result.data?.fallbackOrigin || null, returnTo });
   const destination = new URL(authorizeUrl);
   if (destination.protocol !== 'https:' && destination.hostname !== 'localhost') throw new Error('Markaziy kirish manzili xavfsiz emas.');
-  destination.searchParams.set('method', method === 'password' ? 'password' : 'telegram');
+  destination.searchParams.set('method', ['password', 'google'].includes(method) ? method : 'telegram');
   destination.searchParams.set('lang', locale === 'ru' ? 'ru' : 'uz');
   onRedirect?.(destination.href);
   return result;
@@ -143,14 +144,20 @@ export function createCentralOriginHandoffView({ controller, state = controller?
   return { element: root };
 }
 
-export function createCustomDomainSignInController({ authPort, returnTo = '/', botUsername = '', locale = 'uz', store = createOriginHandoffStore(), cryptoRef = globalThis.crypto, onRedirect } = {}) {
-  let snapshot = { busy: false, busyAction: null, error: null };
+export function createCustomDomainSignInController({ authPort, returnTo = '/', botUsername = '', locale = 'uz', store = createOriginHandoffStore(), cryptoRef = globalThis.crypto, onRedirect, userAgent = globalThis.navigator?.userAgent || '' } = {}) {
+  let snapshot = { busy: false, busyAction: null, error: null, googleAvailable: false };
   const listeners = new Set();
   const emit = () => listeners.forEach((fn) => fn({ ...snapshot }));
   const set = (patch) => { snapshot = { ...snapshot, ...patch }; emit(); return snapshot; };
   return Object.freeze({
     getState: () => ({ ...snapshot }),
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    async loadMethods() {
+      if (typeof authPort.getSignInMethods !== 'function' || isEmbeddedBrowser(userAgent)) return null;
+      const result = await authPort.getSignInMethods();
+      if (result?.ok && result.data?.google === true) set({ googleAvailable: true });
+      return result;
+    },
     async begin(method = 'telegram') {
       if (snapshot.busy) return null;
       set({ busy: true, busyAction: method, error: null });
@@ -185,11 +192,13 @@ export function createCustomDomainSignInView({ controller, state = controller?.g
   const actions = doc.createElement('div'); actions.className = 'uw-auth-profile-menu';
   for (const [method, label, iconName] of [
     ['telegram', tr('Telegram orqali kirish', 'Войти через Telegram'), 'telegram'],
+    ...(state.googleAvailable ? [['google', tr('Google orqali kirish', 'Войти через Google'), 'google']] : []),
     ['password', tr('Login va parol bilan kirish', 'Войти по логину и паролю'), 'key'],
   ]) {
     const button = doc.createElement('button'); button.type = 'button'; button.className = 'uw-auth-profile-menu__row';
     button.disabled = state.busy; button.addEventListener('click', () => controller.begin(method));
-    const icon = doc.createElement('span'); icon.className = 'uw-auth-profile-menu__icon'; icon.innerHTML = icons[iconName];
+    button.dataset.authMethod = method;
+    const icon = doc.createElement('span'); icon.className = 'uw-auth-profile-menu__icon'; icon.innerHTML = iconName === 'google' ? GOOGLE_ICON : icons[iconName];
     const buttonCopy = doc.createElement('span'); buttonCopy.className = 'uw-auth-profile-menu__copy';
     const strong = doc.createElement('strong'); strong.textContent = state.busyAction === method ? tr('Kirish ochilmoqda…', 'Открывается вход…') : label;
     buttonCopy.append(strong);

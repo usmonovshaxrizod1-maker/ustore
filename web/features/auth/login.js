@@ -1,4 +1,5 @@
 import { createButton, createCard, createTextField, createStatePanel } from '../../components/ui.js';
+import { GOOGLE_ICON, isEmbeddedBrowser } from './google-login.js?v=20261223google1';
 
 const AUTH_ERROR_COPY = Object.freeze({
   INVALID_CREDENTIALS: { title: 'Kirish amalga oshmadi', message: 'Login yoki parol noto‘g‘ri.' },
@@ -9,6 +10,8 @@ const AUTH_ERROR_COPY = Object.freeze({
   CAPABILITY_UNAVAILABLE: { title: 'Telegram orqali kirish yakunlanmadi', message: 'Telegram tasdiqlash xizmatini hozir ochib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.' },
   VALIDATION_ERROR: { title: 'Kirish havolasi yaroqsiz', message: 'Do‘kon sahifasiga qaytib, Telegram orqali kirishni qayta boshlang.' },
 });
+
+const GOOGLE_ERROR = Object.freeze({ title: 'Google orqali kirib bo‘lmadi', message: 'Birozdan keyin qayta urinib ko‘ring yoki Telegram orqali kiring.' });
 
 function getDocument(documentRef) {
   const doc = documentRef ?? globalThis.document;
@@ -22,10 +25,10 @@ export function mapAuthError(error) {
   return { ...base, code: error.code || 'UNKNOWN', fieldErrors: error.fieldErrors || {}, requestId: error.requestId || null, retryable: error.retryable === true };
 }
 
-export function createLoginController({ authPort, returnTo = '/', initialTab = 'telegram', onSignedIn, onRedirect } = {}) {
+export function createLoginController({ authPort, returnTo = '/', initialTab = 'telegram', onSignedIn, onRedirect, userAgent = globalThis.navigator?.userAgent || '' } = {}) {
   if (!authPort) throw new TypeError('authPort kerak');
   let draft = { login: '', password: '' };
-  let state = { tab: initialTab === 'password' ? 'password' : 'telegram', panelOpen: initialTab !== 'chooser', busy: false, busyAction: null, passwordVisible: false, error: null, telegramPhase: 'idle', telegramAccount: null };
+  let state = { tab: initialTab === 'password' ? 'password' : 'telegram', panelOpen: initialTab !== 'chooser', busy: false, busyAction: null, passwordVisible: false, error: null, telegramPhase: 'idle', telegramAccount: null, googleAvailable: false };
   const listeners = new Set();
   const emit = () => listeners.forEach((listener) => listener({ ...state }));
   const set = (patch) => { state = { ...state, ...patch }; emit(); return state; };
@@ -53,6 +56,21 @@ export function createLoginController({ authPort, returnTo = '/', initialTab = '
       set({ busy: false, busyAction: null, error: null });
       draft = { login: '', password: '' };
       onSignedIn?.(result.data);
+      return result;
+    },
+    async loadSignInMethods() {
+      if (typeof authPort.getSignInMethods !== 'function' || isEmbeddedBrowser(userAgent)) return null;
+      const result = await authPort.getSignInMethods();
+      if (result?.ok && result.data?.google === true) set({ googleAvailable: true });
+      return result;
+    },
+    async signInGoogle() {
+      if (state.busy) return null;
+      set({ busy: true, busyAction: 'google', error: null });
+      const result = await authPort.beginGoogleSignIn({ returnTo });
+      if (!result.ok) { set({ busy: false, busyAction: null, error: { ...GOOGLE_ERROR, code: result.error?.code || 'UNKNOWN', source: 'google' } }); return result; }
+      set({ busy: false, busyAction: null, error: null });
+      onRedirect?.(result.data.redirectUrl);
       return result;
     },
     async signInTelegram() {
@@ -103,7 +121,7 @@ export function createLoginController({ authPort, returnTo = '/', initialTab = '
   };
 }
 
-export function createLoginView({ controller, state = controller?.getState?.() || {}, initialLogin = '', shopBotUsername = '', locale = 'uz', singleMethod = false, platformStyle = false } = {}, documentRef) {
+export function createLoginView({ controller, state = controller?.getState?.() || {}, initialLogin = '', shopBotUsername = '', locale = 'uz', singleMethod = false, platformStyle = false, googleLink = null, onCancelGoogleLink = null } = {}, documentRef) {
   const doc = getDocument(documentRef);
   if (!controller) throw new TypeError('controller kerak');
   const tr = (uz, ru) => locale === 'ru' ? ru : uz;
@@ -144,6 +162,26 @@ export function createLoginView({ controller, state = controller?.getState?.() |
   const tabs = doc.createElement('div');
   tabs.className = 'uw-auth-tabs uw-auth-profile-menu';
   tabs.setAttribute('role', 'tablist');
+  // Google sits between Telegram and the password row. It is a direct redirect, not a tab.
+  const showGoogle = state.googleAvailable === true && !googleLink && !singleMethod;
+  if (showGoogle) tabs.className += ' has-google';
+  const googleRow = () => {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.className = 'uw-auth-profile-menu__row';
+    button.dataset.authTab = 'google';
+    button.disabled = state.busy;
+    button.addEventListener('click', () => controller.signInGoogle());
+    const icon = doc.createElement('span'); icon.className = 'uw-auth-profile-menu__icon'; icon.innerHTML = GOOGLE_ICON;
+    const copy = doc.createElement('span'); copy.className = 'uw-auth-profile-menu__copy';
+    const rowTitle = doc.createElement('strong');
+    rowTitle.textContent = state.busyAction === 'google' ? tr('Google ochilmoqda…', 'Открывается Google…') : tr('Google orqali kirish', 'Войти через Google');
+    const rowHint = doc.createElement('small'); rowHint.textContent = tr('Google akkauntingiz bilan davom eting', 'Продолжить с аккаунтом Google');
+    copy.append(rowTitle, rowHint);
+    const chevron = doc.createElement('span'); chevron.className = 'uw-auth-profile-menu__chevron'; chevron.innerHTML = authIcon('chevron');
+    button.append(icon, copy, chevron);
+    return button;
+  };
   for (const [id, label, iconName, hint] of [
     ['telegram', tr('Telegram orqali kirish', 'Войти через Telegram'), 'telegram', tr('Telegram profilingiz bilan davom eting', 'Продолжить с профилем Telegram')],
     ['password', tr('Login va parol bilan kirish', 'Войти по логину и паролю'), 'key', tr('Mini App’dan olingan ma’lumotlar bilan', 'С данными, полученными в Mini App')],
@@ -163,6 +201,7 @@ export function createLoginView({ controller, state = controller?.getState?.() |
     const chevron = doc.createElement('span'); chevron.className = 'uw-auth-profile-menu__chevron'; chevron.innerHTML = authIcon('chevron');
     button.append(icon, copy, chevron);
     tabs.append(button);
+    if (id === 'telegram' && showGoogle) tabs.append(googleRow());
   }
 
   const body = doc.createElement('div');
@@ -237,7 +276,20 @@ export function createLoginView({ controller, state = controller?.getState?.() |
     body.append(form, help);
   }
 
-  if (singleMethod) root.append(heading, body);
-  else { root.append(heading, tabs); if (!platformStyle || state.panelOpen) root.append(body); }
+  let notice = null;
+  if (googleLink) {
+    notice = doc.createElement('div'); notice.className = 'uw-auth-google-notice';
+    const strong = doc.createElement('strong');
+    strong.textContent = tr('Google akkauntingiz hali ulanmagan', 'Ваш аккаунт Google ещё не привязан');
+    const text = doc.createElement('p');
+    const who = googleLink.emailHint ? `${googleLink.emailHint}: ` : '';
+    text.textContent = who + tr('bir marta Telegram yoki login-parol orqali kiring. Keyin Google bilan to‘g‘ridan-to‘g‘ri kirasiz.', 'войдите один раз через Telegram или по логину и паролю. После этого вход через Google будет прямым.');
+    notice.append(strong, text);
+    if (onCancelGoogleLink) notice.append(createButton({ label: tr('Bekor qilish', 'Отмена'), variant: 'ghost', onClick: () => onCancelGoogleLink() }, doc));
+  }
+  const googleError = state.error?.source === 'google' ? inlineError() : null;
+
+  if (singleMethod) root.append(heading, ...(notice ? [notice] : []), body);
+  else { root.append(heading, ...(notice ? [notice] : []), tabs, ...(googleError ? [googleError] : [])); if (!platformStyle || state.panelOpen) root.append(body); }
   return { element: root };
 }

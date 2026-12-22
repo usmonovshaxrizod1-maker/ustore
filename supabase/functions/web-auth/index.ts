@@ -1,5 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.116.0";
 import { beginOfficialTelegramLogin, exchangeOfficialTelegramLogin } from "../_shared/telegram-oidc.ts";
+import {
+  beginGoogleLogin,
+  exchangeGoogleLogin,
+  googleIdentityStatus,
+  isGoogleClientId,
+  linkGoogleIdentity,
+} from "../_shared/google-oidc.ts";
 import { authenticatePassword, changeLogin, changePassword, resolveSession, revokeAllSessions, revokeSession } from "../_shared/web-auth.ts";
 import {
   beginTelegramWebChallenge,
@@ -55,6 +62,20 @@ function officialTelegramOriginAllowed(origin: string | null): boolean {
   return origin === `https://${hostname}` || origin === `https://www.${hostname}`;
 }
 
+// Both values live only in Supabase secrets; without them Google stays switched off.
+function googleCredentials(): { clientId: string; clientSecret: string } | null {
+  const clientId = String(Deno.env.get("USTORE_GOOGLE_CLIENT_ID") || "").trim();
+  const clientSecret = String(Deno.env.get("USTORE_GOOGLE_CLIENT_SECRET") || "").trim();
+  return isGoogleClientId(clientId) && clientSecret ? { clientId, clientSecret } : null;
+}
+
+function isCentralOrigin(origin: string | null): boolean {
+  const central = centralAuthOrigin();
+  if (!origin || !central) return false;
+  const hostname = new URL(central).hostname.replace(/^www\./, "");
+  return origin === `https://${hostname}` || origin === `https://www.${hostname}`;
+}
+
 function responseHeaders(corsOrigin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     ...BASE_CORS,
@@ -91,7 +112,7 @@ async function corsOriginFor(db: any, req: Request, action = ""): Promise<string
   const activeDomainActions = new Set([
     "begin_origin_handoff", "exchange_origin_handoff",
     "get_session", "sign_out", "list_sessions", "revoke_session", "revoke_all_sessions",
-    "get_credentials_status", "change_login", "change_password",
+    "get_credentials_status", "change_login", "change_password", "get_sign_in_methods",
   ]);
   if (activeDomainActions.has(action) || req.method === "OPTIONS") {
     const target = await resolveActiveReturnOrigin(db, origin).catch(() => null);
@@ -159,6 +180,39 @@ Deno.serve(async (req: Request) => {
       }
       return respond({ ok: true, accountId: result.accountId, session: result.session, returnTo: result.returnTo });
     }
+    if (action === "get_sign_in_methods") {
+      // Only says whether the central sign-in page offers Google; begin/exchange stay central-only.
+      return respond({ ok: true, methods: { google: !!googleCredentials() } });
+    }
+    if (action === "begin_google_oidc" || action === "exchange_google_oidc") {
+      const origin = challengeOrigin(req);
+      if (!origin || !isCentralOrigin(origin))
+        return respond({ error: { code: "FORBIDDEN", message: "Central auth origin required", retryable: false } }, 403);
+      const google = googleCredentials();
+      if (!google) return respond({ error: { code: "CAPABILITY_UNAVAILABLE", message: "Google Sign-In is not configured", retryable: false } }, 503);
+      if (action === "begin_google_oidc") {
+        const challenge = await beginGoogleLogin(db, {
+          origin, returnTo: String(payload.returnTo || "/platform/app"),
+          codeChallenge: String(payload.codeChallenge || ""), clientId: google.clientId,
+        });
+        return respond({ ok: true, challenge });
+      }
+      const result = await exchangeGoogleLogin(db, {
+        origin, state: String(payload.state || ""), browserVerifier: String(payload.browserVerifier || ""),
+        code: String(payload.code || ""), codeVerifier: String(payload.codeVerifier || ""),
+        clientId: google.clientId, clientSecret: google.clientSecret,
+      });
+      if (!result.ok) {
+        const code = result.result === "EXPIRED" ? "SESSION_EXPIRED" : result.result === "ACCOUNT_UNAVAILABLE" ? "FORBIDDEN" : "VALIDATION_ERROR";
+        const status = code === "SESSION_EXPIRED" ? 410 : code === "FORBIDDEN" ? 403 : 400;
+        return respond({ error: { code, message: "Google sign-in could not be completed", retryable: false } }, status);
+      }
+      if (result.linkRequired) {
+        return respond({ ok: true, linkRequired: true, linkTicket: result.linkTicket, emailHint: result.emailHint, returnTo: result.returnTo });
+      }
+      return respond({ ok: true, accountId: result.accountId, session: result.session, returnTo: result.returnTo });
+    }
+
     if (action === "begin_origin_handoff") {
       const origin = requestOrigin(req);
       if (!origin || !corsOrigin) return respond({ error: { code: "DOMAIN_NOT_VERIFIED", message: "Return origin is not active", retryable: false } }, 409);
@@ -283,6 +337,19 @@ Deno.serve(async (req: Request) => {
           .select("login_display").eq("account_id", session.accountId).maybeSingle();
         if (error) throw error;
         return respond({ ok: true, credentialExists: !!credentials, login: String(credentials?.login_display || "") });
+      }
+      case "get_google_status": {
+        const { data: account, error } = await db.from("accounts").select("display_name").eq("id", session.accountId).maybeSingle();
+        if (error) throw error;
+        return respond({ ok: true, ...(await googleIdentityStatus(db, session.accountId)), displayName: String(account?.display_name || "") });
+      }
+      case "link_google": {
+        const result = await linkGoogleIdentity(db, session.accountId, session.sessionId, String(payload.ticket || ""));
+        if (result === "OK") return respond({ ok: true, linked: true });
+        if (result === "GOOGLE_IN_USE" || result === "ACCOUNT_HAS_GOOGLE") return respond({ error: { code: "CONFLICT", message: result, retryable: false } }, 409);
+        if (result === "REAUTH_REQUIRED") return respond({ error: { code: "AUTH_REQUIRED", message: result, retryable: false } }, 403);
+        if (result === "TELEGRAM_REQUIRED" || result === "ACCOUNT_UNAVAILABLE") return respond({ error: { code: "FORBIDDEN", message: result, retryable: false } }, 403);
+        return respond({ error: { code: "SESSION_EXPIRED", message: "Google link request expired", retryable: false } }, 410);
       }
       case "sign_out":
         await revokeSession(db, session.accountId, session.sessionId, "SIGN_OUT");

@@ -3480,6 +3480,39 @@
     } catch (e) { showToast(e.message || String(e), 'error'); }
   }
 
+  // Google akkaunt qatori: server yoqilganini yoki ulanganini aytmaguncha chiqmaydi.
+  let googleAccount = null;
+  let googleAccountRequested = false;
+  function loadGoogleAccount() {
+    if (googleAccountRequested) return;
+    googleAccountRequested = true;
+    callPlatformApi('platform_google_status', {}).then((data) => {
+      googleAccount = { linked: data.linked === true, emailHint: String(data.emailHint || ''), available: data.available === true };
+      if (!activePage && (currentTab === 'profile' || currentTab === 'settings')) render();
+    }).catch(() => { googleAccountRequested = false; });
+  }
+  function renderGoogleAccountRow() {
+    loadGoogleAccount();
+    if (!googleAccount || (!googleAccount.linked && !googleAccount.available)) return '';
+    const value = googleAccount.linked ? `${escapeHtml(googleAccount.emailHint || 'Ulangan')} · Uzish ›` : 'Ulash ›';
+    return `<button onclick="${googleAccount.linked ? 'unlinkGoogleAccount()' : 'explainGoogleLink()'}"><span class="tone-blue">${pIcon('user',17)}</span><b>Google akkaunt</b><em>${value}</em></button>`;
+  }
+  function explainGoogleLink() {
+    showToast('Ulash uchun brauzerda ustr.uz ga kirish sahifasidan «Google orqali kirish» tugmasini bosing va Telegram bilan bir marta tasdiqlang.', 'info');
+  }
+  async function unlinkGoogleAccount() {
+    const warning = browserBridge ? 'Google akkaunt uzilsinmi? Barcha brauzerlardagi kirishlar yakunlanadi, shu jumladan bu yerdagi.' : 'Google akkaunt uzilsinmi? Barcha brauzerlardagi kirishlar yakunlanadi.';
+    if (!(await showConfirm(warning))) return;
+    try {
+      await callPlatformApi('platform_unlink_google', {});
+    } catch (_) { showToast('Google akkaunt uzilmadi. Qayta urinib ko‘ring.', 'error'); return; }
+    googleAccount = { ...googleAccount, linked: false, emailHint: '' };
+    // Brauzerda joriy sessiya ham bekor bo‘ldi — toza chiqib, kirish sahifasiga qaytamiz.
+    if (browserBridge) { await logoutPlatformWeb(); return; }
+    showToast('Google akkaunt uzildi.', 'success');
+    render();
+  }
+
   function renderProfileTab() {
     if (isAdminMode) return renderAdminProfileTab();
     const user = browserBridge ? {
@@ -3494,7 +3527,7 @@
       <div class="plat-tab-head"><div><h1>Profil</h1><p>Telegram akkauntingiz va UStorE ma'lumotlari</p></div></div>
       <section class="plat-profile-hero">${user.photo_url?`<img src="${escapeHtml(user.photo_url)}" class="plat-profile-photo">`:`<div class="plat-profile-photo plat-profile-photo-fallback">${escapeHtml(fullName.charAt(0))}</div>`}<div class="plat-profile-main"><h2>${escapeHtml(fullName)}</h2><p>${user.username?'@'+escapeHtml(user.username):'Telegram foydalanuvchi'}</p><small>${pIcon('user',13)} Telegram ID: ${escapeHtml(String(user.id||''))}</small></div></section>
       <div class="plat-profile-stats"><div><span class="tone-blue">${pIcon('shop',16)}</span><b>${myShops.length} ta</b><small>do'kon ulangan</small></div><div><span class="tone-blue">${pIcon('check',16)}</span><b>${activeSubs} ta</b><small>faol obuna</small></div><div><span class="tone-blue">${pIcon('calendar',16)}</span><b>${nearest===null?'—':nearest+' kun'}</b><small>eng yaqin tugash</small></div></div>
-      <h2 class="plat-profile-section-title">Hisob</h2><div class="plat-profile-list"><button onclick="switchTab('shops')"><span class="tone-blue">${pIcon('shop',17)}</span><b>Do'konlarim</b><em>${myShops.length} ta ›</em></button><button onclick="switchTab('subscription')"><span class="tone-blue">${pIcon('diamond',17)}</span><b>Obunalarim</b><em>${nearest!==null&&nearest<=7?'Tez orada tugaydi ›':'Ko‘rish ›'}</em></button><button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button></div>
+      <h2 class="plat-profile-section-title">Hisob</h2><div class="plat-profile-list"><button onclick="switchTab('shops')"><span class="tone-blue">${pIcon('shop',17)}</span><b>Do'konlarim</b><em>${myShops.length} ta ›</em></button><button onclick="switchTab('subscription')"><span class="tone-blue">${pIcon('diamond',17)}</span><b>Obunalarim</b><em>${nearest!==null&&nearest<=7?'Tez orada tugaydi ›':'Ko‘rish ›'}</em></button><button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>${renderGoogleAccountRow()}</div>
       <h2 class="plat-profile-section-title">UStorE</h2><div class="plat-profile-list"><button onclick="openPage('GUIDES')"><span class="tone-blue">${pIcon('book',17)}</span><b>Qo'llanmalar</b><em>3 ta ›</em></button><button onclick="openPage('ABOUT')"><span class="tone-blue">${pIcon('info',17)}</span><b>UStorE haqida</b><em>›</em></button><button onclick="openPrivacyPage()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Maxfiylik siyosati</b><em>›</em></button><button onclick="openTermsPage()"><span class="tone-blue">${pIcon('book',17)}</span><b>Foydalanish shartlari</b><em>›</em></button></div>
       ${browserBridge?`<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>`:''}
       <div class="plat-telegram-security">${pIcon('lock',19)}<div><b>Telegram va web kirish bir akkaunt</b><small>${browserBridge ? 'Loginni ko‘rish va parolni o‘zgartirish shu profilda.' : 'Web uchun login-parolni shu profildan olishingiz mumkin.'}</small></div>${pIcon('check',18)}</div>
@@ -3534,7 +3567,7 @@
         <button onclick="openAdminIntegrationsInfo()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Integratsiyalar</b><small>BILLZ va to'lov provayderlari holati</small></div><em>${pIcon('arrowRight',16)}</em></button>
       </div>
       <h2 class="plat-profile-section-title">UStorE</h2>
-      <div class="plat-profile-list"><button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button><button onclick="openPage('ABOUT')"><span class="tone-blue">${pIcon('info',17)}</span><b>UStorE haqida</b><em>›</em></button><button onclick="openPrivacyPage()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Maxfiylik siyosati</b><em>›</em></button><button onclick="openTermsPage()"><span class="tone-blue">${pIcon('book',17)}</span><b>Foydalanish shartlari</b><em>›</em></button></div>
+      <div class="plat-profile-list"><button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>${renderGoogleAccountRow()}<button onclick="openPage('ABOUT')"><span class="tone-blue">${pIcon('info',17)}</span><b>UStorE haqida</b><em>›</em></button><button onclick="openPrivacyPage()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Maxfiylik siyosati</b><em>›</em></button><button onclick="openTermsPage()"><span class="tone-blue">${pIcon('book',17)}</span><b>Foydalanish shartlari</b><em>›</em></button></div>
       ${browserBridge?`<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>`:''}
       <div class="plat-telegram-security">${pIcon('lock',19)}<div><b>Telegram va web kirish bir akkaunt</b><small>Web uchun login-parolni shu profildan olishingiz mumkin.</small></div>${pIcon('check',18)}</div>
       <button class="plat-admin-switch" onclick="toggleAdminRole()"><span>${pIcon('user',22)}</span><div><b>Foydalanuvchi rejimi</b><small>Platformaning foydalanuvchi qismiga qaytish</small></div><em>O'tish →</em></button>
@@ -5907,6 +5940,8 @@
   window.toggleAdminRole = toggleAdminRole;
   window.openTermsPage = openTermsPage;
   window.openPrivacyPage = openPrivacyPage;
+  window.explainGoogleLink = explainGoogleLink;
+  window.unlinkGoogleAccount = unlinkGoogleAccount;
   window.closeTermsPrivacyPage = closeTermsPrivacyPage;
   window.setConsentAccepted = setConsentAccepted;
   window.selectTariffAndContinue = selectTariffAndContinue;

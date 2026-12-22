@@ -438,3 +438,12 @@
 .pl .ps-side h2{font-size:26px}
 .pl .ps-eyebrow{margin-bottom:8px}
 .pl .ps-card{padding:18px;border-radius:28px}}
+
+/* Google sign-in. With Google on the card, the password row shrinks to a small link. */
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row[data-auth-tab="google"] .uw-auth-profile-menu__icon{background:#fff;border:1.5px solid var(--line)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu.has-google .uw-auth-profile-menu__row[data-auth-tab="password"]{min-height:46px;padding:6px 14px;gap:10px;border-color:transparent;background:transparent;box-shadow:none}
+.pl .ps-card .uw-auth .uw-auth-profile-menu.has-google .uw-auth-profile-menu__row[data-auth-tab="password"].is-active{border-color:#9db8f5;background:#eef4ff}
+.pl .ps-card .uw-auth .uw-auth-profile-menu.has-google .uw-auth-profile-menu__row[data-auth-tab="password"] .uw-auth-profile-menu__icon{width:30px;height:30px;border-radius:10px;background:#eef4ff;color:#1f5ce6}
+.pl .ps-card .uw-auth .uw-auth-profile-menu.has-google .uw-auth-profile-menu__row[data-auth-tab="password"] .uw-auth-profile-menu__icon svg{width:16px;height:16px}
+.pl .ps-card .uw-auth .uw-auth-profile-menu.has-google .uw-auth-profile-menu__row[data-auth-tab="password"] strong{font-size:14px;color:var(--mut)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu.has-google .uw-auth-profile-menu__row[data-auth-tab="password"] small{display:none}

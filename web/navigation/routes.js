@@ -45,6 +45,7 @@ export const CUSTOMER_ROUTES = Object.freeze([
   { id: 'auth-origin-handoff', path: '/auth/handoff', navId: null },
   { id: 'auth-origin-callback', path: '/auth/callback', navId: null },
   { id: 'auth-telegram-callback', path: '/auth/telegram/callback', navId: null },
+  { id: 'auth-google-callback', path: '/auth/google/callback', navId: null },
 ]);
 
 export const ADMIN_ROUTES = Object.freeze([
