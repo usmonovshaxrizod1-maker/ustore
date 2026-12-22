@@ -1,0 +1,9 @@
+{
+  "name": "ustore-www-redirect",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-09-28",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "www.ustr.uz/*", "zone_name": "ustr.uz" }
+  ]
+}
