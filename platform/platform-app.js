@@ -5946,9 +5946,6 @@
   window.addCatalogProduct = addCatalogProduct;
   window.removeCatalogProduct = removeCatalogProduct;
   window.updateCatalogProduct = updateCatalogProduct;
-  window.addCatalogVariant = addCatalogVariant;
-  window.removeCatalogVariant = removeCatalogVariant;
-  window.updateCatalogVariant = updateCatalogVariant;
   window.openRequestsFilteredFromDashboard = openRequestsFilteredFromDashboard;
   window.applyTariffFromShopDetails = applyTariffFromShopDetails;
   window.setGrantDaysPreset = setGrantDaysPreset;
