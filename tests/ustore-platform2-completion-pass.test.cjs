@@ -199,8 +199,8 @@ test('the user Dashboard\'s 4 mini-stat KPI cards (spec 24-band\'s explicit exam
   const start = platformApp.indexOf('<div class="plat-dashboard-kpis">');
   const block = platformApp.slice(start, start + 700);
   assert.doesNotMatch(block, /tone-violet|tone-green|tone-amber/, 'no decorative rainbow tone classes may remain on this specific KPI grid');
-  assert.match(block, /Bugungi buyurtmalar/);
-  assert.match(block, /Mahsulotlar/);
+  assert.match(block, /Buyurtma/);
+  assert.match(block, /Mahsulot/);
 });
 
 // Note: the cache-version guard lives ONLY in ustore-missed-1-6-final.test.cjs

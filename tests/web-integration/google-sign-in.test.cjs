@@ -68,9 +68,10 @@ const exchangeInput = { origin: 'https://ustr.uz', state: 's'.repeat(43), browse
 const googleFetch = async (url) => url === 'https://oauth2.googleapis.com/token'
   ? { ok: true, json: async () => ({ id_token: signedToken() }) } : keysFetch();
 
-test('an unlinked Google account gets a link ticket and never a session', async () => {
+test('adding Google from a signed-in cabinet asks the database for a ticket, never a session', async () => {
   const seen = {};
-  const result = await exchangeGoogleLogin(exchangeDb({ result: 'LINK_REQUIRED', return_path: '/platform/app' }, seen), exchangeInput, googleFetch);
+  const result = await exchangeGoogleLogin(exchangeDb({ result: 'LINK_REQUIRED', return_path: '/platform/app' }, seen), { ...exchangeInput, linkOnly: true }, googleFetch);
+  assert.equal(seen.args.p_link_only, true);
   assert.equal(result.ok, true);
   assert.equal(result.linkRequired, true);
   assert.equal(result.session, undefined);
@@ -95,15 +96,24 @@ test('linking passes the current session and rejects a malformed ticket', async 
   assert.equal(seen.p_session_id, 'sess-1');
 });
 
-test('the database never creates an account from Google and links only Telegram accounts after a fresh sign-in', () => {
-  const sql = read('supabase/migrations/20261222180000_google_sign_in.sql');
-  assert.doesNotMatch(sql, /insert into public\.accounts/i);
-  assert.match(sql, /provider='TELEGRAM'/);
+test('Google creates an account on first sign-in; keys join only Telegram accounts after a fresh sign-in', () => {
+  const sql = read('supabase/migrations/20261222200000_google_direct_sign_in.sql');
+  assert.match(sql, /insert into public\.accounts\(display_name\)/);
   assert.match(sql, /created_at > now_ts - interval '15 minutes'/);
-  assert.match(sql, /ustore_revoke_all_web_sessions_atomic\(p_account_id,'GOOGLE_UNLINKED'\)/);
-  for (const fn of ['ustore_finish_google_oidc', 'ustore_link_google_identity', 'ustore_unlink_google_identity']) {
+  // A Google key leaves its old account only when that account has no Telegram.
+  assert.match(sql, /where account_id=v_owner and provider='TELEGRAM'\) then return 'GOOGLE_IN_USE'/);
+  assert.match(sql, /ustore_revoke_all_web_sessions_atomic\(v_owner,'GOOGLE_MOVED'\)/);
+  for (const fn of ['ustore_finish_google_oidc', 'ustore_link_google_identity', 'ustore_issue_google_link_ticket']) {
     assert.match(sql, new RegExp(`revoke all on function public\\.${fn}\\([^)]*\\) from public,anon,authenticated`));
   }
+});
+
+test('a Google-only account reaches nothing keyed by Telegram ID', () => {
+  const platform = read('supabase/functions/platform-api/index.ts');
+  assert.match(platform, /!tgId && action !== "platform_boot" && action !== "platform_google_status"/);
+  assert.ok(platform.indexOf('forbidden:telegram_link_required') < platform.indexOf('switch (action)'));
+  const webAuth = read('supabase/functions/web-auth/index.ts');
+  assert.ok(webAuth.indexOf('hasTelegramIdentity(db, session.accountId)') < webAuth.indexOf('authorizeOriginAuthHandoff(db,'));
 });
 
 function memoryStorage() {
@@ -139,6 +149,50 @@ test('browser adapter keeps the link ticket private until a signed-in confirmati
   assert.equal((await adapter.getPendingGoogleLink()).data.pending, null);
 });
 
+test('linking is one click: Google-only adds Telegram, an old sign-in proves Google again first', async () => {
+  const link = await import(moduleUrl('web/features/auth/account-link.js'));
+  const run = async (prepared, extra = {}) => {
+    const calls = [];
+    const authPort = {
+      prepareTelegramLink: async () => prepared,
+      beginOfficialTelegramSignIn: async (input) => { calls.push(['telegram', input.returnTo]); return { ok: true, data: { redirectUrl: 'https://oauth.telegram.org/auth' } }; },
+      beginGoogleSignIn: async (input) => { calls.push(['google', input.after]); return { ok: true, data: { redirectUrl: 'https://accounts.google.com/x' } }; },
+    };
+    await link.startTelegramLink({ authPort, redirect: (url) => calls.push(['go', new URL(url).host]), ...extra });
+    return calls;
+  };
+  assert.deepEqual(await run({ ok: true }), [['telegram', '/platform/app'], ['go', 'oauth.telegram.org']]);
+  assert.deepEqual(await run({ ok: false, error: { code: 'AUTH_REQUIRED' } }), [['google', 'link-telegram'], ['go', 'accounts.google.com']]);
+  assert.deepEqual(await run({ ok: false, error: { code: 'AUTH_REQUIRED' } }, { allowReauth: false }), []);
+});
+
+test('a waiting link is finished after sign-in, and ordinary sign-ins are untouched', async () => {
+  const link = await import(moduleUrl('web/features/auth/account-link.js'));
+  const run = async (pending, result) => {
+    let cancelled = false;
+    const outcome = await link.finishPendingLink({ authPort: {
+      getPendingGoogleLink: async () => ({ ok: true, data: { pending } }),
+      linkGoogle: async () => { if (!pending) throw new Error('must not link'); return result; },
+      cancelGoogleLink: async () => { cancelled = true; },
+    } });
+    return [outcome, cancelled];
+  };
+  assert.deepEqual(await run(null), [null, false]);
+  assert.deepEqual(await run({}, { ok: true }), ['linked', false]);
+  assert.deepEqual(await run({}, { ok: false, error: { code: 'AUTH_REQUIRED' } }), ['reauth', false]);
+  assert.deepEqual(await run({}, { ok: false, error: { code: 'CONFLICT', message: 'GOOGLE_IN_USE' } }), ['google-in-use', true]);
+});
+
+test('a Google-only visitor of a shop is offered the Telegram link', async () => {
+  const shop = await import(moduleUrl('web/features/auth/origin-handoff.js'));
+  let linked = 0;
+  const view = shop.createCentralOriginHandoffView({ controller: {}, state: { error: { code: 'FORBIDDEN', message: 'TELEGRAM_REQUIRED' } }, onLinkTelegram: () => { linked += 1; } }, doc);
+  const nodes = walk(view.element);
+  const button = nodes.find((n) => n.listeners?.click);
+  button.listeners.click({ preventDefault() {} });
+  assert.equal(linked, 1);
+});
+
 test('the Google redirect is scrubbed from the address bar before anything else', async () => {
   const { completeGoogleCallback } = await import(moduleUrl('web/features/auth/google-login.js'));
   let replaced = '';
@@ -164,7 +218,7 @@ const doc = { createElement: (tag) => new FakeNode(tag) };
 const walk = (node, out = []) => { out.push(node); for (const child of node.children || []) if (child && typeof child === 'object') walk(child, out); return out; };
 const methodRows = (view) => walk(view.element).filter((n) => n.dataset?.authTab).map((n) => n.dataset.authTab);
 
-test('the Google row appears only when the server offers it, outside in-app browsers and pending links', async () => {
+test('the Google row appears only when the server offers it, outside in-app browsers', async () => {
   const { createLoginController, createLoginView } = await import(moduleUrl('web/features/auth/login.js'));
   const authPort = { getSignInMethods: async () => ({ ok: true, data: { google: true } }) };
   const off = createLoginController({ authPort: {}, userAgent: 'Mozilla' });
@@ -172,7 +226,6 @@ test('the Google row appears only when the server offers it, outside in-app brow
   const on = createLoginController({ authPort, userAgent: 'Mozilla' });
   await on.loadSignInMethods();
   assert.deepEqual(methodRows(createLoginView({ controller: on }, doc)), ['telegram', 'google', 'password']);
-  assert.deepEqual(methodRows(createLoginView({ controller: on, googleLink: { emailHint: 'a***@b.c' } }, doc)), ['telegram', 'password']);
   const webview = createLoginController({ authPort, userAgent: 'Mozilla/5.0 (Linux; Android 13; wv)' });
   await webview.loadSignInMethods();
   assert.equal(webview.getState().googleAvailable, false);

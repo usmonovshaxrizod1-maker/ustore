@@ -1,5 +1,5 @@
 import { createStatePanel } from '../../components/ui.js';
-import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261223google1';
+import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261223google2';
 
 function getDocument(documentRef) {
   const doc = documentRef ?? globalThis.document;
@@ -268,7 +268,7 @@ function createPricingSection(doc, { controller, state, onChoosePlan }) {
   const wrap = doc.createElement('div'); wrap.className = 'wrap';
   const head = doc.createElement('div'); head.className = 'head';
   const eyebrow = doc.createElement('span'); eyebrow.className = 'eyebrow'; eyebrow.textContent = 'Narxlar';
-  const title = doc.createElement('h2'); title.textContent = 'Biznesingiz hajmiga mos tarif';
+  const title = doc.createElement('h2'); title.textContent = 'Tariflar';
   head.append(eyebrow, title); wrap.append(head);
 
   let billingPeriod = 'monthly';
@@ -301,7 +301,7 @@ function createPricingSection(doc, { controller, state, onChoosePlan }) {
   } else {
     plans = doc.createElement('div'); plans.className = 'plans';
     wrap.append(plans); renderPlans();
-    const note = doc.createElement('p'); note.className = 'note'; note.textContent = 'Narx va limitlar amaldagi tariflardan olinadi. Yillik to‘lovda 2 oy bepul.';
+    const note = doc.createElement('p'); note.className = 'note'; note.textContent = 'Yillik to‘lovda 2 oy bepul.';
     wrap.append(note);
   }
   section.append(wrap);

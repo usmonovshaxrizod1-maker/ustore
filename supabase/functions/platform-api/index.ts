@@ -174,10 +174,19 @@ async function resolvePlatformWebPrincipal(db: any, req: Request, superAdminTele
   if (identityError) throw identityError;
   // Existing platform ownership/subscription rows are Telegram-keyed. Never
   // guess when an account has no Telegram proof or an ambiguous mapping.
-  if (!identities || identities.length !== 1 || !/^\d{5,20}$/.test(String(identities[0]?.provider_subject || ""))) {
-    throw new Error("forbidden:telegram_identity_required");
+  // A Google-only account has no Telegram yet: it gets an empty cabinet (tgId "").
+  let tgId = "";
+  if (identities && identities.length === 0) {
+    const { data: google, error: googleError } = await db.from("account_identities")
+      .select("provider_subject").eq("account_id", session.accountId).eq("provider", "GOOGLE").limit(1);
+    if (googleError) throw googleError;
+    if (!google?.length) throw new Error("forbidden:telegram_identity_required");
+  } else {
+    if (!identities || identities.length !== 1 || !/^\d{5,20}$/.test(String(identities[0]?.provider_subject || ""))) {
+      throw new Error("forbidden:telegram_identity_required");
+    }
+    tgId = String(identities[0].provider_subject);
   }
-  const tgId = String(identities[0].provider_subject);
   const { data: account, error: accountError } = await db.from("accounts")
     .select("display_name,status").eq("id", session.accountId).maybeSingle();
   if (accountError) throw accountError;
@@ -186,7 +195,7 @@ async function resolvePlatformWebPrincipal(db: any, req: Request, superAdminTele
     authMode: "web",
     tgId,
     accountId: String(session.accountId),
-    displayName: String(account.display_name || `ustore.${tgId.slice(-6)}`),
+    displayName: String(account.display_name || (tgId ? `ustore.${tgId.slice(-6)}` : "Google foydalanuvchi")),
     // Important: shop OWNER/MANAGER/STAFF membership is intentionally absent
     // from this decision. Platform Super Admin is a separate server authority.
     isPlatformSuperAdmin: superAdminTelegramId !== "" && tgId === superAdminTelegramId,
@@ -1395,6 +1404,11 @@ Deno.serve(async (req: Request) => {
     if (!isPlatformSuperAdmin) throw new Error("forbidden:not_platform_super_admin");
   }
 
+  // Everything else in the cabinet is keyed by Telegram ID; never run it with an empty one.
+  if (authMode === "web" && !tgId && action !== "platform_boot" && action !== "platform_google_status") {
+    return json({ error: "forbidden:telegram_link_required" }, 403);
+  }
+
   const TELEGRAM_REAUTH_ACTIONS = new Set([
     "platform_prepare_web_credentials",
     "platform_web_credentials_status",
@@ -1995,6 +2009,22 @@ Deno.serve(async (req: Request) => {
       // ---- SaaS obuna tizimi, 2-bosqich: boot, mening do'konlarim, --------
       // ---- so'rov yuborish/ko'rish/tasdiqlash/rad etish, dashboard --------
       case "platform_boot": {
+        if (!tgId) {
+          const [{ data: tariffRows }, lifecycleSettings, landingSlides] = await Promise.all([
+            db.from("tariffs").select("id,name,price,product_limit,is_popular,features").eq("is_active", true).order("sort_order").order("price"),
+            loadLifecycleSettings(db),
+            listLandingSlides(db).catch(() => []),
+          ]);
+          return json({
+            landingSlides, isSuperAdmin: false, authMode,
+            platformActor: { accountId, displayName: verifiedDisplayName, telegramUserId: "", telegramLinked: false, platformRole: "USER" },
+            myShops: [], myRequests: [], lifecycleSettings, ownerNotifications: [],
+            tariffs: (tariffRows || []).map((t: any) => ({
+              id: t.id, name: t.name, price: Number(t.price), productLimit: t.product_limit, isPopular: t.is_popular === true,
+              features: Array.isArray(t.features) ? t.features : [],
+            })),
+          });
+        }
         // Ochiq — har qanday tasdiqlangan Telegram foydalanuvchi (yangi
         // tashrif buyuruvchi ham) chaqiradi, frontend shunga qarab
         // landing/dashboard'ni tanlaydi.

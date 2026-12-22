@@ -155,7 +155,7 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
     let response, body;
     try {
       const options = { method: 'POST', headers, body: JSON.stringify({ action, payload }), credentials: 'omit' };
-      if (['get_session', 'begin_origin_handoff', 'get_origin_handoff', 'authorize_origin_handoff', 'exchange_origin_handoff', 'begin_telegram_oidc', 'exchange_telegram_oidc', 'get_sign_in_methods', 'begin_google_oidc', 'exchange_google_oidc'].includes(action)) {
+      if (['get_session', 'begin_origin_handoff', 'get_origin_handoff', 'authorize_origin_handoff', 'exchange_origin_handoff', 'begin_telegram_oidc', 'exchange_telegram_oidc', 'get_sign_in_methods', 'begin_google_oidc', 'exchange_google_oidc', 'prepare_telegram_link'].includes(action)) {
         ({ response, data: body } = await fetchJsonWithTimeout(fetchImpl, url, options, 30000));
       } else {
         response = await fetchImpl(url, options);
@@ -250,7 +250,8 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
           (expectedRedirect && url.searchParams.get('redirect_uri') !== expectedRedirect))
         return fail('CONTRACT_MISMATCH', 'Google manzili noto‘g‘ri.');
       google.set({ state: challenge.state, browserVerifier: challenge.browserVerifier,
-        codeVerifier: verifier, expiresAt: challenge.expiresAt });
+        codeVerifier: verifier, expiresAt: challenge.expiresAt,
+        linkOnly: input?.linkOnly === true, after: input?.after || '' });
       return ok({ redirectUrl: url.href });
     },
     async completeGoogleSignIn({ code, state }) {
@@ -261,7 +262,8 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
       }
       google.clear(); // Authorization code is one-time, including on failed exchanges.
       const result = await request('exchange_google_oidc', { code, state,
-        browserVerifier: pending.browserVerifier, codeVerifier: pending.codeVerifier });
+        browserVerifier: pending.browserVerifier, codeVerifier: pending.codeVerifier,
+        ...(pending.linkOnly ? { linkOnly: true } : {}) });
       if (!result.ok) return result;
       if (result.data.linkRequired === true) {
         if (!/^[A-Za-z0-9_-]{43}$/.test(result.data.linkTicket || '')) return fail('CONTRACT_MISMATCH', 'Google javobi noto‘liq.');
@@ -271,7 +273,7 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
       }
       google.clearLink();
       tokenStore.set(result.data.session.token);
-      return ok({ accountId: result.data.accountId, session: result.data.session, returnTo: result.data.returnTo });
+      return ok({ accountId: result.data.accountId, session: result.data.session, returnTo: result.data.returnTo, after: pending.after || '' });
     },
     async getGoogleStatus() { return request('get_google_status', {}, { auth: true }); },
     async getPendingGoogleLink() {
@@ -279,6 +281,14 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
       return ok({ pending: link ? { emailHint: link.emailHint || '' } : null });
     },
     async cancelGoogleLink() { google.clearLink(); return ok({ cancelled: true }); },
+    async prepareTelegramLink() {
+      const result = await request('prepare_telegram_link', {}, { auth: true });
+      if (!result.ok) return result;
+      if (!/^[A-Za-z0-9_-]{43}$/.test(result.data.linkTicket || '')) return fail('CONTRACT_MISMATCH', 'Ulash javobi noto‘liq.');
+      google.setLink({ ticket: result.data.linkTicket, emailHint: '',
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() });
+      return ok({ ready: true });
+    },
     async linkGoogle() {
       const link = google.getLink();
       if (!link) return fail('SESSION_EXPIRED', 'Google ulash so‘rovi muddati tugadi.');
@@ -308,7 +318,8 @@ export function createLiveAuthAdapter({ endpoint, fetchImpl = globalThis.fetch, 
     },
     async signOut() {
       const result = await request('sign_out', {}, { auth: true });
-      if (result.ok) tokenStore.clear();
+      // An unfinished link must not be picked up by whoever signs in next.
+      if (result.ok) { tokenStore.clear(); google.clear(); google.clearLink(); }
       return result.ok ? ok({ signedOut: true }) : result;
     },
     async listSessions() {

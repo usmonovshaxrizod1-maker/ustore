@@ -274,3 +274,74 @@ body.ustore-browser-mode .st-side {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Google bilan kirgan akkaunt uchun «Telegram'ni ulang» kartasi */
+.plat-link-card{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 14px;padding:16px;border-radius:18px;border:1px solid #bfdbfe;background:linear-gradient(135deg,#eff6ff,#ecfeff)}
+.plat-link-card>span{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:13px;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff}
+.plat-link-card>div{flex:1 1 200px;display:grid;gap:2px}
+.plat-link-card b{font-size:15px;color:#0a1b4a}
+.plat-link-card small{font-size:13px;line-height:1.45;color:#475569}
+.plat-link-card>button{flex:0 0 auto;width:auto;margin:0;padding:10px 22px}
+@media(max-width:420px){.plat-link-card>button{flex:1 1 100%}}
+
+/* ---- lighter screens: more air, one dropdown instead of filter blocks ---- */
+.plat-content { display: flex; flex-direction: column; gap: 16px; }
+.plat-content > * { margin-block: 0; }
+.st-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.plat-content .st-toolbar > button { width: auto; margin: 0; min-height: 46px; padding: 10px 18px; }
+:is(#app, body) select.st-select, :is(#app, body) select.st-shop-picker {
+  -webkit-appearance: none; appearance: none; width: auto; margin: 0; cursor: pointer; font-weight: 700;
+  padding: 10px 40px 10px 16px; min-height: 46px; max-width: 100%;
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5ce6' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.plat-content > h1, .plat-content > .plat-tab-head h1 { margin: 0; font-size: 22px; }
+.plat-content > .plat-tab-head:empty { display: none; }
+.plat-shop-list-card .plat-shop-list-top, .plat-user-mode .plat-shop-list-card .plat-shop-list-top { display: flex; align-items: center; gap: 12px; }
+.plat-shop-list-card .plat-shop-list-identity { flex: 1; min-width: 0; }
+.plat-shop-list-card .plat-shop-list-facts.st-shop-line > span { flex-direction: row; padding: 0; border: 0; border-radius: 0; background: none; }
+.plat-shop-list-card .plat-shop-list-facts.st-shop-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #ebf0fb; font-size: 14px; font-weight: 600; color: #525f7a; }
+.st-shop-line.is-warn { color: #b45309; }
+.st-shop-line svg { color: #1f5ce6; flex: none; }
+.plat-shop-list-simple { display: grid; gap: 14px; }
+
+/* home: one card for the chosen shop */
+.plat-dashboard-focus { padding: 22px 20px; margin: 0; }
+.plat-dashboard-focus-title { align-items: center; }
+.plat-dashboard-focus-title > div { min-width: 0; }
+.plat-dashboard-focus-title h2 { margin: 0; font-size: 22px; overflow-wrap: anywhere; }
+.plat-dashboard-focus-title p { margin: 4px 0 0; }
+:is(#app, body) .plat-dashboard-focus select.st-shop-picker { font-size: 20px; border: 0; color: #0f33a8; background-color: #fff; }
+.plat-dashboard-focus .plat-dashboard-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 18px 0; }
+.plat-dashboard-focus .plat-dashboard-kpis > div { display: grid; justify-items: center; gap: 2px; min-height: 0; padding: 12px 6px; text-align: center; }
+.plat-dashboard-focus .plat-dashboard-kpis small { margin: 0; font-size: 12px; }
+.plat-dashboard-focus .plat-dashboard-kpis b { font-size: 24px; line-height: 1.1; }
+.plat-dashboard-focus .plat-dashboard-kpis em { font-style: normal; font-size: 13px; opacity: .8; }
+.plat-dashboard-focus .plat-dashboard-focus-actions { border: 0; margin: 0; padding: 0; }
+.plat-alert-list .plat-alert-row { min-height: 58px; align-items: center; }
+
+/* checkout */
+.plat-renew-summary-head { margin: 0; }
+.plat-service-checkout-main, .plat-service-checkout-summary { gap: 18px; }
+.plat-service-checkout-summary > button { width: 100%; min-height: 54px; }
+@media (max-width: 599px) {
+  body.ustore-browser-mode .plat-content, body.ustore-browser-mode.plat-admin-mode .plat-content { padding: 20px 16px 48px !important; }
+  body.ustore-browser-mode .plat-page-body, body.ustore-browser-mode.plat-admin-mode .plat-page-body { padding: 18px 16px 48px !important; }
+}
+.plat-dashboard-focus .plat-dashboard-kpis em { position: static; color: #d6f6ff; }
+/* every button on a form keeps one shape */
+.plat-credential-card > button, .plat-credential-actions > button { width: 100%; min-height: 50px; border-radius: 14px; }
+/* help: both actions in the same blue family */
+.plat-help-primary-card.bug, .plat-user-mode .plat-help-primary-card.bug { background: #fff; border-color: #dbe6fb; }
+.plat-help-primary-card.bug > span, .plat-user-mode .plat-help-primary-card.bug > span { background: #eaf1ff; color: #1f5ce6; }
+.st-note { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; color: #0f766e; }
+/* paired actions stack on phones, so every button has the same width and shape */
+.plat-owner-inbox-actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.plat-owner-inbox-actions > button { width: 100%; margin: 0; min-height: 46px; }
+@media (max-width: 599px) { .plat-shop-detail-actions, .plat-user-mode .plat-shop-detail-actions { grid-template-columns: minmax(0, 1fr) !important; } }
+/* empty home: titles only */
+.plat-how-grid > div { align-items: center; }
+.plat-how-grid > div b { margin: 0; }
+.plat-benefit-card { align-items: center; }
+.plat-landing-section .plat-trust-grid { margin-top: 12px; }
+.plat-final-cta-pro > button { width: 100%; }

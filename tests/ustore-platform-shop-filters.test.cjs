@@ -20,7 +20,7 @@ function declaration(name, variable = false) {
 }
 
 function fixture(shops) {
-  const context = vm.createContext({ shops: structuredClone(shops), window: {}, renderCount: 0 });
+  const context = vm.createContext({ shops: structuredClone(shops), window: {}, renderCount: 0, browserBridge: null });
   vm.runInContext(`
     let myShops = shops, dashboardShopId = 'active-0', mySupportTickets = [];
     const render = () => renderCount++, pIcon = () => '', daysUntil = () => null;
@@ -41,16 +41,19 @@ const shops = [
   { id: 'deleting', shopName: 'Deleting shop', status: 'TERMINATING' },
 ];
 
-test('default active filter and all four filters are shared by dashboard and shops tab', () => {
+test('default active filter and one status dropdown are shared by dashboard and shops tab', () => {
   const f = fixture(shops);
   assert.equal(f.run('myShopStatusFilter'), 'ACTIVE');
   for (const fn of ['renderShopDashboard', 'renderMyShopsTab']) {
     const html = f.run(`${fn}()`);
-    for (const label of ['Barchasi', 'Faol', 'Muzlatilgan', 'O‘chirilgan']) assert.ok(html.includes(label));
-    assert.match(html, /aria-pressed="true"[^>]*>Faol/);
+    for (const label of ['Barchasi (14)', 'Faol (10)', 'Muzlatilgan (1)', 'O‘chirilgan (1)']) assert.ok(html.includes(label));
+    assert.match(html, /<option value="ACTIVE" selected>/);
     assert.ok(!html.includes('Frozen shop') && !html.includes('Deleted shop'));
-    const card = fn === 'renderShopDashboard' ? 'plat-dashboard-shop-card' : 'plat-shop-list-card';
-    assert.equal((html.match(new RegExp(`class="${card} `, 'g')) || []).length, 10);
+    // Home shows the chosen shop once (a picker switches it); the shops tab lists every match.
+    if (fn === 'renderShopDashboard') {
+      assert.equal((html.match(/plat-dashboard-focus /g) || []).length + (html.match(/class="card plat-dashboard-focus"/g) || []).length, 1);
+      assert.equal((html.match(/<option value="active-/g) || []).length, 10);
+    } else assert.equal((html.match(/class="plat-shop-list-card /g) || []).length, 10);
   }
 });
 
@@ -75,7 +78,7 @@ test('changing filter chooses a visible shop and never displays another status i
   assert.equal(f.run('dashboardShopId'), 'frozen');
   assert.match(html, /<h2>Frozen shop<\/h2>/);
   assert.ok(!html.includes('Shop 3'));
-  assert.match(html, /setDashboardShop\('frozen'\)/);
+  assert.doesNotMatch(html, /st-shop-picker/);
   assert.match(f.run('renderMyShopsTab()'), /openMyShopManage\('frozen'\)/);
 });
 

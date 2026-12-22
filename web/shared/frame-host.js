@@ -34,7 +34,7 @@ export function createMiniAppFrameHost({ kind, route = '/', tenant = null, viewe
   // PLATFORM UI is the app's own checked-in code on the same origin.
   frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
   const src = kind === 'shop' ? new URL('/ustore/', MINI_APP_ORIGIN) : platformFrameUrl();
-  if (kind === 'platform') src.searchParams.set('v', '20261223b');
+  if (kind === 'platform') src.searchParams.set('v', '20261223c');
   src.searchParams.set('web_frame', '1');
   src.searchParams.set('viewer', viewerKey);
   if (guestViewerKey && /^[0-9a-f-]{36}$/i.test(guestViewerKey)) src.searchParams.set('guest_viewer', guestViewerKey);
@@ -104,6 +104,22 @@ export function createMiniAppFrameHost({ kind, route = '/', tenant = null, viewe
       const result = await request;
       if (!result?.ok) throw new Error(String(result?.error?.code || result?.error?.message || 'credential_update_failed'));
       return result.data || { ok: true };
+    }
+    if (kind === 'platform' && (action === 'web_link_google' || action === 'web_link_telegram')) {
+      if (!token) throw new Error('auth_required');
+      if (action === 'web_link_google') {
+        const { isEmbeddedBrowser } = await import('../features/auth/google-login.js?v=20261223google2');
+        if (isEmbeddedBrowser(globalThis.navigator?.userAgent)) throw new Error('embedded_browser');
+      }
+      const link = await import('../features/auth/account-link.js?v=20261223google2');
+      const start = action === 'web_link_google' ? link.startGoogleLink : link.startTelegramLink;
+      const result = await start({ authPort: runtime.auth, redirect: (url) => location.assign(url) });
+      if (!result?.ok) throw new Error(String(result?.error?.code || 'link_failed'));
+      return { redirecting: true };
+    }
+    if (kind === 'platform' && action === 'web_link_notice') {
+      const { takeLinkNotice } = await import('../features/auth/account-link.js?v=20261223google2');
+      return { notice: takeLinkNotice() };
     }
     if (action === 'web_sign_out') {
       const result = kind === 'platform' ? await runtime.auth.signOut() : await runtime.services?.auth?.signOut?.();

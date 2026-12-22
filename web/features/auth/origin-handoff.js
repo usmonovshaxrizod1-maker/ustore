@@ -1,5 +1,5 @@
 import { createButton, createStatePanel } from '../../components/ui.js';
-import { GOOGLE_ICON, isEmbeddedBrowser } from './google-login.js?v=20261223google1';
+import { GOOGLE_ICON, isEmbeddedBrowser } from './google-login.js?v=20261223google2';
 
 const STORE_KEY = 'ustore:web:origin-handoff:v1';
 
@@ -119,11 +119,17 @@ export async function completeCustomDomainLogin({ authPort, url = globalThis.loc
   return result;
 }
 
-export function createCentralOriginHandoffView({ controller, state = controller?.getState?.() || {} } = {}, documentRef) {
+export function createCentralOriginHandoffView({ controller, state = controller?.getState?.() || {}, onLinkTelegram = null } = {}, documentRef) {
   const doc = documentRef || globalThis.document;
   if (!doc?.createElement || !controller) throw new TypeError('DOM document va controller kerak');
   const root = doc.createElement('section'); root.className = 'uw-auth uw-origin-handoff'; root.dataset.feature = 'origin-handoff';
   const title = doc.createElement('h1'); title.textContent = 'Do‘konga xavfsiz kirish'; root.append(title);
+  if (state.error?.message === 'TELEGRAM_REQUIRED' && onLinkTelegram) {
+    const why = doc.createElement('p');
+    why.textContent = 'Do‘konda buyurtma berish uchun Telegram’ni bir marta ulang. Keyin Google bilan ham, Telegram bilan ham shu akkauntga kirasiz.';
+    root.append(why, createButton({ label: 'Telegram’ni ulash', onClick: () => onLinkTelegram() }, doc));
+    return { element: root };
+  }
   if (state.error) root.append(createStatePanel({ kind: 'error', title: 'Kirish davom etmadi', message: state.error.message || 'Qayta urinib ko‘ring.' }, doc));
   const handoff = state.handoff;
   if (handoff?.targetHostname) {

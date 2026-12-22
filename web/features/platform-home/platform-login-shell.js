@@ -5,13 +5,13 @@ const WAVE = 'M0 100C200 30 400 30 600 100S1000 170 1200 100S1600 30 1800 100S22
 
 const COPY = Object.freeze({
   uz: Object.freeze({
-    home: '← Bosh sahifa', eyebrow: 'UStorE kabineti', title: 'Do‘koningiz bir kirish narida',
-    points: Object.freeze(['Do‘konlar va obunani boshqaring', 'To‘lov va arizalar holatini kuzating', 'Yordam jamoasi bilan yozishing']),
+    home: '← Bosh sahifa', eyebrow: 'Kabinet', title: 'Do‘koningiz shu yerda',
+    points: Object.freeze(['Do‘kon va obuna', 'To‘lov holati', 'Yordam chati']),
     order: 'Yangi buyurtma', paid: 'To‘lov tasdiqlandi',
   }),
   ru: Object.freeze({
-    home: '← На главную', eyebrow: 'Кабинет UStorE', title: 'Ваш магазин в одном входе',
-    points: Object.freeze(['Управляйте магазинами и подпиской', 'Следите за оплатами и заявками', 'Пишите команде поддержки']),
+    home: '← На главную', eyebrow: 'Кабинет', title: 'Ваш магазин здесь',
+    points: Object.freeze(['Магазины и подписка', 'Статус оплаты', 'Чат поддержки']),
     order: 'Новый заказ', paid: 'Оплата подтверждена',
   }),
 });

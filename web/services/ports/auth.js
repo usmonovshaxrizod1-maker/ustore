@@ -7,7 +7,7 @@ const OPTIONAL_AUTH_METHODS = [
   'beginOfficialTelegramSignIn', 'completeOfficialTelegramSignIn',
   'getTelegramSignInStatus', 'completeTelegramSignIn', 'changeLogin', 'changePassword',
   'beginOriginHandoff', 'getOriginHandoff', 'authorizeOriginHandoff', 'exchangeOriginHandoff',
-  'getSignInMethods', 'beginGoogleSignIn', 'completeGoogleSignIn', 'getGoogleStatus', 'linkGoogle', 'getPendingGoogleLink', 'cancelGoogleLink',
+  'getSignInMethods', 'beginGoogleSignIn', 'completeGoogleSignIn', 'getGoogleStatus', 'linkGoogle', 'getPendingGoogleLink', 'cancelGoogleLink', 'prepareTelegramLink',
 ];
 
 export function createAuthPort(adapter) {

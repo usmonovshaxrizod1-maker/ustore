@@ -12,7 +12,7 @@ import {
   createLivePlatformAdapter,
   createLiveDomainsAdapter,
   createLiveTenantResolver,
-} from '../services/live/index.js?v=20261223google1';
+} from '../services/live/index.js?v=20261223google2';
 
 function safeBaseUrl(value) {
   const url = new URL(String(value || ''));

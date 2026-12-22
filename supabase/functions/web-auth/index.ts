@@ -4,7 +4,9 @@ import {
   beginGoogleLogin,
   exchangeGoogleLogin,
   googleIdentityStatus,
+  hasTelegramIdentity,
   isGoogleClientId,
+  issueGoogleLinkTicket,
   linkGoogleIdentity,
 } from "../_shared/google-oidc.ts";
 import { authenticatePassword, changeLogin, changePassword, resolveSession, revokeAllSessions, revokeSession } from "../_shared/web-auth.ts";
@@ -200,7 +202,7 @@ Deno.serve(async (req: Request) => {
       const result = await exchangeGoogleLogin(db, {
         origin, state: String(payload.state || ""), browserVerifier: String(payload.browserVerifier || ""),
         code: String(payload.code || ""), codeVerifier: String(payload.codeVerifier || ""),
-        clientId: google.clientId, clientSecret: google.clientSecret,
+        clientId: google.clientId, clientSecret: google.clientSecret, linkOnly: payload.linkOnly === true,
       });
       if (!result.ok) {
         const code = result.result === "EXPIRED" ? "SESSION_EXPIRED" : result.result === "ACCOUNT_UNAVAILABLE" ? "FORBIDDEN" : "VALIDATION_ERROR";
@@ -237,6 +239,9 @@ Deno.serve(async (req: Request) => {
       if (!origin || origin !== centralAuthOrigin()) return respond({ error: { code: "FORBIDDEN", message: "Central auth origin required", retryable: false } }, 403);
       const session = await resolveSession(db, bearer(req), false);
       if (!session) return respond({ error: { code: "SESSION_EXPIRED", message: "Session expired", retryable: false } }, 401);
+      // Shop customers are keyed by Telegram ID, so a Google-only account adds Telegram first.
+      if (!(await hasTelegramIdentity(db, session.accountId)))
+        return respond({ error: { code: "FORBIDDEN", message: "TELEGRAM_REQUIRED", retryable: false } }, 403);
       const result = await authorizeOriginAuthHandoff(db, { state: String(payload.state || ""), accountId: session.accountId, sessionId: session.sessionId });
       if (!result.ok) {
         const mapped = originHandoffError(result.result);
@@ -350,6 +355,12 @@ Deno.serve(async (req: Request) => {
         if (result === "REAUTH_REQUIRED") return respond({ error: { code: "AUTH_REQUIRED", message: result, retryable: false } }, 403);
         if (result === "TELEGRAM_REQUIRED" || result === "ACCOUNT_UNAVAILABLE") return respond({ error: { code: "FORBIDDEN", message: result, retryable: false } }, 403);
         return respond({ error: { code: "SESSION_EXPIRED", message: "Google link request expired", retryable: false } }, 410);
+      }
+      case "prepare_telegram_link": {
+        const issued = await issueGoogleLinkTicket(db, session.accountId, session.sessionId);
+        if (issued.result === "OK") return respond({ ok: true, linkTicket: issued.linkTicket });
+        if (issued.result === "REAUTH_REQUIRED") return respond({ error: { code: "AUTH_REQUIRED", message: issued.result, retryable: false } }, 403);
+        return respond({ error: { code: "CONFLICT", message: issued.result, retryable: false } }, 409);
       }
       case "sign_out":
         await revokeSession(db, session.accountId, session.sessionId, "SIGN_OUT");

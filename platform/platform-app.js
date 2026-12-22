@@ -659,6 +659,7 @@
       render();
       if (!accessDenied && !bootError && activePage === 'WEB_CREDENTIALS') loadWebCredentialStatus();
       if (!accessDenied && !bootError && !isAdminMode && myShops.length) loadMySupportTickets();
+      if (!accessDenied && !bootError && browserBridge) void showLinkNotice();
     }
   }
   function retryBoot() { boot(); }
@@ -727,7 +728,7 @@
     const showDashboard = !isAdminMode && currentTab === 'home' && myShops.length > 0;
     try {
       const baseBody = showLanding ? renderLandingHero() : showDashboard ? renderShopDashboard() : renderTabBody();
-      const body = !isAdminMode && currentTab === 'home' ? `${renderUserRequestsHomeTop()}${baseBody}` : baseBody;
+      const body = !isAdminMode && currentTab === 'home' ? `${renderTelegramLinkCard()}${renderUserRequestsHomeTop()}${baseBody}` : baseBody;
       app.innerHTML = `${renderChrome(body)}`;
       browserBridge?.appReady?.();
     } catch (e) {
@@ -1032,6 +1033,7 @@
   }
 
   async function openWebCredentialsFromProfile() {
+    if (blockedUntilTelegram()) return;
     if (browserBridge) {
       webCredentialFromProfile = true;
       webCredentialState = { ...webCredentialState, loading: true, valid: false, editing: false, webMode: true, webPasswordChanged: false, credentialExists: false, issuedPassword: null, error: '', notice: '' };
@@ -1074,17 +1076,16 @@
     if (!s.valid && !s.issuedPassword && !s.notice) {
       return `<div class="plat-credential-card is-warning"><span>${pIcon('lock',24)}</span><h2>Web login oynasi</h2><p>${escapeHtml(s.error || "Profil bo‘limidan qayta oching yoki UStorE markaziy botiga /login yuboring.")}</p>${webCredentialFromProfile ? `<button class="primary" onclick="openWebCredentialsFromProfile()">Qayta urinish</button>` : ''}<button class="secondary" onclick="closeWebCredentialFlow()">Yopish</button></div>`;
     }
-    const passwordBlock = s.issuedPassword ? `<div class="plat-credential-secret"><span>Yangi parol</span><div class="plat-credential-value"><input id="plat-issued-password" type="password" readonly value="${escapeHtml(s.issuedPassword)}" aria-label="Yangi parol"><button class="secondary" onclick="toggleWebCredentialPassword()">Ko‘rsatish</button><button class="secondary" onclick="copyWebCredentialPassword()">${pIcon('copy',15)} Nusxalash</button></div><small>Parol faqat shu javobda ko‘rsatiladi. Uni xavfsiz joyga saqlang.</small></div>` : '';
+    const passwordBlock = s.issuedPassword ? `<div class="plat-credential-secret"><span>Yangi parol</span><div class="plat-credential-value"><input id="plat-issued-password" type="password" readonly value="${escapeHtml(s.issuedPassword)}" aria-label="Yangi parol"><button class="secondary" onclick="toggleWebCredentialPassword()">Ko‘rsatish</button><button class="secondary" onclick="copyWebCredentialPassword()">${pIcon('copy',15)} Nusxalash</button></div><small>Faqat bir marta ko‘rinadi — saqlab oling.</small></div>` : '';
     const existingNote = s.credentialExists && !s.issuedPassword
-      ? `<div class="plat-settings-note">${pIcon('info',17)}<span>Login mavjud. Xavfsizlik sabab eski parolni qayta ko‘rsatib bo‘lmaydi; parol kerak bo‘lsa aniq “Yangi parol yaratish” amalini tanlang.</span></div>` : '';
+      ? `<div class="plat-settings-note">${pIcon('info',17)}<span>${browserBridge ? 'Eski parol ko‘rsatilmaydi.' : 'Eski parol ko‘rsatilmaydi. “Yangi parol yaratish”ni tanlang.'}</span></div>` : '';
     const actionArea = s.valid && !s.webPasswordChanged ? `<div class="plat-credential-actions">
       ${!s.credentialExists ? `${browserBridge ? '' : `<button class="primary" ${s.busy?'disabled':''} onclick="issueWebCredentials()">Login va parolni olish</button>`}` : s.editing ? `${browserBridge ? '' : `<button class="secondary" ${s.busy?'disabled':''} onclick="resetWebCredentials()">Tasodifiy yangi parol yaratish</button>`}` : `<button class="primary" onclick="openWebCredentialEdit()">Login va parolni almashtirish</button>`}
       ${s.credentialExists && s.editing ? `<div class="plat-credential-login-edit"><label><span>Yangi login</span><input id="web-credential-login" autocomplete="username" minlength="4" maxlength="40" value="${escapeHtml(s.login || '')}" placeholder="yangi.login"></label><button class="secondary" ${s.busy?'disabled':''} onclick="changeWebCredentialLogin()">Loginni saqlash</button></div>
         <div class="plat-credential-password-edit">${browserBridge ? `<label><span>Hozirgi parol</span><input id="web-credential-current-password" type="password" autocomplete="current-password"><button class="secondary" onclick="toggleCredentialInput('web-credential-current-password')">Ko‘rsatish / yashirish</button></label>` : ''}<label><span>Yangi parol</span><input id="web-credential-password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="Kamida 6 belgi"><button class="secondary" onclick="toggleCredentialInput('web-credential-password')">Ko‘rsatish / yashirish</button></label><label><span>Parolni takrorlang</span><input id="web-credential-password-confirm" type="password" autocomplete="new-password" minlength="6" maxlength="72"><button class="secondary" onclick="toggleCredentialInput('web-credential-password-confirm')">Ko‘rsatish / yashirish</button></label><small>Kamida 6 belgi (72 baytdan oshmasin).${browserBridge ? ' Eski parol esdan chiqqan bo‘lsa, UStorE botiga /reset yuboring.' : ''}</small><button class="primary" ${s.busy?'disabled':''} onclick="setWebCredentialPassword()">Parolni almashtirish</button></div>` : ''}
     </div>` : '';
     return `<div class="plat-credential-card">
-      <span class="plat-admin-eyebrow">${browserBridge ? 'Web profil' : 'Markaziy Telegram tasdig‘i'}</span><h2>Web kirishini boshqarish</h2>
-      <p>${browserBridge ? 'Web orqali loginni ko‘rish va parolni almashtirish mumkin. Joriy parol talab qilinadi; oldingi parolni qayta ko‘rsatib bo‘lmaydi.' : 'Bu oyna UStorE markaziy botining tekshirilgan Telegram sessiyasida ishlaydi. Parol bot chatiga yuborilmaydi.'}</p>
+      <h2>Login va parol</h2>
       ${s.login && !s.editing ? `<div class="plat-credential-login"><span>Login</span><div class="plat-credential-value"><strong>${escapeHtml(s.login)}</strong><button class="secondary" onclick="copyWebCredentialLogin()">${pIcon('copy',15)} Nusxalash</button></div></div>` : ''}
       ${!s.editing ? `${existingNote}${passwordBlock}` : ''}${s.notice ? `<div class="notice success">${escapeHtml(s.notice)}</div>` : ''}${s.error ? `<div class="notice error">${escapeHtml(s.error)}</div>` : ''}
       ${actionArea}
@@ -1384,11 +1385,11 @@
   }
 
   const FAQ_ITEMS = [
-    ["Do'kon qancha vaqtda tayyor bo'ladi?", "To'lov tasdiqlangandan keyin do'koningiz imkon qadar tez ulanadi. Qo'lda ulash talab qilinadigan holatlarda 24 soatgacha vaqt ketishi mumkin."],
-    ['Tarifni keyin almashtirish mumkinmi?', "Ha. Mavjud do'koningiz uchun boshqa tarifni tanlab, obunani yangilashingiz mumkin."],
-    ['Mahsulotlar soni limitdan oshsa nima bo\'ladi?', "Tarif limitidan ko'p mahsulot qo'shish uchun yuqoriroq tarifga o'tishingiz kerak."],
-    ["Obuna qancha muddatga?", "Standart obuna muddati 30 kun. Yangi do'konning birinchi obunasiga qo'shimcha 7 kun bonus beriladi."],
-    ["To'lov qanday amalga oshiriladi?", "Hozircha karta orqali to'lov qilib, chek yuborasiz. To'lov UStorE Admin tomonidan tasdiqlanadi."],
+    ["Do'kon qachon tayyor bo'ladi?", "To'lov tasdiqlangach, 24 soatgacha."],
+    ['Tarifni almashtirsa bo‘ladimi?', "Ha, istalgan payt."],
+    ['Mahsulot limiti tugasa-chi?', "Yuqoriroq tarifga o'tasiz."],
+    ["Obuna qancha muddatga?", "30 kun. Birinchisiga +7 kun."],
+    ["Qanday to'lanadi?", "Kartaga o'tkazib, chek yuborasiz."],
     ["Obuna tugasa ma'lumotlar o'chadimi?", `Yo'q. Obuna tugaganda do'kon avval muzlatiladi va ${SHOP_FREEZE_DAYS} kun davomida ma'lumotlar saqlanadi.`],
   ];
   // 8.2/12-band, screenshot 05: Yordam bosh sahifasidagi 3 ta preview savol
@@ -1403,67 +1404,51 @@
     return `
       <section class="plat-landing-hero plat-landing-hero--solo">
         <div class="plat-landing-hero-copy">
-          <span class="plat-eyebrow">${pIcon('bolt', 13)} WEB SAYT · TELEGRAM BOT · MINI APP</span>
-          <h1>O‘z internet-do‘koningizni oching.</h1>
-          <p>Web sayt, Telegram bot va Mini App orqali soting. Mahsulotlar, buyurtmalar va omborni bir joydan boshqaring.</p>
+          <span class="plat-eyebrow">${pIcon('bolt', 13)} SAYT · MINI APP</span>
+          <h1>Do‘koningizni oching.</h1>
           <div class="plat-landing-hero-actions">
             <button class="primary" onclick="startNewShopFlow()">${pIcon('shop', 17)} Do'kon ochish</button>
-            <button class="secondary" onclick="document.getElementById('plat-why-ustore').scrollIntoView({behavior:'smooth'})">${pIcon('bolt', 15)} Imkoniyatlarni ko'rish</button>
+            <button class="secondary" onclick="document.getElementById('plat-why-ustore').scrollIntoView({behavior:'smooth'})">${pIcon('bolt', 15)} Imkoniyatlar</button>
           </div>
         </div>
       </section>
 
-      <section id="plat-why-ustore" class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Nega UStorE?</h2><p>Savdoni murakkablashtirmang. Asosiy jarayonlarni bitta joydan boshqaring.</p></div></div>
-        <div class="plat-benefit-grid">
-          ${[
-            ['box','Mahsulot boshqaruvi',"Mahsulot, kategoriya, narx va qoldiqni boshqaring."],
-            ['bag','Buyurtmalar',"Buyurtmalarni qabul qiling va holatini kuzating."],
-            ['dashboard','Ombor',"Qoldiq va tugayotgan mahsulotlarni nazorat qiling."],
-            ['card','Click / Payme',"Online ekvayring orqali to'lov qabul qiling."],
-            ['truck','Yetkazib berish',"Yetkazib berish usullari va parametrlarini sozlang."],
-            ['chart','Hisobotlar',"Savdo va mahsulotlar bo'yicha ko'rsatkichlarni ko'ring."],
-          ].map(([icon,title,desc],i)=>`<article class="plat-benefit-card tone-${(i%4)+1}"><span>${pIcon(icon,19)}</span><div><b>${title}</b><small>${desc}</small></div></article>`).join('')}
-        </div>
-      </section>
-
       <section class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Qanday ishlaydi?</h2><p>Uchta oddiy bosqich.</p></div></div>
+        <div class="plat-section-heading"><div><h2>3 qadam</h2></div></div>
         <div class="plat-how-grid">
-          <div><span>1</span><b>Tarifni tanlang</b><small>Biznesingiz hajmiga mos tarif.</small></div>
-          <div><span>2</span><b>Obunani faollashtiring</b><small>To'lovni yuboring, tasdiqlangach do'kon tayyorlanadi.</small></div>
-          <div><span>3</span><b>Savdoni boshlang</b><small>Mahsulotlarni joylashtirib buyurtma qabul qiling.</small></div>
+          <div><span>1</span><b>Tarifni tanlang</b></div>
+          <div><span>2</span><b>Obunani faollashtiring</b></div>
+          <div><span>3</span><b>Savdoni boshlang</b></div>
         </div>
       </section>
 
       <section class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Tariflar</h2><p>Oylik yoki yillik to'lovni tanlang. Yillikda 2 oy bepul.</p></div></div>
+        <div class="plat-section-heading"><div><h2>Tariflar</h2><p>Yillikda 2 oy bepul.</p></div></div>
         ${renderBillingToggle()}
         ${renderTariffCards(false, { onSelectJs: `startNewShopWithTariff('__TARIFF__')`, ctaLabel: "Tanlash" })}
       </section>
 
       <section class="plat-bonus-card plat-bonus-card-pro">
         <span class="plat-bonus-icon">${pIcon('gift', 20)}</span>
-        <div><b>Birinchi obunada +7 kun bonus</b><p>30 kun + 7 kun bonus = jami 37 kun.</p></div>
+        <div><b>Birinchi obunada +7 kun bonus</b></div>
       </section>
 
-      <section class="plat-integrations-strip">
-        <div><b>Ekvayring va savdo integratsiyalari</b><small>To'lov va savdo jarayonlari uchun.</small></div>
-        <div class="plat-integration-pills"><span>${paymentProviderBadge('CLICK', true)} Click</span><span>${paymentProviderBadge('PAYME', true)} Payme</span><span>BILLZ</span></div>
+      <section id="plat-why-ustore" class="plat-landing-section">
+        <div class="plat-section-heading"><div><h2>Imkoniyatlar</h2></div></div>
+        <div class="plat-benefit-grid">
+          ${[
+            ['box','Mahsulot'],['bag','Buyurtma'],['dashboard','Ombor'],['card','Click / Payme'],['truck','Yetkazish'],['chart','Hisobot'],
+          ].map(([icon,title],i)=>`<article class="plat-benefit-card tone-${(i%4)+1}"><span>${pIcon(icon,19)}</span><div><b>${title}</b></div></article>`).join('')}
+        </div>
+        <div class="plat-trust-grid">${[['lock','Himoyalangan'],['phone','Telefondan'],['bolt','Sayt + Telegram'],['cloud','Xavfsiz server']].map(([icon,text])=>`<div class="plat-trust-card"><div class="plat-trust-card-icon">${pIcon(icon,18)}</div><div class="plat-trust-card-text">${text}</div></div>`).join('')}</div>
       </section>
 
       <section class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Do'koningiz uchun ishonchli boshqaruv</h2></div></div>
-        <div class="plat-trust-grid">${[['lock',"Ma'lumotlaringiz himoyalangan"],['phone','Telefon orqali boshqarish'],['bolt','Sayt va Telegramda ishlaydi'],['cloud',"Ma'lumotlar xavfsiz serverlarda saqlanadi"]].map(([icon,text])=>`<div class="plat-trust-card"><div class="plat-trust-card-icon">${pIcon(icon,18)}</div><div class="plat-trust-card-text">${text}</div></div>`).join('')}</div>
-      </section>
-
-      <section class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Ko'p beriladigan savollar</h2></div></div>
+        <div class="plat-section-heading"><div><h2>Savollar</h2></div></div>
         <div class="card plat-faq-card">${FAQ_ITEMS.map(([q,a])=>`<div class="plat-faq-item"><button class="plat-faq-q" onclick="toggleFaq(this)"><span>${q}</span><span class="plat-faq-chevron">${pIcon('chevronDown',16)}</span></button><div class="plat-faq-a"><div class="plat-faq-a-inner">${a}</div></div></div>`).join('')}</div>
       </section>
 
       <section class="plat-final-cta plat-final-cta-pro">
-        <div><b>Savdoni boshlashga tayyormisiz?</b><p>UStorE bilan do'koningizni bitta tizimdan boshqaring.</p></div>
         <button class="primary" onclick="startNewShopFlow()">${pIcon('rocket',16)} Do'kon ochish</button>
       </section>
     `;
@@ -1602,16 +1587,11 @@
   }
 
   function renderTariffListBody() {
-    const contextText = flowShopId && flowUpgradeAction === 'CHANGE'
-      ? "Do'koningiz uchun yangi tarifni tanlang. Qolgan to'langan qiymat yangi tarifga adolatli konvertatsiya qilinadi."
-      : flowEntry === 'NEW_SHOP'
-        ? "Yangi do'koningiz uchun tarifni tanlang. Tanlaganingizdan keyin to'g'ridan-to'g'ri to'lovga o'tasiz."
-        : "Tarifni tanlang. Keyingi bosqichda yangi do'kon yaratish yoki mavjud do'kon obunasini boshqarishni tanlaysiz.";
     return `
-      <div class="plat-flow-intro"><span>${pIcon('diamond',20)}</span><div><b>Biznesingizga mos tarif</b><p>${contextText}</p></div></div>
+      ${flowShopId && flowUpgradeAction === 'CHANGE' ? `<p class="st-note">${pIcon('check',15)} Qolgan pul yangi tarifga o‘tadi.</p>` : ''}
       ${renderBillingToggle()}
       ${renderTariffCards(false, { ctaLabel: flowShopId && flowUpgradeAction === 'CHANGE' ? "Shu tarifga o'tish" : "Sotib olish" })}
-      <div class="plat-bonus-card plat-bonus-card-pro"><span class="plat-bonus-icon">${pIcon('gift',18)}</span><div><b>Birinchi obunada +7 kun bonus</b><p>Faqat yangi do'konning birinchi obunasida qo'llanadi.</p></div></div>
+      <div class="plat-bonus-card plat-bonus-card-pro"><span class="plat-bonus-icon">${pIcon('gift',18)}</span><div><b>Birinchi obunada +7 kun bonus</b></div></div>
     `;
   }
   function currentTelegramUserId() {
@@ -1854,6 +1834,7 @@
     if (newShopDraftSyncTimer) { clearTimeout(newShopDraftSyncTimer); newShopDraftSyncTimer = null; }
   }
   function startNewShopFlow() {
+    if (blockedUntilTelegram()) return;
     const origin = currentTab;
     resetSubscriptionFlow();
     prepareNewShopIdentity();
@@ -1865,6 +1846,7 @@
     openPage('TARIFFS');
   }
   function startNewShopWithTariff(tariffId) {
+    if (blockedUntilTelegram()) return;
     const origin = currentTab;
     resetSubscriptionFlow();
     prepareNewShopIdentity();
@@ -2151,9 +2133,9 @@
     if (activePage === 'PAYMENT') rerenderActivePage();
   }
   function paymentPageTitle() {
-    if (checkoutWizardStep === 1) return flowKind === 'NEW_SHOP' ? "1-qadam: Do‘kon va bot" : "1-qadam: Do‘kon";
-    if (checkoutWizardStep === 2) return flowKind === 'ADDON_SERVICE' ? "2-qadam: Xizmatlar" : "2-qadam: Tarif va xizmatlar";
-    return "3-qadam: To‘lov";
+    if (checkoutWizardStep === 1) return 'Do‘kon';
+    if (checkoutWizardStep === 2) return flowKind === 'ADDON_SERVICE' ? 'Xizmatlar' : 'Tarif';
+    return 'To‘lov';
   }
   function renderTariffChangePreview(shop, tariff, isAnnual) {
     const key = `${shop.id}:${tariff.id}:${isAnnual ? 'ANNUAL' : 'MONTHLY'}`;
@@ -2206,7 +2188,7 @@
     return `
       <button type="button" class="plat-payment-method-choice ${selected ? 'selected' : ''}" onclick="openExternalPaymentWarning('${m.id}')">
         ${paymentMethodVisual(m)}
-        <span><b>${escapeHtml(m.displayName || paymentProviderName(type))}</b><small>${selected && externalPaymentOpened ? "To'lov oynasi ochildi · qaytgach tasdiqlang" : "Bosib to'lov sahifasini oching"}</small></span>
+        <span><b>${escapeHtml(m.displayName || paymentProviderName(type))}</b><small>${selected && externalPaymentOpened ? "Qaytgach tasdiqlang" : "Ilovada to'lash"}</small></span>
         <em>${selected ? pIcon('check',16) : pIcon('arrowRight',16)}</em>
       </button>`;
   }
@@ -2330,17 +2312,17 @@
       <nav class="plat-stepper-pro" aria-label="Buyurtma bosqichlari">
         <div class="plat-step ${step === 1 ? 'is-active' : 'is-complete is-clickable'}" ${step > 1 ? 'onclick="goToCheckoutStep(1)" role="button" tabindex="0" title="1-bosqichga qaytish"' : ''}>
           <span class="plat-step-num">${step > 1 ? pIcon('check',13) : '1'}</span>
-          <span class="plat-step-label">${kind === 'NEW_SHOP' ? '1. Do‘kon va bot' : '1. Do‘kon'}</span>
+          <span class="plat-step-label">Do‘kon</span>
         </div>
         <div class="plat-step-line ${step > 1 ? 'is-complete' : ''}"></div>
         <div class="plat-step ${step === 2 ? 'is-active' : step > 2 ? 'is-complete is-clickable' : ''}" ${step > 2 ? 'onclick="goToCheckoutStep(2)" role="button" tabindex="0" title="2-bosqichga qaytish"' : ''}>
           <span class="plat-step-num">${step > 2 ? pIcon('check',13) : '2'}</span>
-          <span class="plat-step-label">${isAddon ? '2. Xizmatlar' : '2. Tarif va xizmatlar'}</span>
+          <span class="plat-step-label">${isAddon ? 'Xizmatlar' : 'Tarif'}</span>
         </div>
         <div class="plat-step-line ${step > 2 ? 'is-complete' : ''}"></div>
         <div class="plat-step ${step === 3 ? 'is-active' : ''}">
           <span class="plat-step-num">3</span>
-          <span class="plat-step-label">3. To‘lov</span>
+          <span class="plat-step-label">To‘lov</span>
         </div>
       </nav>
     `;
@@ -2386,13 +2368,10 @@
     const currentTariff = shop ? (shop.tariffName || 'Tarifsiz') : null;
     const stepperHtml = renderCheckoutStepper(checkoutWizardStep, flowKind, isAddonService);
 
-    const contextIntro = flowKind === 'NEW_SHOP'
-      ? `<div class="plat-checkout-intro"><span>${pIcon('shop',19)}</span><div><b>Yangi do‘kon uchun obuna</b><small>Do‘kon va bot ma’lumotlarini kiriting, so‘ng xizmatlar va to‘lovga o‘tasiz.</small></div></div>`
-      : isAddonService
-        ? `<div class="plat-checkout-intro"><span>${pIcon('bolt',19)}</span><div><b>Qo‘shimcha xizmatlar buyurtmasi</b><small>${escapeHtml(shop?.shopName || shop?.botUsername || 'Do‘kon')} uchun xizmatni tasdiqlang va to‘lovni bajaring.</small></div></div>`
-        : flowUpgradeAction === 'EXTEND'
-          ? `<div class="plat-checkout-intro"><span>${pIcon('calendar',19)}</span><div><b>Obunani uzaytirish</b><small>Qolgan muddat saqlanadi, yangi davr amaldagi tugash sanasiga qo‘shiladi.</small></div></div>`
-          : `<div class="plat-checkout-intro"><span>${pIcon('swap',19)}</span><div><b>Tarifni o‘zgartirish</b><small>Eski tarifdagi qolgan to‘langan qiymat yangi tarifga konvertatsiya qilinadi.</small></div></div>`;
+    const intro = (icon, title) => `<div class="plat-checkout-intro"><span>${pIcon(icon,19)}</span><div><b>${title}</b></div></div>`;
+    const contextIntro = flowKind === 'NEW_SHOP' ? intro('shop', 'Yangi do‘kon')
+      : isAddonService ? intro('bolt', 'Qo‘shimcha xizmat')
+        : flowUpgradeAction === 'EXTEND' ? intro('calendar', 'Obunani uzaytirish') : intro('swap', 'Tarifni o‘zgartirish');
 
     const planContext = flowKind === 'NEW_SHOP'
       ? `<div class="plat-checkout-bonus">${pIcon('gift',15)}<span><b>Birinchi obunada +7 kun bonus</b><small>${isAnnual ? 'Yillik davrga qo‘shimcha 7 kun' : '30 kun + 7 kun = 37 kun'}</small></span></div>`
@@ -2403,10 +2382,9 @@
         <div class="plat-checkout-plan-top"><span class="plat-tariff-symbol">${pIcon('bolt',19)}</span><div><small>Do‘kon: ${escapeHtml(shop?.shopName || shop?.botUsername || 'Do‘kon')}</small><h2>Qo‘shimcha xizmatlar</h2><span class="plat-checkout-limit">Alohida buyurtma</span></div><strong>${money(totalPrice)}</strong></div>
       </section>
     ` : flowUpgradeAction === 'EXTEND' && shop ? `
-      <section class="plat-renew-summary" aria-label="Obuna uzaytirish ma'lumotlari">
-        <div class="plat-renew-summary-head"><span>${pIcon('calendar',19)}</span><div><small>Uzaytirilayotgan do‘kon</small><b>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</b></div></div>
-        <div class="plat-renew-facts"><div><small>Joriy tarif</small><b>${escapeHtml(tariff?.name || '')}</b></div><div><small>Qolgan muddat</small><b>${shopLeft === null ? 'Aniqlanmagan' : shopLeft <= 0 ? 'Muddati tugagan' : shopLeft + ' kun'}</b></div><div><small>Qo‘shiladigan muddat</small><b>${isAnnual ? '12 oy' : '30 kun'}</b></div><div><small>To‘lov summasi</small><strong>${money(tariffPrice)}</strong></div></div>
-        <p>${pIcon('check',15)} Qolgan kunlar saqlanadi. Tarif o‘zgarmaydi.</p>
+      <section class="plat-renew-summary" aria-label="Obuna uzaytirish">
+        <div class="plat-renew-summary-head"><span class="plat-shop-avatar ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><b>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</b><small>${escapeHtml(tariff?.name || '')} · ${shopLeft === null ? 'muddat noma’lum' : shopLeft <= 0 ? 'muddati tugagan' : shopLeft + ' kun qoldi'}</small></div></div>
+        <p>${pIcon('check',15)} Qolgan kunlar saqlanadi.</p>
       </section>
     ` : `
       <section class="plat-checkout-plan plat-tariff-tone-${tariff ? tariffTone(tariff) : 'standard'}">
@@ -2423,47 +2401,33 @@
       <div class="plat-wizard-step-pane ${checkoutWizardStep === 1 ? 'is-active' : 'hidden'}" id="plat-step-pane-1">
         ${contextIntro}
         ${flowKind === 'NEW_SHOP' ? renderNewShopRequestIdentity() : renderExistingShopSummary(shop, currentTariff, shopLeft)}
-        <div class="plat-wizard-actions">
-          <button type="button" class="primary plat-wizard-next-btn plat-wizard-next-step1 ${newShopIdentityValid ? '' : 'plat-btn-dimmed'}" onclick="goToCheckoutStep(2)">
-            <span>Davom etish (2-bosqich: Tarif va xizmatlar)</span> ${pIcon('arrowRight',16)}
-          </button>
-        </div>
       </div>
 
       <!-- 2-BOSQICH: Tarif va xizmatlar -->
       <div class="plat-wizard-step-pane ${checkoutWizardStep === 2 ? 'is-active' : 'hidden'}" id="plat-step-pane-2">
-        ${!isAddonService ? `<section class="plat-payment-period is-compact"><div class="plat-payment-period-label"><b>Obuna davri</b><small>Oylik yoki yillik variant.</small></div>${renderBillingToggle()}</section>` : ''}
+        ${!isAddonService ? `<section class="plat-payment-period is-compact">${renderBillingToggle()}</section>` : ''}
         ${planSection}
         ${flowKind === 'UPGRADE' && flowUpgradeAction === 'CHANGE' && shop ? renderTariffChangePreview(shop, tariff, isAnnual) : ''}
         ${renderCheckoutServices(tariffPrice)}
-        <div class="plat-wizard-actions plat-wizard-nav-split">
-          <button type="button" class="secondary plat-wizard-back-btn" onclick="goToCheckoutStep(1)">
-            ${pIcon('arrowLeft',16)} <span>← Orqaga (1-bosqich)</span>
-          </button>
-          <button type="button" class="primary plat-wizard-next-btn" onclick="goToCheckoutStep(3)">
-            <span>To‘lovga o‘tish (3-bosqich)</span> ${pIcon('arrowRight',16)}
-          </button>
-        </div>
       </div>
 
       <!-- 3-BOSQICH: Toza to'lovlar qismi -->
       <div class="plat-wizard-step-pane ${checkoutWizardStep === 3 ? 'is-active' : 'hidden'}" id="plat-step-pane-3">
         <section class="plat-payment-card plat-payment-methods-card">
-          <div class="plat-payment-section-title"><span>${pIcon('wallet',18)}</span><div><b>To'lov usulini tanlang</b><small>Faqat faol usullar ko'rsatiladi.</small></div></div>
+          <div class="plat-payment-section-title"><span>${pIcon('wallet',18)}</span><div><b>To'lov usuli</b></div></div>
           ${hasMethods ? `<div class="plat-payment-method-grid">
-            ${hasCard ? `<button type="button" class="plat-payment-method-choice ${selectedPaymentMethodType === 'CARD' ? 'selected' : ''}" onclick="selectCardPayment()">${paymentProviderBadge('CARD')}<span><b>Karta orqali</b><small>${selectedPaymentMethodType === 'CARD' ? 'Karta rekvizitlari quyida' : "Karta raqamini ko'rish"}</small></span><em>${selectedPaymentMethodType === 'CARD' ? pIcon('check',16) : '›'}</em></button>` : ''}
+            ${hasCard ? `<button type="button" class="plat-payment-method-choice ${selectedPaymentMethodType === 'CARD' ? 'selected' : ''}" onclick="selectCardPayment()">${paymentProviderBadge('CARD')}<span><b>Karta orqali</b><small>${selectedPaymentMethodType === 'CARD' ? 'Raqam pastda' : "Raqamni ko'rish"}</small></span><em>${selectedPaymentMethodType === 'CARD' ? pIcon('check',16) : '›'}</em></button>` : ''}
             ${externalMethods.map(renderPaymentMethodChoice).join('')}
           </div>` : `<div class="plat-payment-empty-methods"><span>${pIcon('wallet',20)}</span><div><b>Hozircha to'lov usuli mavjud emas</b><small>Administrator to'lov usulini faollashtirgach shu yerda ko'rinadi.</small></div></div>`}
           ${selectedPaymentMethodType === 'CARD' && hasCard ? `<div class="plat-payment-bank-card is-selected"><div><small>Karta raqami</small><span id="plat-card-number" class="plat-card-number">${escapeHtml(paymentInfo.cardNumber)}</span>${paymentInfo.cardHolder ? `<small class="plat-card-holder">${escapeHtml(paymentInfo.cardHolder)}</small>` : ''}</div><button class="plat-copy-btn" onclick="copyPlatformCardNumber()">${pIcon('copy',14)} Nusxa olish</button></div>` : ''}
           ${selectedExternalMethod ? renderPaymentResponsiveBox(selectedExternalMethod) : ''}
-          ${selectedExternal && externalPaymentOpened ? `<div class="plat-payment-return-hint">${pIcon('check',15)}<span><b>${escapeHtml(paymentProviderName(selectedPaymentMethodType))} oynasi ochildi.</b><small>To'lovni bajargach UStorE'ga qayting va pastdagi “To'lovni tasdiqlash” tugmasini bosing.</small></span></div>` : ''}
+          ${selectedExternal && externalPaymentOpened ? `<div class="plat-payment-return-hint">${pIcon('check',15)}<span><b>${escapeHtml(paymentProviderName(selectedPaymentMethodType))} oynasi ochildi.</b><small>To'lovni bajargach UStorE'ga qayting va “Tasdiqlash” tugmasini bosing.</small></span></div>` : ''}
         </section>
 
         <section class="plat-payment-card plat-receipt-compact">
-          <div class="plat-payment-section-title"><span>${pIcon('upload',18)}</span><div><b>Chek biriktirish <em>ixtiyoriy</em></b><small>JPG, PNG yoki WEBP · maksimal 6 MB</small></div></div>
+          <div class="plat-payment-section-title"><span>${pIcon('upload',18)}</span><div><b>Chek biriktirish <em>ixtiyoriy</em></b><small>Rasm, 6 MB gacha</small></div></div>
           <input type="file" id="plat-receipt-input" class="hidden" onchange="onReceiptPicked(event)">
           ${receiptFile ? `<div class="plat-upload-selected">${receiptPreviewUrl ? `<img src="${receiptPreviewUrl}" alt="Chek preview">` : `<span>${pIcon('file',20)}</span>`}<div><b>${escapeHtml(receiptFile.name)}</b><small>${Math.max(1, Math.round(receiptFile.size / 1024))} KB</small></div><button class="secondary" onclick="document.getElementById('plat-receipt-input').click()" aria-label="Almashtirish" title="Almashtirish">${pIcon('upload',14)}</button><button class="plat-upload-remove" onclick="clearReceiptFile()" aria-label="Chekni olib tashlash">×</button></div>` : `<button class="plat-upload-zone is-compact is-icon-only" onclick="document.getElementById('plat-receipt-input').click()" aria-label="Fayldan chek tanlash" title="Fayldan chek tanlash"><span>${pIcon('upload',20)}</span></button>`}
-          <p class="plat-receipt-hint">To'lovda aniqlik kerak bo'lsa, administrator chekni keyinroq so'rashi mumkin.</p>
           ${connectError ? `<div class="notice error">${escapeHtml(connectError)}</div>` : ''}
         </section>
 
@@ -2474,14 +2438,6 @@
           </label>
         </section>
 
-        <div class="plat-wizard-actions plat-wizard-nav-split">
-          <button type="button" class="secondary plat-wizard-back-btn" onclick="goToCheckoutStep(2)">
-            ${pIcon('arrowLeft',16)} <span>← Orqaga (2-bosqich)</span>
-          </button>
-          <button type="button" class="primary plat-payment-submit ${readyToConfirm ? '' : 'plat-btn-dimmed'}" ${readyToConfirm ? 'onclick="submitSubscriptionRequest()"' : 'disabled'}>
-            ${submittingRequest ? '<span class="spinner"></span> Tasdiqlanmoqda...' : selectedPaymentMethodType ? `${pIcon('check',16)} To'lovni tasdiqlash` : `${pIcon('wallet',16)} To'lov usulini tanlang`}
-          </button>
-        </div>
       </div>
 
       </div><aside class="plat-service-checkout-summary"><section class="plat-payment-total is-professional">
@@ -2494,15 +2450,15 @@
       </section>
       ${checkoutWizardStep === 1 ? `
         <button type="button" class="primary plat-wizard-sidebar-btn plat-wizard-next-step1 ${newShopIdentityValid ? '' : 'plat-btn-dimmed'}" onclick="goToCheckoutStep(2)">
-          <span>Davom etish (2-bosqich)</span> ${pIcon('arrowRight',16)}
+          <span>Davom etish</span> ${pIcon('arrowRight',16)}
         </button>
       ` : checkoutWizardStep === 2 ? `
         <button type="button" class="primary plat-wizard-sidebar-btn" onclick="goToCheckoutStep(3)">
-          <span>To‘lovga o‘tish (3-bosqich)</span> ${pIcon('arrowRight',16)}
+          <span>To‘lovga o‘tish</span> ${pIcon('arrowRight',16)}
         </button>
       ` : `
         <button class="primary plat-payment-submit ${readyToConfirm ? '' : 'plat-btn-dimmed'}" ${readyToConfirm ? 'onclick="submitSubscriptionRequest()"' : 'disabled'}>
-          ${submittingRequest ? '<span class="spinner"></span> Tasdiqlanmoqda...' : selectedPaymentMethodType ? `${pIcon('check',16)} To'lovni tasdiqlash` : `${pIcon('wallet',16)} To'lov usulini tanlang`}
+          ${submittingRequest ? '<span class="spinner"></span> Tasdiqlanmoqda...' : selectedPaymentMethodType ? `${pIcon('check',16)} Tasdiqlash` : `${pIcon('wallet',16)} Usulni tanlang`}
         </button>
       `}
       </aside></div>${renderExternalPaymentWarningModal()}
@@ -2810,12 +2766,13 @@
   }
 
   function renderMyShopStatusFilters() {
-    return `<div class="plat-shop-status-filters" role="group" aria-label="Do‘kon holati">${myShopStatusFilters.map(([value, label]) => `<button type="button" class="${myShopStatusFilter === value ? 'active' : ''}" aria-pressed="${myShopStatusFilter === value}" onclick="setMyShopStatusFilter('${value}')">${label}</button>`).join('')}</div>`;
+    const count = (value) => value === 'ALL' ? myShops.length : myShops.filter((shop) => shop.status === value).length;
+    return `<select class="st-select" aria-label="Do‘kon holati" onchange="setMyShopStatusFilter(this.value)">${myShopStatusFilters.map(([value, label]) => `<option value="${value}" ${myShopStatusFilter === value ? 'selected' : ''}>${label} (${count(value)})</option>`).join('')}</select>`;
   }
 
   function renderFilteredShopsEmpty() {
     const titles = { ACTIVE: 'Faol do‘kon yo‘q', FROZEN: 'Muzlatilgan do‘kon yo‘q', TERMINATED: 'O‘chirilgan do‘kon yo‘q', ALL: 'Hozircha do‘kon yo‘q' };
-    return `<div class="plat-filter-empty"><h2>${titles[myShopStatusFilter]}</h2><p>Bu holatdagi do‘konlar shu yerda ko‘rinadi.</p>${myShopStatusFilter !== 'ALL' ? `<button type="button" class="secondary" onclick="setMyShopStatusFilter('ALL')">Barcha do‘konlarni ko‘rish</button>` : ''}</div>`;
+    return `<div class="plat-filter-empty"><h2>${titles[myShopStatusFilter]}</h2>${myShopStatusFilter !== 'ALL' ? `<button type="button" class="secondary" onclick="setMyShopStatusFilter('ALL')">Barchasini ko‘rish</button>` : ''}</div>`;
   }
 
   function setMyShopStatusFilter(value) {
@@ -2826,43 +2783,41 @@
 
   function renderShopDashboard() {
     const shops = getFilteredMyShops();
-    const heading = `<div class="plat-dashboard-head"><div><p class="plat-dashboard-eyebrow">Mening do'konlarim</p><h1>${myShops.length} ta ulangan do'kon</h1></div><button class="plat-icon-button" onclick="switchTab('shops')" aria-label="Do‘konlarim">${pIcon('shop',17)}</button></div>${renderMyShopStatusFilters()}`;
-    if (!shops.length) return heading + renderFilteredShopsEmpty();
+    const toolbar = myShops.length > 1 ? `<div class="st-toolbar">${renderMyShopStatusFilters()}</div>` : '';
+    if (!shops.length) return toolbar + renderFilteredShopsEmpty();
     if (!shops.some((shop) => shop.id === dashboardShopId)) dashboardShopId = shops[0].id;
     const s = shops.find((shop) => shop.id === dashboardShopId);
     const left = daysUntil(s.subscriptionExpiresAt);
     const unreadSupport = mySupportTickets.filter((ticket) => ticket.status === 'ANSWERED').length;
     const alerts = [];
     if (!s.tariffId || !s.tariffName) {
-      alerts.push(['diamond', 'Tarif tanlanmagan', 'Obunani faollashtirib do‘kon imkoniyatlarini yoqing.', `startUpgradeFor('${s.id}')`, 'warn']);
+      alerts.push(['diamond', 'Tarif tanlang', `startUpgradeFor('${s.id}')`, 'warn']);
     } else if (left !== null && left <= 7) {
-      alerts.push(['calendar', left <= 0 ? 'Obuna muddati tugagan' : `Obuna tugashiga ${left} kun qoldi`, "Do'kon uzluksiz ishlashi uchun obunani yangilang.", `startExtendFor('${s.id}')`, left <= 1 ? 'danger' : 'warn']);
+      alerts.push(['calendar', left <= 0 ? 'Obuna tugagan' : `Obuna: ${left} kun qoldi`, `startExtendFor('${s.id}')`, left <= 1 ? 'danger' : 'warn']);
     }
-    if (unreadSupport > 0) alerts.push(['chat', `${unreadSupport} ta yangi javob`, 'Support javoblarini ko‘ring.', "openSupportPage()", 'info']);
+    if (unreadSupport > 0) alerts.push(['chat', `${unreadSupport} ta yangi javob`, "openSupportPage()", 'info']);
     const productLimit = s.productLimit ?? null;
     const usedProducts = Number(s.usedProductCount || 0);
-    const productPct = productLimit ? Math.min(100, Math.round(usedProducts / productLimit * 100)) : null;
+    const nameOf = (shop) => escapeHtml(shop.shopName || shop.botUsername || shop.publicCode);
+    const title = shops.length > 1
+      ? `<select class="st-shop-picker" aria-label="Do‘konni tanlash" onchange="setDashboardShop(this.value)">${shops.map((shop) => `<option value="${shop.id}" ${shop.id === s.id ? 'selected' : ''}>${nameOf(shop)}</option>`).join('')}</select>`
+      : `<h2>${nameOf(s)}</h2>`;
     const shopAction = s.botUsername
       ? `<a class="primary plat-dashboard-open-shop" href="https://t.me/${escapeHtml(s.botUsername)}" target="_blank" rel="noopener">${pIcon('shop',15)} Do'konni ochish</a>`
       : '';
     return `
-      ${heading}
-      <div class="plat-dashboard-shop-tabs" aria-label="Mening do‘konlarim">
-        ${shops.map((shop)=>{ const d=daysUntil(shop.subscriptionExpiresAt); const active=shop.id===s.id; const plan=shop.tariffName || 'Tarifsiz'; return `<button type="button" class="plat-dashboard-shop-card ${active?'active':''}" aria-pressed="${active}" aria-label="${escapeHtml((shop.shopName || shop.botUsername || shop.publicCode) + ', ' + statusLabel(shop.status))}" onclick="setDashboardShop('${shop.id}')"><span class="plat-shop-avatar ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><span class="plat-dashboard-shop-copy"><b>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</b><small>${escapeHtml(plan)}</small><em class="${d!==null&&d<=7?'is-warn':''}">${d===null?'Obuna ma’lumoti yo‘q':d<=0?'Obuna tugagan':`Obunaga ${d} kun qoldi`}</em></span><span class="status-dot ${shop.status==='ACTIVE'?'ok':''}" aria-hidden="true"></span></button>`; }).join('')}
-      </div>
-
+      ${toolbar}
       <section class="card plat-dashboard-focus">
-        <div class="plat-dashboard-focus-title"><div><small>Tanlangan do'kon</small><h2>${escapeHtml(s.shopName || s.botUsername || s.publicCode)}</h2><p>${escapeHtml(s.tariffName || 'Tarifsiz')}${left === null ? '' : left <= 0 ? ' · Obuna tugagan' : ` · ${left} kun qoldi`}</p></div><span class="status-pill status-${s.status}">${statusIcon(s.status)} ${statusLabel(s.status)}</span></div>
+        <div class="plat-dashboard-focus-title"><div>${title}<p>${escapeHtml(s.tariffName || 'Tarifsiz')}${left === null ? '' : left <= 0 ? ' · Obuna tugagan' : ` · ${left} kun qoldi`}</p></div><span class="status-pill status-${s.status}">${statusIcon(s.status)} ${statusLabel(s.status)}</span></div>
         <div class="plat-dashboard-kpis">
-          <div><span>${pIcon('bag',18)}</span><small>Bugungi buyurtmalar</small><b>${Number(s.ordersToday || 0)}</b></div>
-          <div><span>${pIcon('box',18)}</span><small>Mahsulotlar</small><b>${usedProducts}</b>${productPct!==null?`<em>${productPct}% limit</em>`:''}</div>
-          <div><span>${pIcon('chat',18)}</span><small>Yangi xabarlar</small><b>${unreadSupport}</b></div>
-          <div><span>${pIcon('diamond',18)}</span><small>Tarif</small><b class="textual">${escapeHtml(s.tariffName || 'Tarifsiz')}</b></div>
+          <div><small>Buyurtma</small><b>${Number(s.ordersToday || 0)}</b></div>
+          <div><small>Mahsulot</small><b>${usedProducts}${productLimit ? `<em>/${productLimit}</em>` : ''}</b></div>
+          <div><small>Xabar</small><b>${unreadSupport}</b></div>
         </div>
         ${shopAction ? `<div class="plat-dashboard-focus-actions">${shopAction}</div>` : ''}
       </section>
 
-      ${alerts.length ? `<section><h2 class="plat-section-title">Diqqat talab qiladi</h2><div class="card plat-alert-list">${alerts.map(([icon,title,sub,action,tone])=>`<button class="plat-alert-row tone-${tone}" onclick="${action}"><span class="plat-alert-icon">${pIcon(icon,16)}</span><span><b>${title}</b><small>${sub}</small></span><span class="plat-alert-chevron">›</span></button>`).join('')}</div></section>` : `<div class="plat-health-strip">${pIcon('check',17)}<div><b>Hammasi joyida</b><small>Hozircha e'tibor talab qiladigan holat yo'q.</small></div></div>`}
+      ${alerts.length ? `<div class="card plat-alert-list">${alerts.map(([icon,label,action,tone])=>`<button class="plat-alert-row tone-${tone}" onclick="${action}"><span class="plat-alert-icon">${pIcon(icon,16)}</span><span><b>${label}</b></span><span class="plat-alert-chevron">›</span></button>`).join('')}</div>` : ''}
     `;
   }
 
@@ -2898,16 +2853,10 @@
   }
   function renderMyShopsTab() {
     const shops = getFilteredMyShops();
-    const activeCount = myShops.filter((s) => s.status === 'ACTIVE').length;
-    const noPlanCount = myShops.filter((s) => !s.tariffId || !s.subscriptionExpiresAt).length;
-    const expiringCount = myShops.filter((s) => { const d = daysUntil(s.subscriptionExpiresAt); return d !== null && d >= 0 && d <= 7; }).length;
-    if (!myShops.length) return `${renderMyShopStatusFilters()}<div class="plat-empty-pro"><span>${pIcon('shop',30)}</span><h1>Hozircha do'kon yo'q</h1><p>Yangi do'kon yaratish uchun tarifni tanlang.</p><button class="primary" onclick="startNewShopFlow()">${pIcon('plus',16)} Yangi do'kon yaratish</button></div>`;
-    const thirdCount = noPlanCount > 0 ? noPlanCount : expiringCount;
-    const thirdLabel = noPlanCount > 0 ? 'Tarifsiz' : 'Tez tugaydi';
+    if (!myShops.length) return `<div class="plat-empty-pro"><span>${pIcon('shop',30)}</span><h1>Do'kon yo'q</h1><button class="primary" onclick="startNewShopFlow()">${pIcon('plus',16)} Do'kon ochish</button></div>`;
     return `
-      <div class="plat-tab-head plat-shops-head"><div><h1>Do'konlarim</h1><p>${myShops.length} ta ulangan do'kon</p></div><button class="primary plat-new-shop-main" onclick="startNewShopFlow()">${pIcon('plus',16)} Yangi do'kon</button></div>
-      <div class="plat-summary-strip plat-shops-summary"><div><span class="tone-blue">${pIcon('shop',16)}</span><b>${myShops.length}</b><small>Do'kon</small></div><div><span class="tone-blue">${pIcon('check',16)}</span><b>${activeCount}</b><small>Faol</small></div><div><span class="tone-blue">${pIcon(noPlanCount > 0 ? 'diamond' : 'calendar',16)}</span><b>${thirdCount}</b><small>${thirdLabel}</small></div></div>
-      ${renderMyShopStatusFilters()}
+      ${browserBridge ? '' : '<h1>Do‘konlarim</h1>'}
+      <div class="st-toolbar">${renderMyShopStatusFilters()}<button class="primary plat-new-shop-main" onclick="startNewShopFlow()">${pIcon('plus',16)} Yangi do'kon</button></div>
       ${!shops.length ? renderFilteredShopsEmpty() : ''}
       <div class="plat-shop-list-simple" aria-label="Mening do‘konlarim">${shops.sort((a,b) => {
         const rank = { ACTIVE: 0, PROVISIONING: 1, FROZEN: 2, TERMINATING: 3, TERMINATED: 4 };
@@ -2918,13 +2867,10 @@
         const warn = left !== null && left >= 0 && left <= 7;
         const expiry = noPlan ? 'Obuna yo‘q' : left === null ? 'Muddat noma’lum' : left <= 0 ? 'Obuna tugagan' : `${left} kun qoldi`;
         return `<button type="button" class="plat-shop-list-card ${warn ? 'is-expiring' : ''} ${shop.status === 'TERMINATED' ? 'is-inactive' : ''}" onclick="openMyShopManage('${shop.id}')" aria-label="${escapeHtml((shop.shopName || shop.botUsername || shop.publicCode) + ', ' + statusLabel(shop.status) + ', tafsilotlarni ochish')}">
-          <span class="plat-shop-list-top"><span class="plat-shop-avatar plat-shop-avatar-lg ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><span class="plat-shop-list-identity"><strong>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</strong><small>${shop.botUsername ? '@' + escapeHtml(shop.botUsername) : 'Bot ulanmagan'}</small></span></span>
-          <span class="plat-shop-list-status"><span class="status-pill status-${shop.status}">${statusIcon(shop.status)} ${statusLabel(shop.status)}</span></span>
-          <span class="plat-shop-list-facts"><span><small>Tarif</small><b>${escapeHtml(shop.tariffName || 'Tarifsiz')}</b></span><span class="${warn ? 'is-warn' : ''}"><small>Obuna</small><b>${escapeHtml(expiry)}</b></span></span>
-          <span class="plat-shop-list-open">Boshqarish ${pIcon('arrowRight',15)}</span>
+          <span class="plat-shop-list-top"><span class="plat-shop-avatar plat-shop-avatar-lg ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><span class="plat-shop-list-identity"><strong>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</strong><small>${shop.botUsername ? '@' + escapeHtml(shop.botUsername) : 'Bot ulanmagan'}</small></span><span class="plat-shop-list-status"><span class="status-pill status-${shop.status}">${statusLabel(shop.status)}</span></span></span>
+          <span class="plat-shop-list-facts st-shop-line ${warn ? 'is-warn' : ''}"><span>${escapeHtml(shop.tariffName || 'Tarifsiz')} · ${escapeHtml(expiry)}</span><span class="plat-shop-list-open">${pIcon('arrowRight',16)}</span></span>
         </button>`;
       }).join('')}</div>
-      <div class="plat-shops-info">${pIcon('info',15)}<span>Faol do‘konlar birinchi ko‘rsatiladi. Tafsilotlar, obuna va do‘kon holatini ko‘rish uchun kartani bosing.</span></div>
     `;
   }
 
@@ -2943,16 +2889,16 @@
     const warn = left !== null && left >= 0 && left <= 7;
     const rows = [
       ['MY_SHOP_SUB_SUBSCRIPTION', 'diamond', 'Obuna va tarif', shop.tariffName || 'Tarifsiz'],
-      ['MY_SHOP_SUB_ADDONS', 'bolt', 'Qo‘shimcha xizmatlar', 'Tovarlar kiritish yoki .UZ domen'],
-      ['MY_SHOP_SUB_PAYMENTS', 'wallet', "To'lovlar", "To'lov tarixi"],
+      ['MY_SHOP_SUB_ADDONS', 'bolt', 'Qo‘shimcha xizmatlar', 'Tovar, domen'],
+      ['MY_SHOP_SUB_PAYMENTS', 'wallet', "To'lovlar", 'Tarix'],
       ['MY_SHOP_SUB_BOT', 'bolt', 'Bot', shop.botUsername ? '@'+shop.botUsername : "Bot ulanmagan"],
-      ['MY_SHOP_SUB_SUPPORT', 'headset', 'Support', 'Yordam olish'],
+      ['MY_SHOP_SUB_SUPPORT', 'headset', 'Support', 'Yordam'],
       ['MY_SHOP_SUB_STATUS', 'lock', "Do'kon holati", statusLabel(shop.status)],
     ];
     return `
       <section class="plat-shop-detail-hero ${warn ? 'is-expiring' : ''}">
         <span class="plat-shop-avatar plat-shop-detail-avatar ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span>
-        <div><div class="plat-shop-detail-name"><h2>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</h2><span class="status-pill status-${shop.status}">${statusIcon(shop.status)} ${statusLabel(shop.status)}</span></div>${shop.botUsername ? `<p>@${escapeHtml(shop.botUsername)}</p>` : '<p>Bot ulanmoqda</p>'}<span class="plan-pill">${escapeHtml(shop.tariffName || 'Tarifsiz')}</span></div>
+        <div><div class="plat-shop-detail-name"><h2>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</h2><span class="status-pill status-${shop.status}">${statusIcon(shop.status)} ${statusLabel(shop.status)}</span></div>${shop.botUsername ? `<p>@${escapeHtml(shop.botUsername)}</p>` : '<p>Bot ulanmoqda</p>'}</div>
       </section>
       ${shop.status === 'ACTIVE' && left !== null ? `<div class="plat-shop-detail-days-strip"><b>${left <= 0 ? 'Tugagan' : `${left} kun`}</b><small>obuna qoldi</small></div>` : ''}
       <div class="plat-shop-nav-rows">
@@ -2973,12 +2919,12 @@
     const catalogPrice = Math.round((tariff?.price || 100000) * 0.3);
     return `
       <section class="plat-shop-detail-card plat-shop-addons-card">
-        <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2><p>Do‘koningiz uchun alohida buyurtma berishingiz mumkin bo‘lgan servislar.</p></div></div>
+        <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>
         <div class="plat-shop-addons-grid">
           <div class="plat-shop-addon-item">
             <div class="plat-shop-addon-info">
               <b>${pIcon('box',16)} Do‘kon va tovarlarni kiritib berish</b>
-              <p>Do‘kon ma’lumotlari, tovarlar, yetkazib berish va to‘lov sozlamalarini 72 soat ichida savdoga to‘liq tayyorlab beramiz.</p>
+              <p>72 soatda savdoga tayyor.</p>
               <span class="plat-addon-price">${money(catalogPrice)} <small>(tarifning 30%)</small></span>
             </div>
             <button type="button" class="primary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'CATALOG_SETUP')">${pIcon('bolt',14)} Buyurtma berish</button>
@@ -2986,7 +2932,7 @@
           <div class="plat-shop-addon-item">
             <div class="plat-shop-addon-info">
               <b>${pIcon('shop',16)} Shaxsiy domen (.UZ)</b>
-              <p>Do‘koningiz uchun rasmiy .uz domenini sotib olib, ulab va bepul SSL sertifikat o‘rnatib beramiz. 7 tagacha muqobil domen kiritishingiz mumkin.</p>
+              <p>.uz domen va SSL bilan.</p>
               <span class="plat-addon-price">${money(50000)} <small>/ yil</small></span>
             </div>
             <button type="button" class="primary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'MANAGED_DOMAIN')">${pIcon('shop',14)} Buyurtma berish</button>
@@ -3007,20 +2953,20 @@
     const warn = left !== null && left >= 0 && left <= 7;
     return `
       <section class="plat-shop-detail-card">
-        <div class="plat-section-heading"><div><h2>Do'kon holati</h2><p>Asosiy ko'rsatkichlar va joriy obuna.</p></div></div>
+        <div class="plat-section-heading"><div><h2>Do'kon holati</h2></div></div>
         <div class="plat-shop-detail-metrics"><div><span>${pIcon('box',17)}</span><small>Mahsulotlar</small><b>${used}${limit !== null ? ` / ${limit}` : ''}</b>${pct !== null ? `<div class="mini-progress"><i style="width:${pct}%"></i></div><em>${pct}% foydalanilgan</em>` : ''}</div><div class="${warn ? 'is-warn' : ''}"><span>${pIcon('calendar',17)}</span><small>Obuna</small><b>${noPlan ? 'Tarif tanlanmagan' : left === null ? 'Muddat noma’lum' : left <= 0 ? 'Tugagan' : `${left} kun qoldi`}</b><em>${shop.subscriptionExpiresAt ? formatDate(shop.subscriptionExpiresAt) + ' gacha' : 'Obuna sanasi yo‘q'}</em></div></div>
       </section>
       <section class="plat-shop-detail-card plat-shop-sub-manage">
         <div class="plat-section-heading"><div><h2>Obunani boshqarish</h2><p>${noPlan ? "Tarif tanlab do'kon obunasini faollashtiring." : `Joriy tarif: ${escapeHtml(shop.tariffName || '')}${tariff ? ` · ${money(tariff.price)}/oy` : ''}`}</p></div></div>
-        ${noPlan ? `<button class="primary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>` : `<div class="plat-shop-detail-actions"><button class="primary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Obunani uzaytirish</button><button class="secondary" onclick="startUpgradeFor('${shop.id}')">${pIcon('swap',16)} Tarifni o'zgartirish</button></div><div class="plat-preserve-days-note">${pIcon('check',15)}<span>Istalgan vaqtda uzaytirishingiz mumkin. Qolgan kunlar kuyib ketmaydi — yangi muddat mavjud tugash sanasiga qo'shiladi.</span></div>`}
+        ${noPlan ? `<button class="primary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>` : `<div class="plat-shop-detail-actions"><button class="primary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Obunani uzaytirish</button><button class="secondary" onclick="startUpgradeFor('${shop.id}')">${pIcon('swap',16)} Tarifni o'zgartirish</button></div><div class="plat-preserve-days-note">${pIcon('check',15)}<span>Qolgan kunlar kuyib ketmaydi.</span></div>`}
       </section>
       <section class="plat-shop-detail-card plat-shop-addons-card">
-        <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2><p>Do‘koningiz uchun alohida buyurtma berishingiz mumkin bo‘lgan servislar.</p></div></div>
+        <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>
         <div class="plat-shop-addons-grid">
           <div class="plat-shop-addon-item">
             <div class="plat-shop-addon-info">
               <b>${pIcon('box',16)} Do‘kon va tovarlarni kiritib berish</b>
-              <p>Do‘kon ma’lumotlari, tovarlar va sozlamalarni 72 soat ichida mutaxassislarimiz to‘ldirib beradi.</p>
+              <p>72 soatda savdoga tayyor.</p>
               <span class="plat-addon-price">${money(Math.round((tariff?.price || 100000) * 0.3))} <small>(tarifning 30%)</small></span>
             </div>
             <button type="button" class="secondary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'CATALOG_SETUP')">${pIcon('bolt',14)} Buyurtma berish</button>
@@ -3028,7 +2974,7 @@
           <div class="plat-shop-addon-item">
             <div class="plat-shop-addon-info">
               <b>${pIcon('shop',16)} Shaxsiy domen (.UZ)</b>
-              <p>Do‘koningiz uchun rasmiy .uz domenini xarid qilib ulaymiz (7 tagacha muqobil variant bilan).</p>
+              <p>.uz domen ulab beramiz.</p>
               <span class="plat-addon-price">${money(50000)} <small>/ yil</small></span>
             </div>
             <button type="button" class="secondary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'MANAGED_DOMAIN')">${pIcon('shop',14)} Buyurtma berish</button>
@@ -3042,7 +2988,7 @@
     if (!shop) return '<p class="empty">Do\'kon topilmadi.</p>';
     return `
       <section class="plat-shop-detail-card">
-        <div class="plat-section-heading"><div><h2>Do'kon boshqaruvi</h2><p>Do'konning o'z boshqaruv paneliga o'ting.</p></div></div>
+        <div class="plat-section-heading"><div><h2>Do'kon boshqaruvi</h2></div></div>
         ${shop.botUsername ? `<a class="primary plat-shop-open-main" href="https://t.me/${escapeHtml(shop.botUsername)}" target="_blank" rel="noopener">${pIcon('shop',16)} Do'konni ochish</a>` : `<button class="secondary" disabled>${pIcon('shop',16)} Bot hali ulanmagan</button>`}
         <div class="plat-shop-detail-info-grid"><div><span>${pIcon('bag',15)}</span><b>Bugungi buyurtmalar</b><strong>${Number(shop.ordersToday || 0)}</strong></div><div><span>${pIcon('chat',15)}</span><b>Jami buyurtmalar</b><strong>${Number(shop.usedOrderCount || 0)}</strong></div></div>
       </section>
@@ -3101,14 +3047,14 @@
     const shop = myShops.find((s) => s.id === dashboardShopId) || myShops[0];
     const rows = (myPaymentHistoryForShop && myPaymentHistoryForShop.shopId === shop.id) ? myPaymentHistoryForShop.rows : null;
     return `
-      ${opts.hideHeading ? '' : `<div class="plat-tab-head"><div><h1>To'lovlar</h1><p>Obuna to'lovlari tarixi va uzaytirish.</p></div></div>`}
-      ${myShops.length > 1 && !opts.hideHeading ? `<div class="plat-payment-shop-switch">${myShops.map((s) => `<button class="${s.id === shop.id ? 'active' : ''}" onclick="setPaymentHistoryShop('${s.id}')">${escapeHtml(s.shopName || s.botUsername || s.publicCode)}</button>`).join('')}</div>` : ''}
+      ${opts.hideHeading || browserBridge ? '' : `<h1>To'lovlar</h1>`}
+      ${myShops.length > 1 && !opts.hideHeading ? `<select class="st-select" aria-label="Do‘konni tanlash" onchange="setPaymentHistoryShop(this.value)">${myShops.map((s) => `<option value="${s.id}" ${s.id === shop.id ? 'selected' : ''}>${escapeHtml(s.shopName || s.botUsername || s.publicCode)}</option>`).join('')}</select>` : ''}
       ${shop.tariffId && shop.subscriptionExpiresAt
         ? `<button class="primary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Obunani uzaytirish</button>`
         : `<button class="primary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>`}
       <h2 class="plat-section-title" style="margin-top:18px">To'lovlar tarixi</h2>
       ${rows === null ? `<div class="plat-admin-loading"><span class="spinner"></span></div>`
-        : !rows.length ? `<div class="plat-empty-pro"><span>${pIcon('wallet',26)}</span><h2>Hali to'lov yo'q</h2><p>Birinchi obunangiz to'lovi shu yerda ko'rinadi.</p></div>`
+        : !rows.length ? `<div class="plat-empty-pro"><span>${pIcon('wallet',26)}</span><h2>Hali to'lov yo'q</h2></div>`
         : `<div class="plat-payment-history-list">${rows.map((h) => `
           <button type="button" class="plat-payment-history-row ${expandedPaymentHistoryId === h.id ? 'is-expanded' : ''}" onclick="togglePaymentHistoryRow('${h.id}')">
             <div class="plat-payment-history-main">
@@ -3131,10 +3077,10 @@
     // oqimi shu holat uchun TO'LIQ saqlanadi (o'chirilmaydi).
     if (myShops.length > 0) return renderMyPaymentHistoryBody();
     return `
-      <div class="plat-tab-head"><div><h1>To'lovlar</h1><p>Biznesingizga mos tarifni tanlang. Istalgan vaqtda uzaytirish yoki o'zgartirish mumkin.</p></div></div>
+      <div class="plat-tab-head"><div><h1>Tariflar</h1></div></div>
       ${renderBillingToggle()}
       <div class="plat-subscription-tariff-list">${renderTariffCards(false, { ctaLabel: 'Sotib olish' })}</div>
-      <div class="plat-bonus-card plat-bonus-card-pro"><span class="plat-bonus-icon">${pIcon('gift',18)}</span><div><b>Birinchi obunada +7 kun bonus</b><p>Yangi do'konning birinchi obunasida qo'llanadi.</p></div></div>
+      <div class="plat-bonus-card plat-bonus-card-pro"><span class="plat-bonus-icon">${pIcon('gift',18)}</span><div><b>Birinchi obunada +7 kun</b></div></div>
     `;
   }
   function setDashboardShop(shopId) { dashboardShopId = shopId; render(); }
@@ -3178,11 +3124,11 @@
   ];
   function renderHelpTab() {
     return `
-      <div class="plat-help-head"><div><h1>Qanday yordam kerak?</h1><p>Savolingizga javob toping yoki to'g'ridan-to'g'ri jamoamizga yozing.</p></div><span>${pIcon('headset',26)}</span></div>
+      ${browserBridge ? '' : '<h1>Yordam</h1>'}
       <div class="plat-help-search">${pIcon('chat',17)}<input type="text" placeholder="Savolingizni yozing..." aria-label="Yordam qidiruvi" oninput="filterHelpItems(this.value)"></div>
-      <div class="plat-help-primary-actions"><button class="plat-help-primary-card support" onclick="openSupportPage('new')"><span>${pIcon('headset',22)}</span><div><b>Yangi savol yuborish</b><small>Support bilan yangi suhbat boshlang.</small></div><em>${pIcon('arrowRight',16)}</em></button><button class="plat-help-primary-card bug" onclick="openPage('BUG_REPORT')"><span>${pIcon('mail',22)}</span><div><b>Xatolik haqida xabar</b><small>Texnik nosozlikni tavsiflab yuboring.</small></div><em>${pIcon('arrowRight',16)}</em></button></div>
-      <button class="plat-my-tickets-link" onclick="openSupportPage('history')">${pIcon('inbox',17)}<span><b>Murojaatlar tarixi</b><small>${mySupportTickets.length ? mySupportTickets.length + ' ta murojaat · javoblarni tekshirish' : 'Oldingi suhbatlar va javoblar'}</small></span><em>${pIcon('arrowRight',16)}</em></button>
-      <div class="plat-section-heading"><div><h2>Ko'p so'raladigan savollar</h2><p>Eng ko'p uchraydigan savollarga tez javob.</p></div><button class="plat-link-btn" onclick="openPage('FAQ_FULL')">Barchasi</button></div>
+      <div class="plat-help-primary-actions"><button class="plat-help-primary-card support" onclick="openSupportPage('new')"><span>${pIcon('headset',22)}</span><div><b>Savol yozish</b></div><em>${pIcon('arrowRight',16)}</em></button><button class="plat-help-primary-card bug" onclick="openPage('BUG_REPORT')"><span>${pIcon('mail',22)}</span><div><b>Xato haqida</b></div><em>${pIcon('arrowRight',16)}</em></button></div>
+      <button class="plat-my-tickets-link" onclick="openSupportPage('history')">${pIcon('inbox',17)}<span><b>Murojaatlarim</b><small>${mySupportTickets.length ? mySupportTickets.length + ' ta' : 'Javoblar shu yerda'}</small></span><em>${pIcon('arrowRight',16)}</em></button>
+      <div class="plat-section-heading"><div><h2>Savol-javob</h2></div><button class="plat-link-btn" onclick="openPage('FAQ_FULL')">Barchasi</button></div>
       <div class="card plat-faq-preview">${FAQ_PREVIEW_ITEMS.map((q)=>`<button class="plat-faq-preview-row" onclick="openPage('FAQ_FULL')"><span class="plat-faq-preview-icon">?</span><span>${q}</span><span class="plat-faq-preview-chevron">›</span></button>`).join('')}</div>
     `;
   }
@@ -3305,6 +3251,7 @@
     `;
   }
   async function submitNewSupportMessage() {
+    if (blockedUntilTelegram()) return;
     const el = document.getElementById('plat-support-new-msg');
     const message = el?.value.trim();
     if (!message) return showToast('Xabar matnini yozing.', 'warning');
@@ -3456,7 +3403,7 @@
   // orqali tashqaridan berilardi). Mazmun (renderAdminSupportBody) 100%
   // qayta ishlatiladi.
   function renderAdminSupportTab() {
-    return `<div class="plat-tab-head"><div><h1>Support</h1><p>Foydalanuvchi murojaatlari va bug-reportlar.</p></div></div>${renderAdminSupportBody()}`;
+    return `<div class="plat-tab-head">${browserBridge ? '' : '<h1>Support</h1>'}</div>${renderAdminSupportBody()}`;
   }
   async function openAdminSupportThread(ticketId) {
     activeSupportTicketId = ticketId;
@@ -3491,14 +3438,47 @@
       if (!activePage && (currentTab === 'profile' || currentTab === 'settings')) render();
     }).catch(() => { googleAccountRequested = false; });
   }
+  // Google bilan kirgan, Telegram'i hali yo'q akkaunt: kabinet bo'sh, bir bosishda ulanadi.
+  function needsTelegram() { return !!browserBridge && browserPlatformActor?.telegramLinked === false; }
+  async function linkTelegramAccount() {
+    try { await callPlatformApi('web_link_telegram', {}); }
+    catch (_) { showToast('Telegram ulanmadi. Qayta urinib ko‘ring.', 'error'); }
+  }
+  function blockedUntilTelegram() {
+    if (!needsTelegram()) return false;
+    showConfirm('Buning uchun Telegram akkauntingizni ulash kerak. Hozir ulaymizmi?', { confirmLabel: 'Ulash' })
+      .then((yes) => { if (yes) linkTelegramAccount(); });
+    return true;
+  }
+  function renderTelegramLinkCard() {
+    if (!needsTelegram()) return '';
+    return `<section class="plat-link-card"><span>${pIcon('send',20)}</span><div><b>Telegram’ni ulang</b><small>Do‘kon ochish, arizalar va xabarlar Telegram orqali ishlaydi.</small></div><button class="primary" onclick="linkTelegramAccount()">Ulash</button></section>`;
+  }
+  async function linkGoogleAccount() {
+    if (!browserBridge) { showToast('Brauzerda ustr.uz ga Telegram bilan kiring va Profil bo‘limida «Google akkaunt — Ulash» ni bosing.', 'info'); return; }
+    try { await callPlatformApi('web_link_google', {}); }
+    catch (e) { showToast(String(e?.message) === 'embedded_browser' ? 'Google faqat Chrome yoki Safari brauzerida ishlaydi.' : 'Google ulanmadi. Qayta urinib ko‘ring.', 'error'); }
+  }
+  async function showLinkNotice() {
+    const notices = {
+      linked: ['Ulandi. Endi Telegram bilan ham, Google bilan ham shu akkauntga kirasiz.', 'success'],
+      'google-in-use': ['Bu Google akkaunt boshqa UStorE akkauntiga ulangan.', 'error'],
+      'has-google': ['Bu akkauntga boshqa Google ulangan. Avval Profil bo‘limida uni uzing.', 'error'],
+      reauth: ['Ulash uchun akkauntdan chiqib, qayta kiring.', 'warning'],
+      failed: ['Ulab bo‘lmadi. Qayta urinib ko‘ring.', 'error'],
+    };
+    try {
+      const notice = notices[(await callPlatformApi('web_link_notice', {})).notice];
+      if (notice) showToast(notice[0], notice[1]);
+    } catch (_) {}
+  }
   function renderGoogleAccountRow() {
     loadGoogleAccount();
     if (!googleAccount || (!googleAccount.linked && !googleAccount.available)) return '';
-    const value = googleAccount.linked ? `${escapeHtml(googleAccount.emailHint || 'Ulangan')} · Uzish ›` : 'Ulash ›';
-    return `<button onclick="${googleAccount.linked ? 'unlinkGoogleAccount()' : 'explainGoogleLink()'}"><span class="tone-blue">${pIcon('user',17)}</span><b>Google akkaunt</b><em>${value}</em></button>`;
-  }
-  function explainGoogleLink() {
-    showToast('Ulash uchun brauzerda ustr.uz ga kirish sahifasidan «Google orqali kirish» tugmasini bosing va Telegram bilan bir marta tasdiqlang.', 'info');
+    const onlyKey = needsTelegram();
+    const value = googleAccount.linked ? `${escapeHtml(googleAccount.emailHint || 'Ulangan')}${onlyKey ? '' : ' · Uzish ›'}` : 'Ulash ›';
+    const action = !googleAccount.linked ? 'linkGoogleAccount()' : onlyKey ? '' : 'unlinkGoogleAccount()';
+    return `<button ${action ? `onclick="${action}"` : 'type="button"'}><span class="tone-blue">${pIcon('user',17)}</span><b>Google akkaunt</b><em>${value}</em></button>`;
   }
   async function unlinkGoogleAccount() {
     const warning = browserBridge ? 'Google akkaunt uzilsinmi? Barcha brauzerlardagi kirishlar yakunlanadi, shu jumladan bu yerdagi.' : 'Google akkaunt uzilsinmi? Barcha brauzerlardagi kirishlar yakunlanadi.';
@@ -3519,18 +3499,16 @@
       first_name: browserPlatformActor?.displayName || '', last_name: '',
       id: browserPlatformActor?.telegramUserId || '',
     } : (tg?.initDataUnsafe?.user || {});
-    const activeSubs = myShops.filter((s)=>s.status==='ACTIVE').length;
     const expiryDays = myShops.map((s)=>daysUntil(s.subscriptionExpiresAt)).filter((d)=>d!==null&&d>=0).sort((a,b)=>a-b);
     const nearest = expiryDays.length ? expiryDays[0] : null;
     const fullName = [user.first_name,user.last_name].filter(Boolean).join(' ') || 'Foydalanuvchi';
     return `
-      <div class="plat-tab-head"><div><h1>Profil</h1><p>Telegram akkauntingiz va UStorE ma'lumotlari</p></div></div>
-      <section class="plat-profile-hero">${user.photo_url?`<img src="${escapeHtml(user.photo_url)}" class="plat-profile-photo">`:`<div class="plat-profile-photo plat-profile-photo-fallback">${escapeHtml(fullName.charAt(0))}</div>`}<div class="plat-profile-main"><h2>${escapeHtml(fullName)}</h2><p>${user.username?'@'+escapeHtml(user.username):'Telegram foydalanuvchi'}</p><small>${pIcon('user',13)} Telegram ID: ${escapeHtml(String(user.id||''))}</small></div></section>
-      <div class="plat-profile-stats"><div><span class="tone-blue">${pIcon('shop',16)}</span><b>${myShops.length} ta</b><small>do'kon ulangan</small></div><div><span class="tone-blue">${pIcon('check',16)}</span><b>${activeSubs} ta</b><small>faol obuna</small></div><div><span class="tone-blue">${pIcon('calendar',16)}</span><b>${nearest===null?'—':nearest+' kun'}</b><small>eng yaqin tugash</small></div></div>
-      <h2 class="plat-profile-section-title">Hisob</h2><div class="plat-profile-list"><button onclick="switchTab('shops')"><span class="tone-blue">${pIcon('shop',17)}</span><b>Do'konlarim</b><em>${myShops.length} ta ›</em></button><button onclick="switchTab('subscription')"><span class="tone-blue">${pIcon('diamond',17)}</span><b>Obunalarim</b><em>${nearest!==null&&nearest<=7?'Tez orada tugaydi ›':'Ko‘rish ›'}</em></button><button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>${renderGoogleAccountRow()}</div>
+      ${browserBridge ? '' : '<h1>Profil</h1>'}
+      ${renderTelegramLinkCard()}
+      <section class="plat-profile-hero">${user.photo_url?`<img src="${escapeHtml(user.photo_url)}" class="plat-profile-photo">`:`<div class="plat-profile-photo plat-profile-photo-fallback">${escapeHtml(fullName.charAt(0))}</div>`}<div class="plat-profile-main"><h2>${escapeHtml(fullName)}</h2><p>${user.username?'@'+escapeHtml(user.username):needsTelegram()?'Google akkaunt':'Telegram foydalanuvchi'}</p>${needsTelegram()?'':`<small>${pIcon('user',13)} Telegram ID: ${escapeHtml(String(user.id||''))}</small>`}</div></section>
+      <h2 class="plat-profile-section-title">Hisob</h2><div class="plat-profile-list"><button onclick="switchTab('shops')"><span class="tone-blue">${pIcon('shop',17)}</span><b>Do'konlarim</b><em>${myShops.length} ta ›</em></button><button onclick="switchTab('subscription')"><span class="tone-blue">${pIcon('diamond',17)}</span><b>Obunalarim</b><em>${nearest!==null&&nearest<=7?'Tez orada tugaydi ›':'Ko‘rish ›'}</em></button>${needsTelegram()?`<button onclick="linkTelegramAccount()"><span class="tone-blue">${pIcon('send',17)}</span><b>Telegram</b><em>Ulash ›</em></button>`:`<button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>`}${renderGoogleAccountRow()}</div>
       <h2 class="plat-profile-section-title">UStorE</h2><div class="plat-profile-list"><button onclick="openPage('GUIDES')"><span class="tone-blue">${pIcon('book',17)}</span><b>Qo'llanmalar</b><em>3 ta ›</em></button><button onclick="openPage('ABOUT')"><span class="tone-blue">${pIcon('info',17)}</span><b>UStorE haqida</b><em>›</em></button><button onclick="openPrivacyPage()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Maxfiylik siyosati</b><em>›</em></button><button onclick="openTermsPage()"><span class="tone-blue">${pIcon('book',17)}</span><b>Foydalanish shartlari</b><em>›</em></button></div>
       ${browserBridge?`<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>`:''}
-      <div class="plat-telegram-security">${pIcon('lock',19)}<div><b>Telegram va web kirish bir akkaunt</b><small>${browserBridge ? 'Loginni ko‘rish va parolni o‘zgartirish shu profilda.' : 'Web uchun login-parolni shu profildan olishingiz mumkin.'}</small></div>${pIcon('check',18)}</div>
       ${isSuperAdmin?`<button class="plat-admin-switch" onclick="toggleAdminRole()"><span>${pIcon('lock',22)}</span><div><b>Admin rejimi</b><small>Platformani boshqarish</small></div><em>O'tish →</em></button>`:''}
       <div class="plat-version">UStorE · 2026</div>
     `;
@@ -3551,25 +3529,23 @@
     // integratsiya/legal/mode-toggle) 100% qayta ishlatilgan — faqat
     // joylashuvi o'zgardi, biror bir funksiya o'chirilmadi/qayta yozilmadi.
     return `
-      <div class="plat-admin-profile-head"><span class="plat-admin-eyebrow">Platforma administratori</span><h1>Sozlamalar</h1><p>Akkaunt va UStorE tizim sozlamalarini boshqaring.</p></div>
+      ${browserBridge ? '' : '<h1>Sozlamalar</h1>'}
       <section class="plat-admin-profile-card">
         ${user.photo_url?`<img src="${escapeHtml(user.photo_url)}" class="plat-admin-profile-photo">`:`<div class="plat-admin-profile-photo is-fallback">${escapeHtml(fullName.charAt(0))}</div>`}
         <div class="plat-admin-profile-identity"><span class="plat-admin-role-badge">SUPER ADMIN</span><h2>${escapeHtml(fullName)}</h2><p>${user.username?'@'+escapeHtml(user.username):'Telegram administrator'}</p><small>Telegram ID: ${escapeHtml(String(user.id||''))}</small></div>
       </section>
-      <div class="plat-admin-settings-intro"><div><span class="plat-admin-eyebrow">Boshqaruv markazi</span><h2>Platforma</h2></div><span>${pIcon('gear',19)}</span></div>
       <div class="plat-admin-settings-list">
-        <button onclick="openAdminTariffsPage()"><span class="is-blue">${pIcon('diamond',19)}</span><div><b>Tariflar</b><small>Narx, limit va imkoniyatlar</small></div><em>${adminTariffs.length} ta ${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminLandingSlidesPage()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Reklama slayderi</b><small>Web va Mini App uchun 10 tagacha kvadrat rasm</small></div><em>${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminCategoryIconsPage()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Kategoriya SVG ikonlari</b><small>Bazaviy kutubxona va yangi SVGlar</small></div><em>${adminCategoryIconPackagedCount + adminCategoryIcons.filter((x)=>x.isActive).length} ta ${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminPaymentSettings()"><span class="is-blue">${pIcon('wallet',19)}</span><div><b>To'lov sozlamalari</b><small>Karta, Click, Payme va Paynet</small></div><em>${activeMethods} faol ${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminNotificationSettings()"><span class="is-blue">${pIcon('bell',19)}</span><div><b>Avtomatik xabarlar</b><small>Obuna va onboarding eslatmalari</small></div><em>${activeTemplates} faol ${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminLifecycleSettings()"><span class="is-blue">${pIcon('lock',19)}</span><div><b>Do'kon holati parametrlari</b><small>Muzlatish, o'chirish va owner xabarlari</small></div><em>${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminIntegrationsInfo()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Integratsiyalar</b><small>BILLZ va to'lov provayderlari holati</small></div><em>${pIcon('arrowRight',16)}</em></button>
+        <button onclick="openAdminTariffsPage()"><span class="is-blue">${pIcon('diamond',19)}</span><div><b>Tariflar</b><small>Narx va limit</small></div><em>${adminTariffs.length} ta ${pIcon('arrowRight',16)}</em></button>
+        <button onclick="openAdminLandingSlidesPage()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Reklama slayderi</b><small>Rasmlar</small></div><em>${pIcon('arrowRight',16)}</em></button>
+        <button onclick="openAdminCategoryIconsPage()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Kategoriya SVG ikonlari</b><small>SVG</small></div><em>${adminCategoryIconPackagedCount + adminCategoryIcons.filter((x)=>x.isActive).length} ta ${pIcon('arrowRight',16)}</em></button>
+        <button onclick="openAdminPaymentSettings()"><span class="is-blue">${pIcon('wallet',19)}</span><div><b>To'lov sozlamalari</b><small>Karta, Click, Payme</small></div><em>${activeMethods} faol ${pIcon('arrowRight',16)}</em></button>
+        <button onclick="openAdminNotificationSettings()"><span class="is-blue">${pIcon('bell',19)}</span><div><b>Avtomatik xabarlar</b><small>Eslatmalar</small></div><em>${activeTemplates} faol ${pIcon('arrowRight',16)}</em></button>
+        <button onclick="openAdminLifecycleSettings()"><span class="is-blue">${pIcon('lock',19)}</span><div><b>Do'kon holati parametrlari</b><small>Muzlatish, o'chirish</small></div><em>${pIcon('arrowRight',16)}</em></button>
+        <button onclick="openAdminIntegrationsInfo()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Integratsiyalar</b><small>BILLZ, to'lov</small></div><em>${pIcon('arrowRight',16)}</em></button>
       </div>
       <h2 class="plat-profile-section-title">UStorE</h2>
       <div class="plat-profile-list"><button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>${renderGoogleAccountRow()}<button onclick="openPage('ABOUT')"><span class="tone-blue">${pIcon('info',17)}</span><b>UStorE haqida</b><em>›</em></button><button onclick="openPrivacyPage()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Maxfiylik siyosati</b><em>›</em></button><button onclick="openTermsPage()"><span class="tone-blue">${pIcon('book',17)}</span><b>Foydalanish shartlari</b><em>›</em></button></div>
       ${browserBridge?`<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>`:''}
-      <div class="plat-telegram-security">${pIcon('lock',19)}<div><b>Telegram va web kirish bir akkaunt</b><small>Web uchun login-parolni shu profildan olishingiz mumkin.</small></div>${pIcon('check',18)}</div>
       <button class="plat-admin-switch" onclick="toggleAdminRole()"><span>${pIcon('user',22)}</span><div><b>Foydalanuvchi rejimi</b><small>Platformaning foydalanuvchi qismiga qaytish</small></div><em>O'tish →</em></button>
       <div class="plat-version">UStorE Admin · 2026</div>`;
   }
@@ -3690,11 +3666,7 @@
     const s = dashboardSummary;
     if (!s) return `<div class="plat-admin-loading"><span class="spinner"></span><b>Dashboard yuklanmoqda</b><small>Ko'rsatkichlar tayyorlanmoqda...</small></div>`;
     return `
-      <div class="plat-admin-dash-head">
-        <span class="plat-admin-eyebrow">Boshqaruv markazi</span>
-        <h1>Dashboard</h1>
-        <p>Platforma holati, obunalar va asosiy ko'rsatkichlar.</p>
-      </div>
+      ${browserBridge ? '' : '<h1>Dashboard</h1>'}
       ${renderAdminActionRequiredCards(s)}
       ${(s.attentionItems || []).length ? `
         <section class="plat-admin-section">
@@ -3859,9 +3831,7 @@
     const advancedCount = Number(adminShopsTariffFilter !== 'ALL') + Number(adminShopsDaysFilter !== 'ALL') + Number(adminShopsSort !== 'NEWEST') + Number(!['ALL','ACTIVE','FROZEN'].includes(adminShopsStatusFilter));
     return `
       <div class="plat-admin-list-head">
-        <span class="plat-admin-eyebrow">Platforma katalogi</span>
-        <div class="plat-admin-list-title-row"><h1>Do'konlar</h1><button type="button" class="secondary plat-restore-shop-btn ${shopRestoreBusy ? 'plat-btn-dimmed' : ''}" onclick="pickShopBackupForRestore()">${shopRestoreBusy ? '<span class="spinner"></span> Tiklanmoqda' : `${pIcon('upload',15)} ZIPdan tiklash`}</button></div>
-        <p>Barcha do'konlar holati va obunalarini bitta joydan boshqaring.</p>
+        <div class="plat-admin-list-title-row">${browserBridge ? '<span></span>' : "<h1>Do'konlar</h1>"}<button type="button" class="secondary plat-restore-shop-btn ${shopRestoreBusy ? 'plat-btn-dimmed' : ''}" onclick="pickShopBackupForRestore()">${shopRestoreBusy ? '<span class="spinner"></span> Tiklanmoqda' : `${pIcon('upload',15)} ZIPdan tiklash`}</button></div>
         <input id="plat-shop-backup-restore-input" type="file" hidden onchange="restoreShopFromZip(event)">
       </div>
       <div class="plat-admin-summary-strip">
@@ -4817,7 +4787,7 @@
     }
   }
   function openMyRequests() {
-    if (isAdminMode) return;
+    if (isAdminMode || blockedUntilTelegram()) return;
     selectedMyRequestId = null;
     openPage('MY_REQUESTS');
     loadMyRequests();
@@ -4832,8 +4802,8 @@
   }
   function renderMyRequestsBody() {
     if (myRequestsLoading && !myRequests.length) return `<div class="plat-request-list-loading"><span class="spinner"></span><b>Arizalar yuklanmoqda...</b></div>`;
-    if (!myRequests.length) return `<div class="plat-my-requests-empty"><span>${pIcon('inbox',28)}</span><h2>Hozircha ariza yo'q</h2><p>Yangi do'kon, obuna uzaytirish yoki tarif o'zgartirish so'rovlari shu yerda ko'rinadi.</p></div>`;
-    return `<div class="plat-my-requests-intro"><span class="plat-admin-eyebrow">Ariza markazi</span><h2>Barcha so'rovlaringiz bir joyda</h2><p>Holat, chek so'rovi va yakuniy natijani kuzating.</p></div><div class="plat-my-request-list">${myRequests.map(renderMyRequestCard).join('')}</div>`;
+    if (!myRequests.length) return `<div class="plat-my-requests-empty"><span>${pIcon('inbox',28)}</span><h2>Ariza yo'q</h2></div>`;
+    return `<div class="plat-my-request-list">${myRequests.map(renderMyRequestCard).join('')}</div>`;
   }
   function renderMyRequestCard(r) {
     const ds = userRequestDisplayStatus(r);
@@ -4855,7 +4825,8 @@
     if (h.eventType === 'PAYMENT_APPROVED') return { icon: 'check', label: "To'lov tasdiqlandi", note: '' };
     if (h.eventType === 'REQUEST_REJECTED') return { icon: 'info', label: 'Rad etildi', note: h?.metadata?.reason ? ` · ${String(h.metadata.reason)}` : '' };
     if (h.eventType === 'SHOP_CREATED') return { icon: 'shop', label: "Do'kon yaratildi", note: h?.metadata?.shopName ? ` · ${String(h.metadata.shopName)}` : '' };
-    return { icon: 'clock', label: String(h.eventType || 'Yangilandi').replaceAll('_',' '), note: '' };
+    if (h.eventType === 'CREATED') return { icon: 'clock', label: 'Yaratildi', note: '' };
+    return { icon: 'clock', label: 'Yangilandi', note: '' };
   }
   function fallbackRequestHistory(r) {
     const rows = [];
@@ -4915,25 +4886,24 @@
     return `<div class="plat-application-detail-hero"><div><span class="plat-admin-eyebrow">${escapeHtml(requestTypeLabel(r))}</span><h2>${escapeHtml(requestShopName(r))}</h2><p>${escapeHtml(r.tariffName)} · ${r.billingPeriod === 'ANNUAL' ? 'Yillik' : 'Oylik'}</p></div><span class="plat-request-status-stack"><span class="plat-request-status-pill is-${ds.tone}">${escapeHtml(ds.label)}</span>${secondary?`<span class="plat-request-secondary-pill is-${secondary.tone}">${escapeHtml(secondary.label)}</span>`:''}</span></div>
       ${renderRequestStepProgress(r)}
       ${renderSubscriptionAddonDetails(r)}
-      ${isPaymentDraft ? `<section class="plat-payment-draft-resume"><span>${pIcon('wallet',20)}</span><div><h3>To'lov hali tasdiqlanmagan</h3><p>Telegram oynasi yopilib qolgan bo'lsa ham shu arizadan to'lovni davom ettirishingiz mumkin.</p><small>Ariza ${escapeHtml(paymentDraftTimeLeftLabel(r.paymentDeadlineAt))} ichida avtomatik o'chadi.</small><button class="primary" onclick="resumeNewShopPayment('${r.id}')">${pIcon('arrowRight',16)} To'lovni davom ettirish</button></div></section>` : ''}
-      ${needsReceipt ? `<section class="plat-receipt-attention is-detail"><span class="plat-receipt-attention-icon">${pIcon('file',20)}</span><div><h3>To'lovni tasdiqlash uchun chek kerak</h3><p>To'lovingizni aniqlay olmadik. Tekshiruvni davom ettirish uchun to'lov chekini yuboring.</p></div></section>` : ''}
+      ${isPaymentDraft ? `<section class="plat-payment-draft-resume"><span>${pIcon('wallet',20)}</span><div><h3>To'lov hali tasdiqlanmagan</h3><small>Ariza ${escapeHtml(paymentDraftTimeLeftLabel(r.paymentDeadlineAt))} ichida avtomatik o'chadi.</small><button class="primary" onclick="resumeNewShopPayment('${r.id}')">${pIcon('arrowRight',16)} To'lovni davom ettirish</button></div></section>` : ''}
+      ${needsReceipt ? `<section class="plat-receipt-attention is-detail"><span class="plat-receipt-attention-icon">${pIcon('file',20)}</span><div><h3>To'lovni tasdiqlash uchun chek kerak</h3><p>To'lov topilmadi — chek yuboring.</p></div></section>` : ''}
       <section class="plat-application-info-grid">
-        <div><small>Ariza ID</small><b class="is-code">${escapeHtml(r.id)}</b></div><div><small>Summa</small><b>${money(r.totalPrice??r.tariffPrice)}</b></div>
+        <div><small>Summa</small><b>${money(r.totalPrice??r.tariffPrice)}</b></div>
         <div><small>Yaratildi</small><b>${formatDateTime(r.createdAt)}</b></div><div><small>To'lov usuli</small><b>${r.paymentMethod ? escapeHtml(paymentProviderName(r.paymentMethod)) : 'Hali tanlanmagan'}</b></div>
-        ${r.kind === 'NEW_SHOP' ? `<div><small>Owner Telegram ID</small><b>${escapeHtml(r.ownerTelegramId || '—')}</b></div><div><small>Do'kon nomi</small><b>${escapeHtml(r.requestedShopName || 'Hali kiritilmagan')}</b></div>` : ''}
         ${r.hasReceipt ? `<div><small>Chek yuborilgan joy</small><b>${escapeHtml(receiptSourceLabel(r.receiptSource))}</b></div><div><small>Chek vaqti</small><b>${formatDateTime(r.receiptUploadedAt)}</b></div>` : ''}
       </section>
       ${r.kind === 'NEW_SHOP' && (r.requestedBotName || r.requestedBotBio || r.hasBotPhoto) ? `
       <section class="plat-application-timeline-card">
-        <div class="plat-application-section-title"><span>${pIcon('chat',17)}</span><div><b>Bot uchun so'ralgan ma'lumotlar</b><small>@BotFather orqali qo'lda sozlash uchun.</small></div></div>
+        <div class="plat-application-section-title"><span>${pIcon('chat',17)}</span><div><b>Bot ma'lumotlari</b></div></div>
         ${r.requestedBotName ? `<div><small>Bot nomi</small><b>${escapeHtml(r.requestedBotName)}</b></div>` : ''}
         ${r.requestedBotBio ? `<div><small>Bot bio</small><b>${escapeHtml(r.requestedBotBio)}</b></div>` : ''}
         ${r.hasBotPhoto ? `<button class="secondary" onclick="viewBotPhoto('${r.id}')">${pIcon('upload',15)} Bot rasmini ko'rish</button>` : ''}
       </section>` : ''}
       ${(isPaymentDraft || needsReceipt) ? renderMyRequestReceiptUpload(r) : r.status === 'NEW' && r.hasReceipt ? `<div class="plat-receipt-sent-state"><span>${pIcon('check',18)}</span><div><b>Chek yuborildi</b><small>To'lovingiz tekshirilmoqda.</small></div></div>` : ''}
       ${r.status === 'REJECTED' && r.rejectReason ? `<div class="notice error">Rad etish sababi: ${escapeHtml(r.rejectReason)}</div>` : ''}
-      ${r.kind === 'NEW_SHOP' && r.shopCreated ? `<div class="plat-shop-created-user"><span>${pIcon('shop',20)}</span><div><b>Do'kon faollashtirildi</b><small>${escapeHtml(r.requestedShopName || requestShopName(r))} owner Telegram ID ${escapeHtml(r.ownerTelegramId || '—')} ga biriktirildi.</small></div></div>` : ''}
-      <section class="plat-application-timeline-card"><div class="plat-application-section-title"><span>${pIcon('clock',17)}</span><div><b>Ariza tarixi</b><small>Har bir bosqich server vaqti bilan qayd etiladi.</small></div></div>${requestHistoryLoadingId===r.id && !history.length?`<div class="plat-request-list-loading"><span class="spinner"></span></div>`:renderRequestTimeline(history,r)}</section>`;
+      ${r.kind === 'NEW_SHOP' && r.shopCreated ? `<div class="plat-shop-created-user"><span>${pIcon('shop',20)}</span><div><b>Do'kon ochildi</b><small>${escapeHtml(r.requestedShopName || requestShopName(r))}</small></div></div>` : ''}
+      <section class="plat-application-timeline-card"><div class="plat-application-section-title"><span>${pIcon('clock',17)}</span><div><b>Tarix</b></div></div>${requestHistoryLoadingId===r.id && !history.length?`<div class="plat-request-list-loading"><span class="spinner"></span></div>`:renderRequestTimeline(history,r)}</section>`;
   }
 
   function renderMyRequestReceiptUpload(r) {
@@ -4942,7 +4912,7 @@
       ${myRequestReceiptPreviewUrl ? `<img src="${myRequestReceiptPreviewUrl}" alt="Chek preview" class="plat-my-request-receipt-preview">` : ''}
       ${myRequestReceiptFile ? `<div class="plat-upload-file-row"><span>${pIcon('file',15)} ${escapeHtml(myRequestReceiptFile.name)}</span><button onclick="clearMyRequestReceiptFile()" aria-label="Olib tashlash" title="Olib tashlash">${pIcon('close',13)}</button></div>` : `<button class="secondary plat-upload-select" onclick="document.getElementById('plat-my-request-receipt').click()" aria-label="Faylni tanlash" title="Faylni tanlash">${pIcon('upload',16)}</button>`}
       <button class="primary ${!myRequestReceiptFile || attachingMyRequestReceipt ? 'plat-btn-dimmed' : ''}" ${myRequestReceiptFile && !attachingMyRequestReceipt ? `onclick="attachMyRequestReceipt('${r.id}')"` : 'disabled'}>${attachingMyRequestReceipt?'<span class="spinner"></span> Yuborilmoqda...':"Chekni yuborish"}</button>
-      <p class="plat-upload-bot-note">Yoki UStorE botga chek rasmini yuborishingiz mumkin. Bir nechta ochiq ariza bo'lsa, bot qaysi ariza ekanini tanlatadi.</p></section>`;
+      <p class="plat-upload-bot-note">Yoki chekni UStorE botga yuboring.</p></section>`;
   }
   function onMyRequestReceiptPicked(event) {
     const file = event.target.files && event.target.files[0];
@@ -4994,7 +4964,7 @@
   // A single server-backed notification feed for both the Web iframe and Telegram.
   // It remains available even after a shop is permanently purged.
   function renderOwnerNotificationsBody() {
-    if (!ownerNotifications.length) return `<section class="plat-owner-inbox-empty">${pIcon('bell',28)}<h3>Hozircha bildirishnoma yo‘q</h3><p>Do‘kon holati haqida yangi xabarlar shu yerda paydo bo‘ladi.</p></section>`;
+    if (!ownerNotifications.length) return `<section class="plat-owner-inbox-empty">${pIcon('bell',28)}<h3>Bildirishnoma yo‘q</h3></section>`;
     return `<div class="plat-owner-inbox" role="list">${ownerNotifications.map((n)=>{
       const title = n.kind === 'TERMINATED' ? "Do'koningiz o'chirildi" : n.kind === 'FROZEN' ? "Do'koningiz muzlatildi" : "Do'koningiz qayta faollashtirildi";
       const eyebrow = n.kind === 'TERMINATED' ? "Do'kon o'chirilgan" : n.kind === 'FROZEN' ? "Do'kon muzlatilgan" : "Do'kon faollashtirilgan";
@@ -5011,7 +4981,7 @@
     }).join('')}</div>`;
   }
   async function loadOwnerNotifications() {
-    if (loading || bootError || accessDenied || ownerNoticeLoading || document.hidden || isAdminMode) return;
+    if (loading || bootError || accessDenied || ownerNoticeLoading || document.hidden || isAdminMode || needsTelegram()) return;
     ownerNoticeLoading = true;
     try {
       const data = await callPlatformApi('platform_list_owner_notifications', {});
@@ -5081,7 +5051,8 @@
       ? `<section class="plat-receipt-attention"><span class="plat-receipt-attention-icon">${pIcon('file',20)}</span><div class="plat-receipt-attention-copy"><h3>To'lovni tasdiqlash uchun chek kerak</h3><p><b>${escapeHtml(requestShopName(needsReceipt))}</b> do'koni bo'yicha to'lovingizni aniqlay olmadik. Tekshiruvni davom ettirish uchun chek yuboring.</p><div><button class="primary" onclick="openMyRequestDetails('${needsReceipt.id}',true)">Chekni yuborish</button><button class="secondary" onclick="openMyRequestDetails('${needsReceipt.id}')">Arizani ko'rish</button></div></div></section>`
       : `<section class="plat-receipt-attention is-sent"><span class="plat-receipt-attention-icon">${pIcon('check',20)}</span><div class="plat-receipt-attention-copy"><h3>Chek yuborildi</h3><p>To'lovingiz tekshirilmoqda.</p><div><button class="secondary" onclick="openMyRequestDetails('${receiptSent.id}')">Arizani ko'rish</button></div></div></section>`;
     const openCount = myRequests.filter((r) => r.status === 'NEW').length;
-    return `${attention}<button class="plat-my-requests-home-link" onclick="openMyRequests()"><span>${pIcon('inbox',18)}</span><span><b>Arizalarim</b><small>${myRequests.length ? `${myRequests.length} ta ariza · ${openCount} ta faol` : "So'rovlaringiz holatini kuzating"}</small></span>${pIcon('arrowRight',16)}</button>`;
+    if (!openCount) return attention;
+    return `${attention}<button class="plat-my-requests-home-link" onclick="openMyRequests()"><span>${pIcon('inbox',18)}</span><span><b>Arizalarim</b><small>${openCount} ta kutilmoqda</small></span>${pIcon('arrowRight',16)}</button>`;
   }
 
   // ======================================================================
@@ -5133,11 +5104,7 @@
     const receipt = open.filter((r)=>requestSecondaryStatus(r)?.key==='RECEIPT_REQUESTED').length;
     const approvedToday = requests.filter((r)=>r.status==='APPROVED' && r.reviewedAt && new Date(r.reviewedAt).toDateString()===new Date().toDateString()).length;
     return `
-      <div class="plat-admin-list-head">
-        <span class="plat-admin-eyebrow">To'lov nazorati</span>
-        <h1>Arizalar</h1>
-        <p>Obuna va yangi do'kon to'lovlarini tezkor tekshiring.</p>
-      </div>
+      ${browserBridge ? '' : '<h1>Arizalar</h1>'}
       <div class="plat-admin-request-stats">
         <div><span class="is-blue">${pIcon('inbox',17)}</span><b>${open.length}</b><small>Yangi</small></div>
         <div><span class="is-blue">${pIcon('clock',17)}</span><b>${reviewing}</b><small>Tekshiruvda</small></div>
@@ -5180,7 +5147,7 @@
   function formatDateTime(iso) {
     if (!iso) return '—';
     const d = new Date(iso);
-    return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`;
+    return `${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}.${d.getFullYear()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
   }
   function openRequestDetails(requestId) {
     selectedRequestId = requestId;
@@ -5940,7 +5907,8 @@
   window.toggleAdminRole = toggleAdminRole;
   window.openTermsPage = openTermsPage;
   window.openPrivacyPage = openPrivacyPage;
-  window.explainGoogleLink = explainGoogleLink;
+  window.linkGoogleAccount = linkGoogleAccount;
+  window.linkTelegramAccount = linkTelegramAccount;
   window.unlinkGoogleAccount = unlinkGoogleAccount;
   window.closeTermsPrivacyPage = closeTermsPrivacyPage;
   window.setConsentAccepted = setConsentAccepted;

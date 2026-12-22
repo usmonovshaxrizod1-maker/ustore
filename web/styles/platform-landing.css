@@ -389,7 +389,7 @@
 /* Platform sign-in page: the landing page's header, background and buttons around the login form. */
 .pl.ps-login{min-height:100dvh;display:flex;flex-direction:column}
 .pl.ps-login .aurora{height:100%}
-.pl.ps-login nav.top{width:100%;top:12px}
+.pl.ps-login nav.top{width:100%;position:relative;top:0}
 .pl.ps-login .ps-logo{border:0;background:none;padding:0;font:800 21px "Plus Jakarta Sans",sans-serif;color:var(--ink);cursor:pointer}
 .pl .ps-grid{position:relative;z-index:1;flex:1;width:100%;max-width:1200px;margin:0 auto;padding:22px max(3vw,12px) 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:22px;align-items:stretch}
 .pl .ps-side{position:relative;overflow:hidden;isolation:isolate;border-radius:36px;color:#fff;padding:52px 44px 150px;background:linear-gradient(120deg,#3730c8 0%,#1f5ce6 26%,#0a8fd6 50%,#0a9fbb 70%,#2a5ee8 86%,#4a3fd0 100%);background-size:260% 260%;animation:pl-vshift 11s ease-in-out infinite;display:flex;flex-direction:column;justify-content:center;box-shadow:0 30px 60px rgba(29,83,230,.3)}
@@ -433,11 +433,12 @@
 .pl .ps-card .uw-auth details[data-auth-help="credentials"] .uw-auth-credential-help{padding:0 0 14px}
 .pl .ps-card .uw-auth details p{padding:0;animation:none}
 @media(max-width:900px){.pl .ps-grid{grid-template-columns:minmax(0,1fr);max-width:520px;gap:14px;padding-top:14px}
-.pl .ps-side{padding:26px 22px 40px;border-radius:28px}
-.pl .ps-side ul,.pl .ps-pop{display:none}
-.pl .ps-side h2{font-size:26px}
-.pl .ps-eyebrow{margin-bottom:8px}
-.pl .ps-card{padding:18px;border-radius:28px}}
+.pl .ps-side{display:none}
+.pl .ps-card{padding:24px 18px;border-radius:28px;align-self:start}}
+.pl .ps-card .uw-auth-back{flex:none;width:44px;height:44px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:#1f5ce6;display:grid;place-items:center;cursor:pointer}
+.pl .ps-card .uw-auth-back svg{width:20px;height:20px}
+.pl .ps-card .uw-auth .uw-auth-profile-card{justify-content:center}
+.pl .ps-card .uw-auth .uw-auth-profile-card:has(.uw-auth-back){justify-content:flex-start}
 
 /* Google sign-in. With Google on the card, the password row shrinks to a small link. */
 .pl .ps-card .uw-auth .uw-auth-profile-menu__row[data-auth-tab="google"] .uw-auth-profile-menu__icon{background:#fff;border:1.5px solid var(--line)}

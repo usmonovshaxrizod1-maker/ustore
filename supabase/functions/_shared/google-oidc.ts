@@ -109,7 +109,7 @@ export async function verifyGoogleIdToken(token: string, clientId: string, expec
 
 export async function exchangeGoogleLogin(db: any, input: {
   origin: string; state: string; browserVerifier: string; code: string;
-  codeVerifier: string; clientId: string; clientSecret: string;
+  codeVerifier: string; clientId: string; clientSecret: string; linkOnly?: boolean;
 }, fetchImpl: typeof fetch = fetch) {
   validateOrigin(input.origin);
   if (!TOKEN_PATTERN.test(input.state) || !TOKEN_PATTERN.test(input.browserVerifier) ||
@@ -141,6 +141,7 @@ export async function exchangeGoogleLogin(db: any, input: {
     p_code_challenge: codeChallenge, p_nonce_hash: row.nonce_hash,
     p_origin: input.origin, p_google_subject: verified.subject, p_email_hint: verified.emailHint,
     p_session_token_hash: await hash(sessionToken), p_link_ticket_hash: await hash(linkTicket),
+    p_link_only: input.linkOnly === true,
   });
   if (rpcError) throw rpcError;
   const finished = Array.isArray(data) ? data[0] : data;
@@ -163,6 +164,26 @@ export async function linkGoogleIdentity(db: any, accountId: string, sessionId: 
   });
   if (error) throw error;
   return String(data || "INVALID");
+}
+
+// For an account that only has Google: a ticket that lets the next Telegram
+// sign-in take the Google key over.
+export async function issueGoogleLinkTicket(db: any, accountId: string, sessionId: string):
+  Promise<{ result: string; linkTicket?: string }> {
+  const linkTicket = randomToken();
+  const { data, error } = await db.rpc("ustore_issue_google_link_ticket", {
+    p_account_id: accountId, p_session_id: sessionId, p_ticket_hash: await hash(linkTicket),
+  });
+  if (error) throw error;
+  const result = String(data || "INVALID");
+  return result === "OK" ? { result, linkTicket } : { result };
+}
+
+export async function hasTelegramIdentity(db: any, accountId: string): Promise<boolean> {
+  const { data, error } = await db.from("account_identities")
+    .select("provider_subject").eq("account_id", accountId).eq("provider", "TELEGRAM").limit(1);
+  if (error) throw error;
+  return !!data?.length;
 }
 
 export async function googleIdentityStatus(db: any, accountId: string): Promise<{ linked: boolean; emailHint: string | null }> {
