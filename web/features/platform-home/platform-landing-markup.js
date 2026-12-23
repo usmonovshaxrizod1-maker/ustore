@@ -1,5 +1,6 @@
 // Static, developer-authored markup for the platform landing (no user data, no inline style attributes).
 // The shop preview, category chips and tariffs are filled in by platform-home.js.
+import { SHOP_KINDS } from './shop-kinds.js?v=20261224b';
 
 const ARROW = '<svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -75,7 +76,10 @@ export const LANDING_MAIN_BOTTOM = '<section class="lv-sec" id="platform-faq"><d
   + '<details class="lv-rv"><summary>O‘z domenimni ulay olamanmi?<i></i></summary><p>Ha. Bo‘lmasa nom.ustr.uz beriladi.</p></details>'
   + '</div></div></section>'
   + '<section class="lv-final"><div class="lv-wrap"><div class="lv-final-box lv-spot lv-rv">'
-  + '<h2>Do‘koningizni bugun oching</h2>'
+  + '<span class="lv-orb a" aria-hidden="true"></span><span class="lv-orb b" aria-hidden="true"></span><span class="lv-orb c" aria-hidden="true"></span>'
+  + `<div class="lv-floats" aria-hidden="true">${SHOP_KINDS.slice(0, 8).map((kind, i) => `<i class="f${i + 1}">${kind.icon}</i>`).join('')}</div>`
+  + '<h2>Do‘koningizni <em>bugun</em> oching</h2>'
+  + '<ol class="lv-final-steps"><li><b>1</b>Nom</li><li><b>2</b>Tarif</li><li><b>3</b>To‘lov</li></ol>'
   + `<button class="lv-btn light lg" data-act="new-shop" type="button">Do‘kon ochish${ARROW}</button>`
   + '</div></div></section>';
 

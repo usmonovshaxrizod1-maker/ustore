@@ -91,7 +91,7 @@ test('Sozlamalar (ex-Profil admin settings) no longer lists Support as a row (it
 });
 
 test('Support is fully reachable as a self-contained root tab (renderAdminSupportTab wraps the 100%-reused renderAdminSupportBody with its own heading) — the old standalone ADMIN_SUPPORT page route and its opener function are both gone, and both the thread\'s back-navigation and close-then-return both go to the tab (switchTab(\'support\')), not a deleted page route', () => {
-  assert.match(platformApp, /function renderAdminSupportTab\(\) \{\s*\n\s*return `<div class="plat-tab-head">.*<h1>Support<\/h1>/);
+  assert.match(platformApp, /function renderAdminSupportTab\(\) \{\s*\n\s*return `<div class="plat-tab-head">.*<h1>Yordam<\/h1>/);
   assert.doesNotMatch(platformApp, /openAdminSupportPage/, 'the old page-opener function must be fully removed, not left as dead code');
   assert.doesNotMatch(platformApp, /'ADMIN_SUPPORT'\)/, 'no code may still reference the deleted ADMIN_SUPPORT page id');
   assert.match(platformApp, /if \(p === 'ADMIN_SUPPORT_THREAD'\) return pageShell\(supportThreadTitle\(\), renderAdminSupportThreadBody\(\), \{ onBack: "switchTab\('support'\)" \}\);/);

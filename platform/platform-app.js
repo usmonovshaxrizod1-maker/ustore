@@ -618,10 +618,7 @@
   function toggleAdminRole() {
     if (!isSuperAdmin) return;
     isAdminMode = !isAdminMode;
-    activePage = null;
-    currentTab = isAdminMode ? 'dashboard' : 'home';
-    render({ preserve: false, scrollTop: true });
-    onTabEnter(currentTab);
+    switchTab(isAdminMode ? 'dashboard' : 'home');
   }
 
   // ---- BOOT --------------------------------------------------------------
@@ -959,7 +956,7 @@
     if (p === 'SHOP_SUB_PAYMENTS') return pageShell("To'lovlar", renderShopPaymentsBody(), { onBack: "openPage('SHOP_DETAILS')" });
     if (p === 'SHOP_SUB_LIFECYCLE') return pageShell("Do'kon holati", renderShopLifecycleBody(), { onBack: "openPage('SHOP_DETAILS')" });
     if (p === 'SHOP_SUB_ACTIVITY') return pageShell("Faoliyat tarixi", renderShopActivityBody(), { onBack: "openPage('SHOP_DETAILS')" });
-    if (p === 'SHOP_SUB_SUPPORT') return pageShell("Support", renderShopSupportBody(), { onBack: "openPage('SHOP_DETAILS')" });
+    if (p === 'SHOP_SUB_SUPPORT') return pageShell("Yordam", renderShopSupportBody(), { onBack: "openPage('SHOP_DETAILS')" });
     if (p === 'SHOP_SUB_DOMAINS') return pageShell('Domen va manzil', renderPlatformShopDomainsBody(), { onBack: "openPage('SHOP_DETAILS')" });
     if (p === 'REQUEST_DETAILS') return pageShell("So'rov tafsilotlari", renderRequestDetailsBody(), { onBack: "switchTab('requests')" });
     if (p === 'MY_REQUESTS') return pageShell("Arizalarim", renderMyRequestsBody(), { onBack: "goHomePage()" });
@@ -1081,7 +1078,6 @@
         <div class="plat-credential-password-edit">${browserBridge ? `<label><span>Hozirgi parol</span><input id="web-credential-current-password" type="password" autocomplete="current-password"><button class="secondary" onclick="toggleCredentialInput('web-credential-current-password')">Ko‘rsatish / yashirish</button></label>` : ''}<label><span>Yangi parol</span><input id="web-credential-password" type="password" autocomplete="new-password" minlength="6" maxlength="72" placeholder="Kamida 6 belgi"><button class="secondary" onclick="toggleCredentialInput('web-credential-password')">Ko‘rsatish / yashirish</button></label><label><span>Parolni takrorlang</span><input id="web-credential-password-confirm" type="password" autocomplete="new-password" minlength="6" maxlength="72"><button class="secondary" onclick="toggleCredentialInput('web-credential-password-confirm')">Ko‘rsatish / yashirish</button></label><small>Kamida 6 belgi (72 baytdan oshmasin).${browserBridge ? ' Eski parol esdan chiqqan bo‘lsa, UStorE botiga /reset yuboring.' : ''}</small><button class="primary" ${s.busy?'disabled':''} onclick="setWebCredentialPassword()">Parolni almashtirish</button></div>` : ''}
     </div>` : '';
     return `<div class="plat-credential-card">
-      <h2>Login va parol</h2>
       ${s.login && !s.editing ? `<div class="plat-credential-login"><span>Login</span><div class="plat-credential-value"><strong>${escapeHtml(s.login)}</strong><button class="secondary" onclick="copyWebCredentialLogin()">${pIcon('copy',15)} Nusxalash</button></div></div>` : ''}
       ${!s.editing ? `${existingNote}${passwordBlock}` : ''}${s.notice ? `<div class="notice success">${escapeHtml(s.notice)}</div>` : ''}${s.error ? `<div class="notice error">${escapeHtml(s.error)}</div>` : ''}
       ${actionArea}
@@ -1373,10 +1369,8 @@
   }
   function renderAboutBody() {
     return `
-      <div class="plat-guide-hero tone-blue"><span>${pIcon('shop',28)}</span><div><h2>UStorE</h2><p>Web sayt va Telegram Mini App'da onlayn do'kon ochish va boshqarish platformasi.</p></div></div>
-      <div class="plat-guide-card"><h3>UStorE nima qiladi?</h3><p class="plat-about-copy">Mahsulotlar, buyurtmalar, ombor, marketing, to'lov va yetkazib berish jarayonlarini bitta tizimga birlashtiradi.</p></div>
-      <div class="plat-guide-card"><h3>Asosiy imkoniyatlar</h3>${[['box','Mahsulot va katalog'],['bag','Buyurtmalar'],['dashboard','Ombor va hisobotlar'],['card','Click / Payme ekvayring'],['truck','Yetkazib berish'],['bolt','Marketing']].map(([i,t])=>`<div class="plat-guide-row"><span>${pIcon(i,17)}</span><b>${t}</b></div>`).join('')}</div>
-      <div class="plat-telegram-security">${pIcon('lock',19)}<div><b>Telegram akkauntingiz bilan xavfsiz kirish</b><small>Alohida login va parol talab qilinmaydi.</small></div>${pIcon('check',18)}</div>
+      <p class="st-note">Web sayt va Telegram Mini App’da onlayn do‘kon ochish va boshqarish.</p>
+      <div class="st-grid st-feats">${[['box','Katalog'],['bag','Buyurtmalar'],['dashboard','Ombor va hisobot'],['card','Click / Payme'],['truck','Yetkazib berish'],['bolt','Marketing']].map(([i,t])=>`<div><span>${pIcon(i,20)}</span><b>${t}</b></div>`).join('')}</div>
     `;
   }
 
@@ -2946,7 +2940,6 @@
   }
   function renderGuidesHubBody() {
     return `
-      <div class="plat-guides-hub-head"><span>${pIcon('book',22)}</span><div><h2>Qo'llanmalar</h2><p>UStorE'dan foydalanish, obuna va do'kon sozlash bo'yicha qisqa yo'riqnomalar.</p></div></div>
       <div class="plat-help-guide-list plat-guides-hub-list">${HELP_NAV_ROWS.map(([icon,tone,title,desc,action])=>`<button onclick="${action}"><span class="plat-help-row-icon ${tone}">${pIcon(icon,19)}</span><div><b>${title}</b><small>${desc}</small></div><em>›</em></button>`).join('')}</div>
     `;
   }
@@ -2981,7 +2974,6 @@
   }
   function renderGuideUsageBody() {
     return `
-      <div class="plat-guide-hero tone-blue"><span>${pIcon('book',26)}</span><div><h2>UStorE'dan foydalanish</h2><p>Platformadan samarali foydalanish bo'yicha qo'llanma.</p></div></div>
       <div class="plat-guide-card"><h3>Boshlash uchun 4 asosiy qadam</h3><div class="plat-guide-steps">${[['diamond','Tarif tanlang'],['shop',"Do'kon yarating"],['box',"Mahsulot qo'shing"],['bag','Buyurtmalarni qabul qiling']].map(([i,t],idx)=>`<div><em>${idx+1}</em><span>${pIcon(i,18)}</span><b>${t}</b></div>`).join('')}</div></div>
       <div class="plat-guide-card"><h3>Batafsil yo'l</h3>
         ${guideStep(1, 'Tarifni tanlang', "Do'koningiz hajmiga mos tarifni tanlang.", `<button class="secondary plat-small-btn" style="margin-top:8px" onclick="openPage('TARIFFS')">Tariflarni ko'rish</button>`)}
@@ -2998,7 +2990,6 @@
   }
   function renderGuideSubscriptionBody() {
     return `
-      <div class="plat-guide-hero tone-green"><span>${pIcon('card',26)}</span><div><h2>To'lov va obuna</h2><p>Tarif, to'lov va obuna boshqaruvi bo'yicha yordam.</p></div></div>
       <div class="plat-guide-card"><h3>Asosiy ma'lumot</h3><div class="plat-guide-row"><span>${pIcon('calendar',17)}</span><b>Standart obuna — 30 kun</b></div><div class="plat-guide-row"><span>${pIcon('gift',17)}</span><b>Birinchi obuna +7 kun bonus</b></div><div class="plat-guide-row"><span>${pIcon('diamond',17)}</span><b>Yillik obunada 2 oy bepul</b></div></div>
       <div class="plat-guide-card"><h3>Obuna savollari</h3>${[["Tarifni qanday almashtiraman?","Obuna bo'limida do'konni tanlab yangi tarifni belgilang."],["Obuna tugasa nima bo'ladi?",`Do'kon avval muzlatiladi, ma'lumotlar ${SHOP_FREEZE_DAYS} kun saqlanadi.`],["To'lov qanday tasdiqlanadi?","To'lov so'rovi UStorE Admin tomonidan tekshiriladi."]].map(([q,a])=>`<div class="plat-guide-faq"><b>${q}</b><p>${a}</p></div>`).join('')}</div>
       <button class="primary" onclick="switchTab('subscription')">${pIcon('diamond',16)} Obunalarimni ko'rish</button>
@@ -3008,7 +2999,6 @@
   function renderGuideShopSetupBody() {
     const myShop = myShops[0] || null;
     return `
-      <div class="plat-guide-hero tone-orange"><span>${pIcon('shop',26)}</span><div><h2>Do'kon sozlash</h2><p>Do'konni savdoga tayyorlash bo'yicha yordam.</p></div></div>
       <div class="plat-guide-card"><h3>Boshlash uchun 5 qadam</h3><div class="plat-guide-timeline">${[['diamond','Tarif tanlang'],['shop',"Do'kon ma'lumotlari"],['box',"Mahsulot qo'shing"],['truck',"To'lov va yetkazib berish"],['rocket','Savdoni ishga tushiring']].map(([i,t],idx)=>`<div><em>${idx+1}</em><span>${pIcon(i,17)}</span><b>${t}</b></div>`).join('')}</div></div>
       <div class="plat-guide-card"><h3>Muhim sozlamalar</h3>${[['info',"Do'kon ma'lumotlari"],['box','Katalog va mahsulotlar'],['truck','Yetkazib berish parametrlar'],['card','Click / Payme / ekvayring'],['layers','BILLZ integratsiyasi']].map(([i,t])=>`<div class="plat-guide-row"><span>${pIcon(i,17)}</span><b>${t}</b><em>›</em></div>`).join('')}</div>
       ${myShop?.botUsername ? `<a class="primary plat-link-primary" href="https://t.me/${escapeHtml(myShop.botUsername)}" target="_blank" rel="noopener">Do'konni ochish</a>` : `<button class="primary" onclick="openPage('TARIFFS')">Tarif tanlab boshlash</button>`}
@@ -3046,12 +3036,11 @@
       : mySupportTickets.length ? `<div class="plat-ticket-list">${mySupportTickets.map((t) => `<button type="button" onclick="openSupportThread(${t.id})"><span class="plat-ticket-icon">${pIcon('chat',16)}</span><span class="plat-ticket-copy"><b>${t.subject ? escapeHtml(t.subject) : `Murojaat #${escapeHtml(String(t.id))}`}</b><small>#${escapeHtml(String(t.id))} · ${formatDate(t.createdAt)}</small></span><span class="status-pill status-${t.status==='ANSWERED'?'ACTIVE':t.status==='CLOSED'?'DISABLED':'PROVISIONING'}">${supportStatusLabel(t.status)}</span>${pIcon('arrowRight',15)}</button>`).join('')}</div>`
       : `<div class="plat-empty-inline">${pIcon('inbox',22)}<p>Hozircha murojaatingiz yo‘q.</p><button type="button" class="secondary" onclick="switchSupportUserView('new')">Birinchi savolni yuborish</button></div>`;
     return `
-      <div class="plat-support-hero"><span>${pIcon('headset',26)}</span><div><h2>UStorE yordam markazi</h2><p>Yangi savol yuboring yoki oldingi murojaatlaringizni kuzating.</p></div></div>
       <div class="plat-support-view-tabs" role="group" aria-label="Murojaat turi">
         <button type="button" class="${!viewHistory ? 'active' : ''}" aria-pressed="${!viewHistory}" onclick="switchSupportUserView('new')">${pIcon('chat',16)} Yangi murojaat</button>
         <button type="button" class="${viewHistory ? 'active' : ''}" aria-pressed="${viewHistory}" onclick="switchSupportUserView('history')">${pIcon('inbox',16)} Murojaatlarim${mySupportTickets.length ? ` (${mySupportTickets.length})` : ''}</button>
       </div>
-      ${!viewHistory ? `<div class="plat-support-compose"><h3>Jamoamizga savol yuborish</h3><p>Savolingizni bitta xabarda tushunarli yozing. Javobni «Murojaatlarim» bo‘limida kuzatasiz.</p><label for="plat-support-new-msg">Xabaringiz</label><textarea id="plat-support-new-msg" rows="4" maxlength="5000" placeholder="Masalan: do‘konim obunasini qanday yangilayman?"></textarea><button class="primary" onclick="submitNewSupportMessage()">${pIcon('chat',16)} Xabarni yuborish</button></div>` : `
+      ${!viewHistory ? `<div class="plat-support-compose"><label for="plat-support-new-msg">Xabaringiz</label><textarea id="plat-support-new-msg" rows="4" maxlength="5000" placeholder="Masalan: do‘konim obunasini qanday yangilayman?"></textarea><button class="primary" onclick="submitNewSupportMessage()">${pIcon('chat',16)} Xabarni yuborish</button></div>` : `
       <div class="plat-support-history-title"><div><h3>Oldingi murojaatlar</h3><p>Holat va javoblarni ko‘rish uchun murojaatni tanlang.</p></div></div>
       ${ticketsHtml}`}
     `;
@@ -3128,14 +3117,12 @@
   function renderBugReportBody() {
     if (bugReportSent) return `<div class="plat-success-state"><span>${pIcon('check',30)}</span><h2>Xabaringiz yuborildi</h2><p>UStorE jamoasi murojaatingizni ko'rib chiqadi.</p><button class="primary" onclick="bugReportSent=false; switchTab('help');">Yordamga qaytish</button></div>`;
     return `
-      <div class="plat-guide-hero tone-orange"><span>${pIcon('mail',27)}</span><div><h2>Muammo haqida xabar berish</h2><p>Xatolik yoki muammoni batafsil yuboring.</p></div></div>
       <div class="plat-bug-form">
         <label>Muammo mavzusi</label><select id="plat-bugreport-section"><option value="">Tanlang</option><option value="Obuna">To'lov / obuna</option><option value="Do'kon">Do'kon</option><option value="Yordam">Yordam</option><option value="Boshqa">Boshqa</option></select>
         <label>Muammo nomi</label><input type="text" id="plat-bugreport-title" placeholder="Qisqacha nom kiriting">
         <label>Muammo tavsifi</label><textarea id="plat-bugreport-desc" rows="5" maxlength="2000" placeholder="Muammo haqida batafsil yozing..."></textarea>
         <label>Screenshot / fayl (ixtiyoriy) <small class="plat-bug-file-hint">JPG, PNG, WEBP · max 6 MB</small></label><input type="file" id="plat-bugreport-input" class="hidden" onchange="onBugReportAttachmentPicked(event)"><button class="plat-file-pick is-icon-only" onclick="document.getElementById('plat-bugreport-input').click()" aria-label="Fayl tanlash" title="Fayl tanlash">${pIcon('plus',16)}</button>
         ${bugReportAttachmentPreviewUrl?`<img src="${bugReportAttachmentPreviewUrl}" class="plat-receipt-preview">`:''}
-        <div class="plat-bug-process"><b>Yuborilgandan keyin</b><div><span>1</span><small>Qabul qilinadi</small><span>2</span><small>Tekshiriladi</small><span>3</span><small>Javob beriladi</small></div></div>
         <button class="primary ${submittingBugReport?'plat-btn-dimmed':''}" onclick="submitBugReport()">${submittingBugReport?'<span class="spinner"></span> Yuborilmoqda...':`${pIcon('mail',15)} Xabar berish`}</button>
       </div>
     `;
@@ -3187,11 +3174,9 @@
   function setAdminSupportTypeFilter(type) { adminSupportTypeFilter = type || null; loadAdminSupportTickets(); }
   function renderAdminSupportBody() {
     return `
-      <div class="plat-filter-row">
-        ${['OPEN', 'ANSWERED', 'CLOSED', ''].map((s) => `<button class="plat-filter-btn ${adminSupportFilter === (s || null) ? 'active' : ''}" onclick="setAdminSupportFilter('${s}')">${s || 'Hammasi'}</button>`).join('')}
-      </div>
-      <div class="plat-filter-row">
-        ${[['', 'Hammasi'], ['SUPPORT', 'Support'], ['BUG_REPORT', 'Bug']].map(([v, l]) => `<button class="plat-filter-btn ${adminSupportTypeFilter === (v || null) ? 'active' : ''}" onclick="setAdminSupportTypeFilter('${v}')">${l}</button>`).join('')}
+      <div class="st-filters">
+        <select class="st-select" aria-label="Holati" onchange="setAdminSupportFilter(this.value)">${[['', 'Barcha holatlar'], ['OPEN', 'Ochiq'], ['ANSWERED', 'Javob berildi'], ['CLOSED', 'Yopilgan']].map(([v, l]) => `<option value="${v}" ${adminSupportFilter === (v || null) ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <select class="st-select" aria-label="Turi" onchange="setAdminSupportTypeFilter(this.value)">${[['', 'Hamma turlar'], ['SUPPORT', 'Savollar'], ['BUG_REPORT', 'Xatolar']].map(([v, l]) => `<option value="${v}" ${adminSupportTypeFilter === (v || null) ? 'selected' : ''}>${l}</option>`).join('')}</select>
       </div>
       ${adminSupportTicketsLoading ? `<p class="muted">Yuklanmoqda...</p>` : adminSupportTickets.length ? adminSupportTickets.map((t) => `
         <div class="plat-shop-pick-row" onclick="openAdminSupportThread(${t.id})">
@@ -3209,7 +3194,7 @@
   // orqali tashqaridan berilardi). Mazmun (renderAdminSupportBody) 100%
   // qayta ishlatiladi.
   function renderAdminSupportTab() {
-    return `<div class="plat-tab-head">${browserBridge ? '' : '<h1>Support</h1>'}</div>${renderAdminSupportBody()}`;
+    return `<div class="plat-tab-head">${browserBridge ? '' : '<h1>Yordam</h1>'}</div>${renderAdminSupportBody()}`;
   }
   async function openAdminSupportThread(ticketId) {
     activeSupportTicketId = ticketId;
@@ -3299,61 +3284,45 @@
     render();
   }
 
+  function accountRow(icon, label, value, action) {
+    return `<button type="button" ${action ? `onclick="${action}"` : 'disabled'}><span class="tone-blue">${pIcon(icon,17)}</span><b>${label}</b><em>${value}</em></button>`;
+  }
+  // Bitta akkaunt kartasi, kirish usullari va o‘qiladigan sahifalar. O‘z tabi bor bo‘limlar
+  // (Do‘konim, To‘lov) bu yerda takrorlanmaydi.
   function renderProfileTab() {
     if (isAdminMode) return renderAdminProfileTab();
     const user = browserBridge ? {
       first_name: browserPlatformActor?.displayName || '', last_name: '',
-      id: browserPlatformActor?.telegramUserId || '',
     } : (tg?.initDataUnsafe?.user || {});
-    const expiryDays = myShops.map((s)=>daysUntil(s.subscriptionExpiresAt)).filter((d)=>d!==null&&d>=0).sort((a,b)=>a-b);
-    const nearest = expiryDays.length ? expiryDays[0] : null;
     const fullName = [user.first_name,user.last_name].filter(Boolean).join(' ') || 'Foydalanuvchi';
     return `
       ${browserBridge ? '' : '<h1>Profil</h1>'}
       ${renderTelegramLinkCard()}
-      <section class="plat-profile-hero">${user.photo_url?`<img src="${escapeHtml(user.photo_url)}" class="plat-profile-photo">`:`<div class="plat-profile-photo plat-profile-photo-fallback">${escapeHtml(fullName.charAt(0))}</div>`}<div class="plat-profile-main"><h2>${escapeHtml(fullName)}</h2><p>${user.username?'@'+escapeHtml(user.username):needsTelegram()?'Google akkaunt':'Telegram foydalanuvchi'}</p>${needsTelegram()?'':`<small>${pIcon('user',13)} Telegram ID: ${escapeHtml(String(user.id||''))}</small>`}</div></section>
-      <h2 class="plat-profile-section-title">Hisob</h2><div class="plat-profile-list"><button onclick="switchTab('shops')"><span class="tone-blue">${pIcon('shop',17)}</span><b>Do'konim</b><em>${myShops.length} ta ›</em></button><button onclick="openMyRequests()"><span class="tone-blue">${pIcon('inbox',17)}</span><b>Arizalarim</b><em>${myRequests.length} ta ›</em></button><button onclick="switchTab('subscription')"><span class="tone-blue">${pIcon('diamond',17)}</span><b>To'lov</b><em>${nearest!==null&&nearest<=7?'Tez orada tugaydi ›':'Ko‘rish ›'}</em></button>${needsTelegram()?`<button onclick="linkTelegramAccount()"><span class="tone-blue">${pIcon('send',17)}</span><b>Telegram</b><em>Ulash ›</em></button>`:`<button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>`}${renderGoogleAccountRow()}</div>
-      <h2 class="plat-profile-section-title">UStorE</h2><div class="plat-profile-list"><button onclick="openPage('GUIDES')"><span class="tone-blue">${pIcon('book',17)}</span><b>Qo'llanmalar</b><em>3 ta ›</em></button><button onclick="openPage('ABOUT')"><span class="tone-blue">${pIcon('info',17)}</span><b>UStorE haqida</b><em>›</em></button><button onclick="openPrivacyPage()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Maxfiylik siyosati</b><em>›</em></button><button onclick="openTermsPage()"><span class="tone-blue">${pIcon('book',17)}</span><b>Foydalanish shartlari</b><em>›</em></button></div>
-      ${browserBridge?`<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>`:''}
-      ${isSuperAdmin?`<button class="plat-admin-switch" onclick="toggleAdminRole()"><span>${pIcon('lock',22)}</span><div><b>Admin rejimi</b><small>Platformani boshqarish</small></div><em>O'tish →</em></button>`:''}
-      <div class="plat-version">UStorE · 2026</div>
+      <section class="st-me">${user.photo_url ? `<img class="st-me-ava" src="${escapeHtml(user.photo_url)}" alt="">` : `<span class="st-me-ava">${escapeHtml(fullName.charAt(0).toUpperCase())}</span>`}<div><h2>${escapeHtml(fullName)}</h2><p>${user.username ? '@'+escapeHtml(user.username) : needsTelegram() ? 'Google akkaunt' : 'Telegram akkaunt'}</p></div></section>
+      <h2 class="st-h">Kirish usullari</h2>
+      <div class="st-logins">${needsTelegram() ? accountRow('send', 'Telegram', 'Ulash ›', 'linkTelegramAccount()') : accountRow('send', 'Telegram', 'Ulangan', '')}${renderGoogleAccountRow()}${needsTelegram() ? '' : accountRow('lock', 'Login va parol', 'Ochish ›', 'openWebCredentialsFromProfile()')}</div>
+      <div class="st-links st-foot"><button type="button" onclick="openPage('GUIDES')">${pIcon('book',16)} Qo‘llanmalar</button><button type="button" onclick="openPage('ABOUT')">${pIcon('info',16)} UStorE haqida</button><button type="button" onclick="openPrivacyPage()">${pIcon('lock',16)} Maxfiylik</button><button type="button" onclick="openTermsPage()">${pIcon('file',16)} Shartlar</button></div>
+      ${isSuperAdmin && !browserBridge ? `<button class="plat-admin-switch" onclick="toggleAdminRole()"><span>${pIcon('lock',22)}</span><div><b>Admin rejimi</b><small>Platformani boshqarish</small></div><em>O'tish →</em></button>` : ''}
+      ${browserBridge ? `<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>` : ''}
     `;
   }
 
   function renderAdminProfileTab() {
-    const user = browserBridge ? {
-      first_name: browserPlatformActor?.displayName || '', last_name: '',
-      id: browserPlatformActor?.telegramUserId || '',
-    } : (tg?.initDataUnsafe?.user || {});
-    const fullName = [user.first_name,user.last_name].filter(Boolean).join(' ') || 'Administrator';
-    const activeMethods = adminPaymentMethods.filter((m)=>m.isActive).length + ((paymentInfoDraft?.isActive && paymentInfoDraft?.cardNumber) ? 1 : 0);
-    const activeTemplates = adminNotificationTemplates.filter((t)=>t.isActive).length;
-    // Platform 2.0, Bosqich 2 (H-band): "Profil" endi "Sozlamalar" —
-    // Support bu ro'yxatdan CHIQARILDI (endi o'z-o'zicha root tab, kundalik
-    // ish, sozlama emas), Tariflar esa BU YERGA qo'shildi (avval alohida
-    // root tab edi). Qolgan hamma narsa (to'lov/xabarlar/lifecycle/
-    // integratsiya/legal/mode-toggle) 100% qayta ishlatilgan — faqat
-    // joylashuvi o'zgardi, biror bir funksiya o'chirilmadi/qayta yozilmadi.
+    // Reklama slayderi va "Integratsiyalar" bu ro‘yxatda yo‘q: slayder rasmlari hech qayerda
+    // ko‘rinmaydi, integratsiyalar esa har bir do‘konning o‘z sahifasida.
     return `
       ${browserBridge ? '' : '<h1>Sozlamalar</h1>'}
-      <section class="plat-admin-profile-card">
-        ${user.photo_url?`<img src="${escapeHtml(user.photo_url)}" class="plat-admin-profile-photo">`:`<div class="plat-admin-profile-photo is-fallback">${escapeHtml(fullName.charAt(0))}</div>`}
-        <div class="plat-admin-profile-identity"><span class="plat-admin-role-badge">SUPER ADMIN</span><h2>${escapeHtml(fullName)}</h2><p>${user.username?'@'+escapeHtml(user.username):'Telegram administrator'}</p><small>Telegram ID: ${escapeHtml(String(user.id||''))}</small></div>
-      </section>
-      <div class="plat-admin-settings-list">
-        <button onclick="openAdminTariffsPage()"><span class="is-blue">${pIcon('diamond',19)}</span><div><b>Tariflar</b><small>Narx va limit</small></div><em>${adminTariffs.length} ta ${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminLandingSlidesPage()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Reklama slayderi</b><small>Rasmlar</small></div><em>${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminCategoryIconsPage()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Kategoriya SVG ikonlari</b><small>SVG</small></div><em>${adminCategoryIconPackagedCount + adminCategoryIcons.filter((x)=>x.isActive).length} ta ${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminPaymentSettings()"><span class="is-blue">${pIcon('wallet',19)}</span><div><b>To'lov sozlamalari</b><small>Karta, Click, Payme</small></div><em>${activeMethods} faol ${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminNotificationSettings()"><span class="is-blue">${pIcon('bell',19)}</span><div><b>Avtomatik xabarlar</b><small>Eslatmalar</small></div><em>${activeTemplates} faol ${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminLifecycleSettings()"><span class="is-blue">${pIcon('lock',19)}</span><div><b>Do'kon holati parametrlari</b><small>Muzlatish, o'chirish</small></div><em>${pIcon('arrowRight',16)}</em></button>
-        <button onclick="openAdminIntegrationsInfo()"><span class="is-blue">${pIcon('layers',19)}</span><div><b>Integratsiyalar</b><small>BILLZ, to'lov</small></div><em>${pIcon('arrowRight',16)}</em></button>
+      <div class="plat-admin-settings-list st-grid">
+        <button onclick="openAdminTariffsPage()"><span class="is-blue">${pIcon('diamond',20)}</span><div><b>Tariflar</b><small>Narx va limit</small></div></button>
+        <button onclick="openAdminPaymentSettings()"><span class="is-blue">${pIcon('wallet',20)}</span><div><b>To‘lov</b><small>Karta va havolalar</small></div></button>
+        <button onclick="openAdminNotificationSettings()"><span class="is-blue">${pIcon('bell',20)}</span><div><b>Xabarlar</b><small>Avtomatik eslatmalar</small></div></button>
+        <button onclick="openAdminLifecycleSettings()"><span class="is-blue">${pIcon('lock',20)}</span><div><b>Muzlatish</b><small>Muddat va matnlar</small></div></button>
+        <button onclick="openAdminCategoryIconsPage()"><span class="is-blue">${pIcon('layers',20)}</span><div><b>Ikonlar</b><small>Kategoriya belgilari</small></div></button>
       </div>
-      <h2 class="plat-profile-section-title">UStorE</h2>
-      <div class="plat-profile-list"><button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>${renderGoogleAccountRow()}<button onclick="openPage('ABOUT')"><span class="tone-blue">${pIcon('info',17)}</span><b>UStorE haqida</b><em>›</em></button><button onclick="openPrivacyPage()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Maxfiylik siyosati</b><em>›</em></button><button onclick="openTermsPage()"><span class="tone-blue">${pIcon('book',17)}</span><b>Foydalanish shartlari</b><em>›</em></button></div>
-      ${browserBridge?`<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>`:''}
-      <button class="plat-admin-switch" onclick="toggleAdminRole()"><span>${pIcon('user',22)}</span><div><b>Foydalanuvchi rejimi</b><small>Platformaning foydalanuvchi qismiga qaytish</small></div><em>O'tish →</em></button>
-      <div class="plat-version">UStorE Admin · 2026</div>`;
+      <h2 class="st-h">Akkaunt</h2>
+      <div class="st-logins">${accountRow('lock', 'Login va parol', 'Ochish ›', 'openWebCredentialsFromProfile()')}${renderGoogleAccountRow()}</div>
+      <div class="st-links st-foot"><button type="button" onclick="openPage('ABOUT')">${pIcon('info',16)} UStorE haqida</button><button type="button" onclick="openPrivacyPage()">${pIcon('lock',16)} Maxfiylik</button><button type="button" onclick="openTermsPage()">${pIcon('file',16)} Shartlar</button></div>
+      ${browserBridge ? `<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>` : `<button class="plat-admin-switch" onclick="toggleAdminRole()"><span>${pIcon('user',22)}</span><div><b>Foydalanuvchi rejimi</b><small>Do‘konim bo‘limiga qaytish</small></div><em>O'tish →</em></button>`}`;
   }
   // 2026-08-28: REAL BUG topildi va tuzatildi — bu funksiya onTabEnter('dashboard')
   // va approveRequest()'da chaqirilardi, lekin HECH QACHON e'lon qilinmagan
@@ -3364,6 +3333,7 @@
     try {
       const data = await callPlatformApi('platform_admin_dashboard_summary', {});
       dashboardSummary = data;
+      if (!adminShops.length && (data.attentionItems || []).some((it) => it.shopId)) reloadAdminShops().catch((e) => console.error(e));
     } catch (e) { console.error(e); }
     finally { if (currentTab === 'dashboard') render(); }
   }
@@ -3402,40 +3372,21 @@
   function renderAnalyticsSection() {
     const periods = [['7d', '7 kun'], ['30d', '30 kun'], ['90d', '90 kun'], ['all', 'Barcha vaqt']];
     const a = analyticsData;
+    const picker = `<select class="st-select" aria-label="Davr" onchange="setAnalyticsPeriod(this.value)">${periods.map(([key, label]) => `<option value="${key}" ${analyticsPeriod === key ? 'selected' : ''}>${label}</option>`).join('')}</select>`;
+    if (!a || analyticsLoading) return `<section class="st-stats">${picker}<div class="plat-admin-skeleton-grid"><i></i><i></i><i></i><i></i></div></section>`;
+    const top = Math.max(1, ...a.byTariff.map((t) => t.revenue));
     return `
-      <section class="plat-admin-section plat-analytics-card">
-        <div class="plat-admin-section-head">
-          <div><span class="plat-admin-eyebrow">Moliyaviy ko'rsatkichlar</span><h2>Analitika</h2></div>
-          <span class="plat-admin-section-icon">${pIcon('chart', 18)}</span>
+      <section class="st-stats">
+        ${picker}
+        <div class="st-money"><small>Daromad</small><b>${money(a.revenue)}</b><span>${a.totalCount} ta to‘lov · oylik ${a.byPeriod.MONTHLY.count} · yillik ${a.byPeriod.ANNUAL.count}</span></div>
+        <div class="st-nums">
+          <div><b>${a.newShopCount}</b><small>Yangi do‘kon</small></div>
+          <div><b>${a.renewalCount}</b><small>Uzaytirgan</small></div>
+          <div><b>${a.planChangeCount}</b><small>Tarif almashgan</small></div>
+          <div title="${a.retentionCohortSize} ta do‘kon bo‘yicha"><b>${a.retentionRate === null ? '—' : a.retentionRate + '%'}</b><small>Davom etgan</small></div>
         </div>
-        <div class="plat-admin-period-switch">
-          ${periods.map(([key, label]) => `<button class="${analyticsPeriod === key ? 'active' : ''}" onclick="setAnalyticsPeriod('${key}')">${label}</button>`).join('')}
-        </div>
-        ${!a || analyticsLoading ? '<div class="plat-admin-skeleton-grid"><i></i><i></i><i></i><i></i></div>' : `
-          <div class="plat-analytics-kpi-grid">
-            <div class="plat-analytics-kpi"><span>${pIcon('inbox',16)}</span><div><b>${a.totalCount}</b><small>Jami obuna to'lovi</small></div></div>
-            <div class="plat-analytics-kpi"><span>${pIcon('shop',16)}</span><div><b>${a.newShopCount}</b><small>Yangi do'kon</small></div></div>
-            <div class="plat-analytics-kpi"><span>${pIcon('clock',16)}</span><div><b>${a.renewalCount}</b><small>Uzaytirish</small></div></div>
-            <div class="plat-analytics-kpi"><span>${pIcon('swap',16)}</span><div><b>${a.planChangeCount}</b><small>Tarif o'zgarishi</small></div></div>
-            <div class="plat-analytics-kpi is-primary"><span>${pIcon('wallet',16)}</span><div><b>${money(a.revenue)}</b><small>Daromad</small></div></div>
-            <div class="plat-analytics-kpi"><span>${pIcon('chart',16)}</span><div><b>${a.retentionRate === null ? '—' : a.retentionRate + '%'}</b><small>Retention · ${a.retentionCohortSize} shop</small></div></div>
-          </div>
-          <div class="plat-admin-analytics-block">
-            <div class="plat-admin-subhead"><b>Savdo dinamikasi</b><small>Tasdiqlangan to'lovlar</small></div>
-            ${renderAnalyticsTrendBars(a.salesTimeline)}
-          </div>
-          <div class="plat-admin-analytics-block">
-            <div class="plat-admin-subhead"><b>To'lov davri bo'yicha</b><small>Oylik va yillik</small></div>
-            <div class="plat-admin-period-stats">
-              <div><span>Oylik</span><b>${a.byPeriod.MONTHLY.count} ta</b><small>${money(a.byPeriod.MONTHLY.revenue)}</small></div>
-              <div><span>Yillik</span><b>${a.byPeriod.ANNUAL.count} ta</b><small>${money(a.byPeriod.ANNUAL.revenue)}</small></div>
-            </div>
-          </div>
-          <div class="plat-admin-analytics-block">
-            <div class="plat-admin-subhead"><b>Tarif bo'yicha</b><small>So'rovlar va tushum</small></div>
-            ${a.byTariff.length ? `<div class="plat-admin-tariff-breakdown">${a.byTariff.map((t) => `<div><span>${escapeHtml(t.tariffName)}</span><b>${t.count} ta</b><small>${money(t.revenue)}</small></div>`).join('')}</div>` : `<div class="plat-admin-empty is-compact"><span>${pIcon('diamond',20)}</span><b>Bu davrda tarif savdosi yo'q</b></div>`}
-          </div>
-        `}
+        ${a.salesTimeline && a.salesTimeline.length ? `<div class="st-panel">${renderAnalyticsTrendBars(a.salesTimeline)}</div>` : ''}
+        ${a.byTariff.length ? `<div class="st-panel st-share">${a.byTariff.map((t) => `<div><span>${escapeHtml(t.tariffName)} · ${t.count}</span><progress max="100" value="${Math.round((t.revenue / top) * 100)}"></progress><b>${money(t.revenue)}</b></div>`).join('')}</div>` : ''}
       </section>
     `;
   }
@@ -3456,10 +3407,14 @@
     const total = items.reduce((sum, it) => sum + it.count, 0);
     const rows = s.attentionItems || [];
     const icons = { NEW_REQUEST: 'inbox', SUPPORT_WAITING: 'headset', EXPIRING_SOON: 'calendar', STUCK_PROVISIONING: 'alert', GRACE_EXPIRED: 'lock' };
+    const shopTitle = (it) => {
+      const shop = adminShops.find((x) => x.id === it.shopId);
+      return shop?.botName || shop?.botUsername || 'Nomsiz do‘kon';
+    };
     const row = (it) => `
       <button type="button" class="st-task" onclick="${it.type === 'NEW_REQUEST' ? "switchTab('requests')" : it.type === 'SUPPORT_WAITING' ? `openAdminSupportThread(${it.ticketId})` : it.shopId ? `openShopDetailsFromDashboard('${it.shopId}')` : "switchTab('shops')"}">
         <span class="st-task-icon ${it.type === 'GRACE_EXPIRED' ? 'is-danger' : ''}">${pIcon(icons[it.type] || 'bell', 19)}</span>
-        <span class="st-task-text"><b>${escapeHtml(it.label)}</b><small>${escapeHtml(it.type === 'EXPIRING_SOON' ? `Tugaydi: ${formatDateTime(String(it.detail || '').replace('Tugaydi: ', ''))}` : it.detail || '')}</small></span>
+        <span class="st-task-text"><b>${escapeHtml(it.shopId ? shopTitle(it) : it.label)}</b><small>${escapeHtml(it.type === 'EXPIRING_SOON' ? `Tugaydi: ${formatDateTime(String(it.detail || '').replace('Tugaydi: ', ''))}` : it.detail || '')}</small></span>
         ${pIcon('arrowRight', 17)}
       </button>`;
     // Ro'yxatga sig'maganlari va bot ulash navbati — bitta umumiy qator.
@@ -3496,13 +3451,7 @@
         ${tile('is-neutral', 'user', 'Foydalanuvchilar', s.totalUsersCount, '', 'openAdminOwnersFromDashboard()')}
       </div>
       <button type="button" class="st-more" onclick="toggleAdminStats()" aria-expanded="${adminStatsOpen}">${pIcon('chart', 17)} Statistika ${pIcon('chevronDown', 16)}</button>
-      ${adminStatsOpen ? `${renderAnalyticsSection()}
-      <section class="plat-admin-section">
-        <div class="plat-admin-section-head"><div><h2>Yangi do'konlar</h2></div><button class="plat-admin-text-btn" onclick="switchTab('shops')">Barchasi ${pIcon('arrowRight',14)}</button></div>
-        ${(s.recentShops || []).length ? `<div class="plat-admin-recent-list">${s.recentShops.slice(0,5).map((sh) => `
-          <button onclick="switchTab('shops')"><span class="plat-admin-recent-icon">${pIcon('shop',16)}</span><span><b>${escapeHtml(sh.public_code)}</b></span><span class="status-pill status-${sh.status}">${escapeHtml(adminShopStatusLabel(sh.status))}</span></button>
-        `).join('')}</div>` : `<div class="plat-admin-empty is-compact"><span>${pIcon('shop',20)}</span><b>Hozircha do'kon yo'q</b></div>`}
-      </section>` : ''}
+      ${adminStatsOpen ? renderAnalyticsSection() : ''}
     `;
   }
 
@@ -3546,16 +3495,13 @@
     if (!owners.length) return `<div class="plat-admin-empty"><span>${pIcon('user',24)}</span><b>Hozircha foydalanuvchi yo'q</b><small>Do'kon egasi paydo bo'lganda shu yerda ko'rinadi.</small></div>`;
     return `
       <div class="plat-admin-list-head">
-        <span class="plat-admin-eyebrow">Do'kon egalari</span>
         <h1>${owners.length} ta foydalanuvchi</h1>
-        <p>Har bir egaga tegishli do'konlar va ularning joriy holati.</p>
       </div>
       <div class="plat-admin-owner-grid plat-admin-surface">
         ${owners.map((owner) => `
           <button type="button" class="plat-admin-owner-card" onclick="openAdminOwnerShops('${escapeHtml(owner.ownerId)}')">
             <span class="plat-admin-owner-icon">${pIcon('user',19)}</span>
             <span class="plat-admin-owner-copy"><b>ID ${escapeHtml(owner.ownerId)}</b><small>${owner.shopCount} ta do'kon · ${owner.activeCount} ta faol${owner.frozenCount ? ` · ${owner.frozenCount} ta muzlatilgan` : ''}</small><small>${escapeHtml(owner.shopNames.join(' · '))}</small></span>
-            <span class="plat-admin-owner-count">${owner.shopCount}</span>
             ${pIcon('arrowRight',16)}
           </button>
         `).join('')}
@@ -3692,7 +3638,7 @@
         <span class="plat-admin-shop-avatar">${pIcon('shop',20)}</span>
         <span class="plat-admin-shop-main">
           <span class="plat-admin-shop-title"><b>${escapeHtml(title)}</b><span class="status-pill status-${s.status}">${escapeHtml(adminShopStatusLabel(s.status))}</span></span>
-          <small>${escapeHtml(username)} · owner ${escapeHtml(s.ownerTelegramId || '-')}</small>
+          <small>${escapeHtml(username)}</small>
           <span class="plat-admin-shop-meta"><em>${escapeHtml(s.tariffName || 'Tarifsiz')}</em><em class="${expiryClass}">${escapeHtml(expiryText)}</em>${s.subscriptionExpiresAt ? `<em>${formatDate(s.subscriptionExpiresAt)} gacha</em>` : ''}</span>
         </span>
         <span class="plat-admin-shop-chevron">${pIcon('arrowRight',17)}</span>
@@ -3835,7 +3781,7 @@
       ['SHOP_SUB_PAYMENTS', 'wallet', "To'lovlar", "To'lov tarixi"],
       ['SHOP_SUB_LIFECYCLE', 'lock', "Do'kon holati", statusLabel(s.status)],
       ['SHOP_SUB_ACTIVITY', 'clock', 'Faoliyat tarixi', 'Admin amallari'],
-      ['SHOP_SUB_SUPPORT', 'headset', 'Support', "Murojaatlar"],
+      ['SHOP_SUB_SUPPORT', 'headset', 'Yordam', "Murojaatlar"],
       ['SHOP_SUB_DOMAINS', 'shop', 'Domen va manzil', 'Subdomen va shaxsiy domen'],
     ];
     return `
@@ -3843,12 +3789,12 @@
         <span class="plat-admin-detail-icon">${pIcon('shop',24)}</span>
         <div>
           <h2>${escapeHtml(s.botName || s.botUsername || s.publicCode || "Nomsiz do'kon")}</h2>
-          <p>Owner: ${escapeHtml(s.ownerTelegramId || '-')} · Yaratilgan: ${formatDate(s.createdAt)}</p>
+          <p>Egasi: ${escapeHtml(s.ownerTelegramId || '-')} · ${formatDate(s.createdAt)}</p>
           <span class="status-pill status-${s.status}">${statusIcon(s.status)} ${statusLabel(s.status)}</span>
         </div>
       </section>
       ${s.status === 'ACTIVE' && left !== null ? `<div class="plat-shop-detail-days-strip"><b>${left <= 0 ? 'Tugagan' : `${left} kun`}</b><small>obuna qoldi</small></div>` : ''}
-      <div class="plat-shop-nav-rows">
+      <div class="plat-shop-nav-rows st-tiles">
         ${rows.map(([page, icon, title, subtitle]) => `
           <button type="button" class="plat-shop-nav-row" onclick="openShopSubScreen('${page}')">
             <span class="plat-shop-nav-row-icon">${pIcon(icon,18)}</span>
@@ -4218,8 +4164,7 @@
     if (s.status === 'TERMINATED') return '<p class="muted">Bu do\'kon o\'chirilgan.</p>';
     return `
       <section class="plat-danger-zone">
-        <span class="plat-admin-eyebrow">Xavfli hudud</span>
-        <h2>Danger Zone</h2>
+        <h2>Do‘konni o‘chirish</h2>
         <p>Bu do'konni butunlay o'chirish — barcha ma'lumot, bot ulanishi va integratsiyalar qaytarib bo'lmas tarzda yo'qoladi.</p>
         <div class="plat-backup-before-delete"><div><b>Avval ZIP nusxa oling</b><small>Mahsulot, buyurtma, mijoz, sozlama, marketing va rasmlar. Maxfiy kalitlar kiritilmaydi.</small></div><button type="button" class="secondary ${shopBackupBusy ? 'plat-btn-dimmed' : ''}" onclick="downloadShopBackup('${s.id}')">${shopBackupBusy ? '<span class="spinner"></span>' : pIcon('download',15)} ${shopBackupBusy ? 'Tayyorlanmoqda' : 'ZIP olish'}</button></div>
         ${renderTerminateSection(s.id, s.shopName || s.publicCode)}
@@ -4991,6 +4936,7 @@
     const history = requestHistoryById[r.id] || [];
     const isNewShop = r.kind === 'NEW_SHOP';
     const requesterIdentity = r.requesterUsername ? '@'+escapeHtml(r.requesterUsername) : 'Telegram ID: '+escapeHtml(r.requestedByUserId || r.requesterTelegramId);
+    const receipt = r.hasReceipt ? `<button type="button" onclick="viewReceipt('${r.id}')">Ko‘rish</button>` : r.receiptRequestedAt ? 'So‘ralgan' : 'Yo‘q';
     return `
       <div class="plat-admin-detail-hero">
         <span class="plat-admin-detail-icon">${pIcon('inbox',22)}</span>
@@ -4999,31 +4945,29 @@
       </div>
       ${renderRequestNextAction(r)}
       ${renderSubscriptionAddonDetails(r)}
-      <section class="plat-admin-section">
-        <div class="plat-admin-section-head"><div><span class="plat-admin-eyebrow">Ariza</span><h2>So'rov ma'lumotlari</h2></div></div>
-        <div class="plat-admin-detail-grid">
-          ${isNewShop ? `<div><small>Do'kon nomi</small><b>${escapeHtml(r.requestedShopName || '—')}</b></div><div><small>Owner Telegram ID</small><b>${escapeHtml(r.ownerTelegramId || '—')}</b></div><div><small>Ariza yuboruvchi</small><b>Telegram ID ${escapeHtml(r.requestedByUserId || r.requesterTelegramId)}</b></div>` : ''}
-          <div><small>Tarif</small><b>${escapeHtml(r.tariffName)}</b></div><div><small>Davr</small><b>${r.billingPeriod==='ANNUAL'?'Yillik':'Oylik'}</b></div>
-          <div><small>Summa</small><b>${money(r.totalPrice??r.tariffPrice)}</b></div><div><small>Obuna muddati</small><b>${escapeHtml(String(r.durationDays || 30))} kun</b></div>
-          <div><small>To'lov usuli</small><b class="plat-admin-payment-method-value">${r.paymentMethod ? `${paymentProviderBadge(r.paymentMethod, true)} ${escapeHtml(paymentProviderName(r.paymentMethod))}` : '—'}</b></div><div><small>So'rov yaratildi</small><b>${formatDateTime(r.createdAt)}</b></div>
-          <div><small>So'rov ID</small><b class="is-code">${escapeHtml(r.id)}</b></div><div><small>Tekshirish vaqti</small><b>${r.paymentClaimedAt ? formatDateTime(r.paymentClaimedAt) : 'Hali tasdiqlanmagan'}</b></div>
-        </div>
+      <section class="st-facts">
+        <div><small>Summa</small><b>${money(r.totalPrice??r.tariffPrice)}</b></div>
+        <div><small>Tarif</small><b>${escapeHtml(r.tariffName)} · ${r.billingPeriod==='ANNUAL'?'yillik':'oylik'}</b></div>
+        <div><small>To‘lov usuli</small><b>${r.paymentMethod ? escapeHtml(paymentProviderName(r.paymentMethod)) : '—'}</b></div>
+        <div><small>Chek</small><b>${receipt}</b></div>
       </section>
-      <section class="plat-admin-section">
-        <div class="plat-admin-section-head"><div><span class="plat-admin-eyebrow">Verifikatsiya</span><h2>To'lov holati</h2></div></div>
+      ${r.status === 'REJECTED' && r.rejectReason ? `<div class="notice error">Sabab: ${escapeHtml(r.rejectReason)}</div>` : ''}
+      ${isNewShop && r.shopCreated ? `<section class="plat-provision-stage is-created"><span class="plat-provision-stage-icon">${pIcon('shop',21)}</span><div><h2>Do'kon yaratildi</h2><p><b>${escapeHtml(r.requestedShopName || 'Do\'kon')}</b> · Egasi: Telegram ID ${escapeHtml(r.ownerTelegramId || '—')}</p></div></section>` : ''}
+      ${r.status === 'NEW' && r.receiptRequestedAt && !r.hasReceipt ? `<section class="plat-admin-receipt-wait"><span>${pIcon('file',20)}</span><div><b>To'lovni tasdiqlash uchun chek kerak</b><small>Foydalanuvchidan chek so‘raldi.</small></div></section>` : ''}
+      ${r.status === 'NEW' && r.paymentClaimedAt ? `<div class="st-reject"><button class="secondary is-danger" onclick="openRejectPrompt('${r.id}')">Rad etish</button>${rejectingRequestId === r.id ? `<div class="plat-reject-box"><input type="text" id="reject-reason-${r.id}" placeholder="Rad etish sababi"><button class="secondary" onclick="submitReject('${r.id}')">Yuborish</button></div>` : ''}</div>` : ''}
+      <details class="st-details"><summary>Batafsil ${pIcon('chevronDown',16)}</summary>
         <div class="plat-admin-payment-timeline">
           <div class="${r.paymentClaimedAt?'done':''}"><span>${pIcon('clock',16)}</span><p><b>“To'ladim” tasdig'i</b><small>${r.paymentClaimedAt ? formatDateTime(r.paymentClaimedAt) : 'Hali bosilmagan'}</small></p></div>
-          <div class="${r.hasReceipt?'done':r.receiptRequestedAt?'warn':''}"><span>${pIcon('file',16)}</span><p><b>To'lov cheki</b><small>${r.hasReceipt?`Chek yuborildi · ${escapeHtml(receiptSourceLabel(r.receiptSource))} · ${formatDateTime(r.receiptUploadedAt)}`:r.receiptRequestedAt?`Chek so'raldi · ${formatDateTime(r.receiptRequestedAt)}`:'Ixtiyoriy · biriktirilmagan'}</small></p>${r.hasReceipt?`<button onclick="event.stopPropagation(); viewReceipt('${r.id}')">Ko'rish</button>`:''}</div>
+          <div class="${r.hasReceipt?'done':r.receiptRequestedAt?'warn':''}"><span>${pIcon('file',16)}</span><p><b>To'lov cheki</b><small>${r.hasReceipt?`Chek yuborildi · ${escapeHtml(receiptSourceLabel(r.receiptSource))} · ${formatDateTime(r.receiptUploadedAt)}`:r.receiptRequestedAt?`Chek so'raldi · ${formatDateTime(r.receiptRequestedAt)}`:'Biriktirilmagan'}</small></p></div>
           <div class="${r.status==='APPROVED'?'done':r.status==='REJECTED'?'danger':''}"><span>${pIcon('check',16)}</span><p><b>Admin qarori</b><small>${r.status==='NEW'?'Tekshiruv kutilmoqda':`${ds.label} · ${formatDateTime(r.reviewedAt)}`}</small></p></div>
         </div>
-        ${r.status === 'REJECTED' && r.rejectReason ? `<div class="notice error">Sabab: ${escapeHtml(r.rejectReason)}</div>` : ''}
-      </section>
-      ${r.status === 'NEW' && r.receiptRequestedAt && !r.hasReceipt ? `<section class="plat-admin-receipt-wait"><span>${pIcon('file',20)}</span><div><b>To'lovni tasdiqlash uchun chek kerak</b><p>To'lovingizni aniqlay olmadik. Tekshiruvni davom ettirish uchun to'lov chekini yuboring.</p><small>Userga “Chekni yuborish” CTA ko'rsatilmoqda.</small></div></section>` : ''}
-      ${r.status === 'NEW' && !r.paymentClaimedAt ? `<section class="plat-admin-section plat-admin-payment-wait"><div class="plat-admin-section-head"><div><span class="plat-admin-eyebrow">1-bosqich</span><h2>User to'lovi kutilmoqda</h2></div></div><div class="plat-admin-request-note">${pIcon('clock',16)} User hali “To'ladim”ni bosmagan. Bu bosqichda admin to'lovni tasdiqlamaydi, chek so'ramaydi va arizani qo'lda o'zgartirmaydi. To'lanmasa 1 soatda avtomatik o'chadi.</div></section>` : ''}
-      ${r.status === 'NEW' && r.paymentClaimedAt ? `<section class="plat-admin-section"><div class="plat-admin-section-head"><div><span class="plat-admin-eyebrow">2-bosqich</span><h2>To'lovni tekshirish</h2></div></div><div class="plat-admin-detail-actions"><button class="primary" onclick="approveRequest('${r.id}')">${pIcon('check',17)} To'lovni tasdiqlash</button>${!r.hasReceipt ? `<button class="secondary" onclick="requestReceiptForRequest('${r.id}')">${pIcon('file',17)} Chek so'rash</button>` : ''}<button class="secondary is-danger" onclick="openRejectPrompt('${r.id}')">Rad etish</button></div>${rejectingRequestId === r.id ? `<div class="plat-reject-box"><input type="text" id="reject-reason-${r.id}" placeholder="Rad etish sababi"><button class="secondary" onclick="submitReject('${r.id}')">Yuborish</button></div>` : ''}</section>` : ''}
-      ${isNewShop && r.status === 'APPROVED' && !r.shopCreated ? `<section class="plat-provision-stage"><span class="plat-provision-stage-icon">${pIcon('check',21)}</span><div><span class="plat-admin-eyebrow">Keyingi bosqich</span><h2>To'lov tasdiqlandi</h2><p>To'lov tekshiruvi yakunlandi. Arizadagi ma'lumotlar bilan do'konni yarating.</p><button class="primary" onclick="openRequestProvisioning('${r.id}')">${pIcon('shop',17)} Do'kon qo'shish</button></div></section>` : ''}
-      ${isNewShop && r.shopCreated ? `<section class="plat-provision-stage is-created"><span class="plat-provision-stage-icon">${pIcon('shop',21)}</span><div><span class="plat-admin-eyebrow">Provisioning yakunlandi</span><h2>Do'kon yaratildi</h2><p><b>${escapeHtml(r.requestedShopName || 'Do\'kon')}</b> → Owner: Telegram ID ${escapeHtml(r.ownerTelegramId || '—')}</p>${r.appliedShopId?`<small>Shop ID: ${escapeHtml(r.appliedShopId)}</small>`:''}</div></section>` : ''}
-      <section class="plat-application-timeline-card plat-admin-history"><div class="plat-application-section-title"><span>${pIcon('clock',17)}</span><div><b>Ariza tarixi</b><small>Server vaqtida saqlangan to'liq timeline.</small></div></div>${requestHistoryLoadingId===r.id && !history.length?`<div class="plat-request-list-loading"><span class="spinner"></span></div>`:renderRequestTimeline(history,r)}</section>
+        <div class="plat-admin-detail-grid">
+          ${isNewShop ? `<div><small>Do'kon nomi</small><b>${escapeHtml(r.requestedShopName || '—')}</b></div><div><small>Egasining Telegram ID</small><b>${escapeHtml(r.ownerTelegramId || '—')}</b></div>` : ''}
+          <div><small>Obuna muddati</small><b>${escapeHtml(String(r.durationDays || 30))} kun</b></div><div><small>So'rov yaratildi</small><b>${formatDateTime(r.createdAt)}</b></div>
+          <div><small>So'rov ID</small><b class="is-code">${escapeHtml(r.id)}</b></div>${r.appliedShopId ? `<div><small>Do‘kon ID</small><b class="is-code">${escapeHtml(r.appliedShopId)}</b></div>` : ''}
+        </div>
+        <section class="plat-application-timeline-card plat-admin-history"><div class="plat-application-section-title"><span>${pIcon('clock',17)}</span><div><b>Ariza tarixi</b></div></div>${requestHistoryLoadingId===r.id && !history.length?`<div class="plat-request-list-loading"><span class="spinner"></span></div>`:renderRequestTimeline(history,r)}</section>
+      </details>
     `;
   }
   function openRequestProvisioning(requestId) {
@@ -5209,8 +5153,7 @@
   function renderAdminCategoryIconsBody() {
     const activeCustom = adminCategoryIcons.filter((x)=>x.isActive).length;
     const inactiveCustom = adminCategoryIcons.length - activeCustom;
-    return `<div class="plat-settings-page-intro is-compact"><span class="plat-admin-eyebrow">Task 17 · SVG kutubxona</span><h2>Kategoriya ikonlari</h2><p>1045 ta bazaviy SVG barcha Shop App'larda mavjud. Bu yerdan keyinchalik yangi SVGlarni deploysiz qo'shishingiz mumkin.</p></div>
-      <div class="plat-category-icon-stats"><div><b>${adminCategoryIconPackagedCount}</b><small>Bazaviy SVG</small></div><div><b>${activeCustom}</b><small>Qo'shilgan faol</small></div><div><b>${inactiveCustom}</b><small>O'chirilgan</small></div></div>
+    return `<p class="st-note">${adminCategoryIconPackagedCount} ta tayyor ikon bor · qo‘shilganlari: ${activeCustom} faol, ${inactiveCustom} o‘chirilgan</p>
       <section class="plat-settings-section plat-category-icon-upload">
         <div class="plat-settings-section-head"><div><h3>Yangi SVG qo'shish</h3><p>Bir martada 50 tagacha SVG tanlash mumkin. Fayl nomi icon ID sifatida ishlatiladi.</p></div></div>
         <label>Guruh<input id="category-icon-group" type="text" value="custom" maxlength="32" placeholder="masalan: sport_new"></label>
@@ -5262,12 +5205,10 @@
     } catch (e) { console.error(e); }
   }
   function renderAdminTariffsTab() {
-    const activeCount = adminTariffs.filter((t)=>t.isActive).length;
     return `
-      <div class="plat-admin-list-head is-with-action"><div><span class="plat-admin-eyebrow">Obuna katalogi</span><p>Tariflar, limitlar va foydalanuvchiga ko'rinadigan imkoniyatlarni boshqaring.</p></div><button class="plat-admin-add-btn" onclick="openNewTariffDraft()">${pIcon('plus',17)} Yangi tarif</button></div>
-      <div class="plat-admin-tariff-summary"><div><b>${adminTariffs.length}</b><small>Jami tarif</small></div><div><b>${activeCount}</b><small>Faol</small></div><div><b>${adminTariffs.filter((t)=>t.isPopular).length}</b><small>Ommabop</small></div></div>
+      <button class="plat-admin-add-btn st-add" onclick="openNewTariffDraft()">${pIcon('plus',17)} Yangi tarif</button>
       ${tariffDraft ? renderTariffDraftForm() : ''}
-      <div class="plat-admin-tariff-list">${adminTariffs.length ? adminTariffs.map(renderAdminTariffRow).join('') : `<div class="plat-admin-empty"><span>${pIcon('diamond',24)}</span><b>Hozircha tarif yo'q</b><small>Yangi tarif yaratish uchun yuqoridagi tugmadan foydalaning.</small></div>`}</div>
+      <div class="plat-admin-tariff-list">${adminTariffs.length ? adminTariffs.map(renderAdminTariffRow).join('') : `<div class="plat-admin-empty"><span>${pIcon('diamond',24)}</span><b>Hozircha tarif yo'q</b></div>`}</div>
     `;
   }
 
@@ -5276,30 +5217,24 @@
   function openAdminLifecycleSettings(){ lifecycleSettingsDraft = JSON.parse(JSON.stringify(platformLifecycleSettings)); openPage('ADMIN_LIFECYCLE_SETTINGS'); loadAdminSettings(); }
   function renderAdminLifecycleSettingsBody() {
     const d = lifecycleSettingsDraft || platformLifecycleSettings;
-    return `<div class="plat-settings-page-intro"><span class="plat-admin-eyebrow">Lifecycle boshqaruvi</span><h2>Muzlatish va o'chirish</h2><p>Do'kon holati o'zgarganda userga nima ko'rinishi, kimga murojaat qilishi va Telegram xabarlari qanday ishlashini boshqaring.</p></div>
-      <section class="plat-settings-section plat-lifecycle-settings">
-        <div class="plat-settings-section-head"><div><h3>Avtomatik muzlatish</h3><p>Obuna muddati tugaganda do'konni avtomatik muzlatish.</p></div></div>
+    return `<details class="plat-settings-section plat-lifecycle-settings st-acc" open><summary>Avtomatik muzlatish ${pIcon('chevronDown',16)}</summary>
         <label class="plat-toggle-row"><span><b>Obuna tugaganda muzlatish</b><small>Subscription cron orqali avtomatik bajariladi</small></span><input type="checkbox" id="lcs-auto-freeze" ${d.autoFreezeOnExpiry!==false?'checked':''}></label>
         <label class="plat-form-field"><span>Ma'lumotni saqlash muddati <em>kun</em></span><input type="number" id="lcs-retention" min="1" max="365" value="${escapeHtml(String(d.retentionDays||30))}"></label>
-      </section>
-      <section class="plat-settings-section plat-lifecycle-settings">
-        <div class="plat-settings-section-head"><div><h3>Aloqa</h3><p>Muzlatilgan yoki o'chirilgan do'kon egasiga ko'rsatiladigan support manzili.</p></div></div>
+      </details>
+      <details class="plat-settings-section plat-lifecycle-settings st-acc"><summary>Aloqa tugmasi ${pIcon('chevronDown',16)}</summary>
         <div class="plat-form-grid"><label><span>Tugma nomi</span><input id="lcs-support-label" value="${escapeHtml(d.supportLabel||"Admin bilan bog'lanish")}"></label><label><span>Telegram / havola</span><input id="lcs-support-url" value="${escapeHtml(d.supportUrl||'')}" placeholder="https://t.me/... yoki tg://..."></label></div>
-      </section>
-      <section class="plat-settings-section plat-lifecycle-settings">
-        <div class="plat-settings-section-head"><div><h3>Muzlatish</h3><p>Platform ichidagi attention-card va admin tanlaydigan sabablar.</p></div></div>
+      </details>
+      <details class="plat-settings-section plat-lifecycle-settings st-acc"><summary>Muzlatish matni ${pIcon('chevronDown',16)}</summary>
         <label class="plat-form-field"><span>Sarlavha</span><input id="lcs-freeze-title" value="${escapeHtml(d.freezeUserTitle||'')}"></label>
         <label class="plat-form-field"><span>Userga matn</span><textarea id="lcs-freeze-body" rows="4">${escapeHtml(d.freezeUserBody||'')}</textarea></label>
         <label class="plat-form-field"><span>Qayta ishga tushirish yo'riqnomasi</span><textarea id="lcs-freeze-action" rows="3">${escapeHtml(d.freezeActionText||'')}</textarea></label>
         <label class="plat-form-field"><span>Muzlatish sabablari <em>har qatorga bittadan</em></span><textarea id="lcs-freeze-reasons" rows="5">${escapeHtml((d.freezeReasons||[]).join('\n'))}</textarea></label>
-      </section>
-      <section class="plat-settings-section plat-lifecycle-settings">
-        <div class="plat-settings-section-head"><div><h3>O'chirish</h3><p>Do'kon TERMINATED bo'lganda Platform ichida ko'rsatiladigan matn.</p></div></div>
+      </details>
+      <details class="plat-settings-section plat-lifecycle-settings st-acc"><summary>O‘chirish matni ${pIcon('chevronDown',16)}</summary>
         <label class="plat-form-field"><span>Sarlavha</span><input id="lcs-terminate-title" value="${escapeHtml(d.terminateUserTitle||'')}"></label>
         <label class="plat-form-field"><span>Userga matn</span><textarea id="lcs-terminate-body" rows="4">${escapeHtml(d.terminateUserBody||'')}</textarea></label>
         <label class="plat-form-field"><span>O'chirish sabablari <em>har qatorga bittadan</em></span><textarea id="lcs-terminate-reasons" rows="5">${escapeHtml((d.terminateReasons||[]).join('\n'))}</textarea></label>
-      </section>
-      <div class="plat-settings-note">${pIcon('bell',17)}<span>Telegramda yuboriladigan <b>Muzlatildi / Qayta faollashtirildi / O'chirildi</b> shablonlari “Avtomatik xabarlar” bo'limida alohida tahrirlanadi.</span></div>
+      </details>
       <button class="primary plat-settings-save-wide" onclick="saveLifecycleSettings()">${pIcon('check',16)} Parametrlarni saqlash</button>`;
   }
   async function saveLifecycleSettings() {
@@ -5337,7 +5272,6 @@
   function renderAdminPaymentSettingsBody(){
     const cardActive = paymentInfoDraft?.isActive !== false && !!paymentInfoDraft?.cardNumber;
     return `
-      <div class="plat-settings-page-intro"><span class="plat-admin-eyebrow">Checkout konfiguratsiyasi</span><h2>To'lov usullari</h2><p>Userga faqat faol qilingan to'lov usullari ko'rinadi.</p></div>
       <section class="plat-settings-section"><div class="plat-settings-section-head"><div><h3>To'lov kartasi</h3><p>Bank kartasi orqali qo'lda tekshiriladigan to'lov.</p></div>${paymentInfoDraft?.cardNumber?`<label class="plat-switch"><input type="checkbox" ${cardActive?'checked':''} onchange="togglePlatformCardActive(this.checked)"><span></span></label>`:''}</div>
       ${paymentInfoDraft?.cardNumber ? `<div class="plat-payment-method-card is-bank"><span class="plat-method-logo">${pIcon('card',20)}</span><div><b>${maskedCardNumber(paymentInfoDraft.cardNumber)}</b><small>${escapeHtml(paymentInfoDraft.cardHolder||'Karta egasi kiritilmagan')}</small></div><button onclick="editPlatformCard()">Tahrirlash</button></div>` : `<button class="plat-add-setting-card" onclick="editPlatformCard()">${pIcon('plus',18)}<span><b>Karta qo'shish</b><small>Karta raqami va egasini kiriting</small></span></button>`}
       ${paymentInfoDraft?.editing ? renderPlatformCardEditor() : ''}</section>
@@ -5356,10 +5290,10 @@
     RETENTION:{title:"Muzlatilgan ma'lumot eslatmalari",subtitle:"Saqlash muddati tugashidan oldingi ogohlantirishlar",types:['GRACE_7D','GRACE_1D'],icon:'clock',tone:'blue'},
     VISITOR:{title:'Yangi foydalanuvchi eslatmalari',subtitle:"Mini App ochgan, hali obuna olmagan userlar",types:['VISITOR_1D','VISITOR_3D','VISITOR_7D'],icon:'user',tone:'violet'},
   };
-  function renderAdminNotificationSettingsBody(){ return `<div class="plat-settings-page-intro"><span class="plat-admin-eyebrow">Telegram automation</span><h2>Avtomatik xabarlar</h2><p>Xabarlarni maqsadiga ko'ra guruhlab boshqaring.</p></div><div class="plat-notification-groups">${Object.entries(NOTIFICATION_GROUPS).map(([key,g])=>{const rows=adminNotificationTemplates.filter(t=>g.types.includes(t.type));const on=rows.filter(t=>t.isActive).length;return `<button onclick="openNotificationGroup('${key}')"><span class="is-${g.tone}">${pIcon(g.icon,20)}</span><div><b>${g.title}</b><small>${g.subtitle}</small><em>${on}/${g.types.length} faol</em></div>${pIcon('arrowRight',17)}</button>`}).join('')}</div><div class="plat-settings-note">${pIcon('info',17)}<span>Xabar matni, statusi va test yuborish har bir guruh ichida boshqariladi.</span></div>`; }
+  function renderAdminNotificationSettingsBody(){ return `<div class="plat-notification-groups">${Object.entries(NOTIFICATION_GROUPS).map(([key,g])=>{const rows=adminNotificationTemplates.filter(t=>g.types.includes(t.type));const on=rows.filter(t=>t.isActive).length;return `<button onclick="openNotificationGroup('${key}')"><span class="is-${g.tone}">${pIcon(g.icon,20)}</span><div><b>${g.title}</b><small>${g.subtitle}</small><em>${on}/${g.types.length} faol</em></div>${pIcon('arrowRight',17)}</button>`}).join('')}</div>`; }
   function openNotificationGroup(key){ if(!NOTIFICATION_GROUPS[key])return; notificationGroupKey=key; openPage('ADMIN_NOTIFICATION_GROUP'); }
   function notificationGroupTitle(){ return NOTIFICATION_GROUPS[notificationGroupKey]?.title || 'Xabarlar'; }
-  function renderAdminNotificationGroupBody(){ const g=NOTIFICATION_GROUPS[notificationGroupKey]; if(!g)return ''; const rows=adminNotificationTemplates.filter(t=>g.types.includes(t.type)); return `<div class="plat-settings-page-intro is-compact"><span class="plat-admin-eyebrow">Telegram xabarlari</span><h2>${escapeHtml(g.title)}</h2><p>${escapeHtml(g.subtitle)}</p></div>${notificationTemplateDraft?renderNotificationTemplateDraftForm():''}<div class="plat-notification-template-list">${rows.map(renderAdminNotificationTemplateRow).join('')}</div>`; }
+  function renderAdminNotificationGroupBody(){ const g=NOTIFICATION_GROUPS[notificationGroupKey]; if(!g)return ''; const rows=adminNotificationTemplates.filter(t=>g.types.includes(t.type)); return `<p class="st-note">${escapeHtml(g.subtitle)}</p>${notificationTemplateDraft?renderNotificationTemplateDraftForm():''}<div class="plat-notification-template-list">${rows.map(renderAdminNotificationTemplateRow).join('')}</div>`; }
   const NOTIFICATION_TEMPLATE_LABELS = {
     EXPIRY_7D: "Obuna tugashiga 7 kun qoldi",
     EXPIRY_3D: "Obuna tugashiga 3 kun qoldi",

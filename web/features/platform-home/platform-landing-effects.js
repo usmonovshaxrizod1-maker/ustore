@@ -1,6 +1,6 @@
 // Behaviour of the landing page in a real browser: the live shop preview and pointer motion.
 // Everything registered here is removed again by the returned function.
-import { SHOP_KINDS, findShopKind, shopSlug } from './shop-kinds.js?v=20261224a';
+import { SHOP_KINDS, findShopKind, shopSlug } from './shop-kinds.js?v=20261224b';
 
 const HERO_KINDS = Object.freeze(['kiyim', 'kosmetika', 'sport', 'elektronika', 'gullar', 'oziq']);
 const money = (n) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} so‘m`;

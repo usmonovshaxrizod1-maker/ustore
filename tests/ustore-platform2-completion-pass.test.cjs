@@ -104,7 +104,7 @@ test('admin Do\'kon-tafsiloti is now summary + 6 navigation rows (Obuna va tarif
     "if (p === 'SHOP_SUB_PAYMENTS') return pageShell(\"To'lovlar\", renderShopPaymentsBody(),",
     "if (p === 'SHOP_SUB_LIFECYCLE') return pageShell(\"Do'kon holati\", renderShopLifecycleBody(),",
     "if (p === 'SHOP_SUB_ACTIVITY') return pageShell(\"Faoliyat tarixi\", renderShopActivityBody(),",
-    "if (p === 'SHOP_SUB_SUPPORT') return pageShell(\"Support\", renderShopSupportBody(),",
+    "if (p === 'SHOP_SUB_SUPPORT') return pageShell(\"Yordam\", renderShopSupportBody(),",
   ]) {
     assert.ok(platformApp.includes(route), `missing route: ${route}`);
   }

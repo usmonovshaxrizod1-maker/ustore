@@ -1,7 +1,7 @@
 import { createStatePanel } from '../../components/ui.js';
-import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261224a';
-import { SHOP_KINDS } from './shop-kinds.js?v=20261224a';
-import { startLandingEffects } from './platform-landing-effects.js?v=20261224a';
+import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261224b';
+import { SHOP_KINDS } from './shop-kinds.js?v=20261224b';
+import { startLandingEffects } from './platform-landing-effects.js?v=20261224b';
 
 function getDocument(documentRef) {
   const doc = documentRef ?? globalThis.document;

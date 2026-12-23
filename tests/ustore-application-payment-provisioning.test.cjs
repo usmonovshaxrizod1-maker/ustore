@@ -112,7 +112,8 @@ test('new-shop checkout takes the name from the form and the owner from the sign
 });
 
 test('approved NEW_SHOP opens an explicit provisioning stage instead of silently ending the request', () => {
-  assert.match(app, /<h2>To'lov tasdiqlandi<\/h2>/);
+  // The next-step block is the one place that offers provisioning after approval.
+  assert.match(app, /onclick="openRequestProvisioning\('\$\{r\.id\}'\)">\$\{pIcon\('shop',16\)\} Botni ulash/);
   assert.match(app, /Do'kon qo'shish/);
   assert.match(app, /function renderRequestProvisioningBody/);
   for (const field of ["Do'kon nomi",'Owner Telegram ID','Tarif','Davr',"To'langan summa",'Obuna muddati','Bonus kunlar','Ariza ID']) {
@@ -139,7 +140,7 @@ test('provisioning retry reuses applied_shop_id and does not call the create RPC
 
 test('provisioned shop records exact owner in admin detail and appears through existing membership-based My Shops', () => {
   assert.match(app, /<h2>Do'kon yaratildi<\/h2>/);
-  assert.match(app, /Owner: Telegram ID/);
+  assert.match(app, /Egasi: Telegram ID/);
   assert.match(api, /listMyShops\(db, tgId\)/);
   const rpc = fs.readFileSync(path.join(root, 'supabase', 'migrations', '009_platform_provisioning.sql'), 'utf8');
   assert.match(rpc, /insert into public\.shop_memberships \(shop_id, telegram_user_id, role, status\)[\s\S]*p_owner_telegram_id, 'OWNER', 'ACTIVE'/);
