@@ -158,6 +158,12 @@
     alert: '<path d="M10.3 3.7 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.7a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
     paperclip: '<path d="m21.4 11.6-8.5 8.5a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.8-2.8l8.4-8.4"/>',
     snow: '<path d="M12 2v20M4.2 6.5l15.6 11M4.2 17.5l15.6-11M8 4l4 2 4-2M8 20l4-2 4 2"/>',
+    bot: '<rect x="4" y="8" width="16" height="12" rx="4"/><path d="M12 8V4M9 13v1M15 13v1M9.5 17h5M2 13v3M22 13v3"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 16-5-5L5 20"/>',
+    link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    scan: '<path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/>',
+    tablet: '<rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M11 18h2"/>',
   };
   function pIcon(name, size) {
     const s = size || 18;
@@ -330,14 +336,13 @@
   let myRequestReceiptFile = null;
   let myRequestReceiptPreviewUrl = null;
   let attachingMyRequestReceipt = false;
+  let adminStatsOpen = false;
   let newShopName = '';
   let newShopOwnerTelegramId = '';
   // Bot nomi/bio/rasmi — ixtiyoriy. Request bilan draft/final holatda
   // saqlanadi; Super Admin bot tokenini ulagach Platform Telegram Bot API
   // orqali nom/bio/description/profile rasmini avtomatik qo'llaydi. Username
   // ataylab o'zgartirilmaydi.
-  let newShopBotName = '';
-  let newShopBotBio = '';
   let newShopBotPhotoFile = null;
   let newShopBotPhotoPreviewUrl = null;
   // 3-topshiriq: NEW_SHOP to'lov oynasi ochilishi bilan 1 soatlik
@@ -486,6 +491,8 @@
   }
   function switchTab(tab) {
     activePage = null;
+    // "Do'konlarim" is part of the one home screen now; old links and buttons still work.
+    if (!isAdminMode && tab === 'shops') tab = 'home';
     if (!isAdminMode && tab === 'subscription') resetSubscriptionFlow();
     currentTab = tab;
     render({ preserve: false, scrollTop: true });
@@ -523,6 +530,9 @@
             const planId = params.get('plan') || '';
             if (planId && tariffs.some((tariff) => String(tariff.id) === planId)) startNewShopWithTariff(planId);
             else startNewShopFlow();
+            // The name typed into the landing preview replaces an older saved draft.
+            const typedName = String(params.get('name') || '').trim().slice(0, 80);
+            if (typedName && flowKind === 'NEW_SHOP') { newShopName = typedName; saveNewShopLocalDraft(); rerenderActivePage(); }
           }
         }
         if (section === 'shops' && segments[3]) openMyShopManage(segments[3]);
@@ -539,6 +549,7 @@
     if (tab === 'support' && isAdminMode) loadAdminSupportTickets();
     if (tab === 'settings' && isAdminMode) loadAdminSettings();
     if (tab === 'dashboard') { loadDashboardSummary(); loadAnalytics(); }
+    if (tab === 'help' && !isAdminMode) loadMySupportTickets();
     // Platform 2.0, Completion pass (2.1-band): "To'lovlar" tabi endi
     // (do'koni bor userlar uchun) to'lov tarixini ko'rsatadi.
     if (tab === 'subscription' && !isAdminMode && myShops.length) {
@@ -602,10 +613,6 @@
     const popover = document.getElementById('plat-role-popover');
     if (popover && !popover.classList.contains('hidden') && !e.target.closest('#plat-role-popover') && !e.target.closest('#plat-person-btn')) {
       popover.classList.add('hidden');
-    }
-    const shopMenu = document.getElementById('plat-dashboard-shop-menu');
-    if (shopMenu && !shopMenu.classList.contains('hidden') && !e.target.closest('#plat-dashboard-shop-menu') && !e.target.closest('.plat-shop-switch-btn')) {
-      shopMenu.classList.add('hidden');
     }
   });
   function toggleAdminRole() {
@@ -719,15 +726,11 @@
       return;
     }
 
-    // 2026-08-27, USER platform redesign 3-band: Bosh sahifa endi ikki xil
-    // holat — do'koni yo'q userga hamon marketing landing (3A), do'koni BOR
-    // userga esa amaliy dashboard (5-band, renderShopDashboard). Avvalgi
-    // "6-band root-cause fix" (har doim landing) shu spec bilan ATAYLAB
-    // bekor qilinmoqda — MD buni aniq talab qiladi (skrinshot 02).
+    // "Do'konim": without a shop it is a single "open a shop" card, with shops it is the list.
     const showLanding = !isAdminMode && currentTab === 'home' && !myShops.length;
     const showDashboard = !isAdminMode && currentTab === 'home' && myShops.length > 0;
     try {
-      const baseBody = showLanding ? renderLandingHero() : showDashboard ? renderShopDashboard() : renderTabBody();
+      const baseBody = showLanding ? renderLandingHero() : showDashboard ? renderMyShopsTab() : renderTabBody();
       const body = !isAdminMode && currentTab === 'home' ? `${renderTelegramLinkCard()}${renderUserRequestsHomeTop()}${baseBody}` : baseBody;
       app.innerHTML = `${renderChrome(body)}`;
       browserBridge?.appReady?.();
@@ -833,7 +836,6 @@
     document.getElementById('app')?.classList?.toggle('st-enter', view !== lastStudioView);
     if (view !== lastStudioView) { lastStudioView = view; if (studioMenuOpen) toggleStudioMenu(false); }
     renderNow();
-    try { initTariffCarousels(); } catch (_) {}
     if (snapshot) restorePlatformUiState(snapshot);
     else if (opts.scrollTop) requestAnimationFrame(() => window.scrollTo(0, 0));
   }
@@ -852,7 +854,6 @@
         <div class="plat-header-title">${browserBridge ? (activePage ? 'UStorE' : isAdminMode && currentTab === 'shops' ? 'Do‘konlar' : STUDIO_TITLES[currentTab] || 'UStorE') : isAdminMode ? 'UStorE Admin' : 'UStorE'}</div>
         <div class="plat-header-actions">
           ${!isAdminMode ? `<button class="plat-header-btn plat-header-notice-btn" onclick="openOwnerNotifications()" aria-label="Bildirishnomalar" title="Bildirishnomalar">${pIcon('bell',18)}${ownerNotifications.filter((n)=>!n.readAt).length ? `<em>${Math.min(9,ownerNotifications.filter((n)=>!n.readAt).length)}${ownerNotifications.filter((n)=>!n.readAt).length>9?'+':''}</em>` : ''}</button>` : ''}
-          ${!isAdminMode ? `<button class="plat-header-btn plat-header-request-btn" onclick="openMyRequests()" aria-label="Arizalarim">${pIcon('inbox',17)}${myRequests.filter((r)=>r.status==='NEW').length ? `<em>${Math.min(9,myRequests.filter((r)=>r.status==='NEW').length)}${myRequests.filter((r)=>r.status==='NEW').length>9?'+':''}</em>` : ''}</button>` : ''}
           <button id="plat-person-btn" class="plat-header-btn" onclick="togglePersonMenu(event)" aria-label="Profil">${!isAdminMode && tg?.initDataUnsafe?.user?.photo_url ? `<img src="${escapeHtml(tg.initDataUnsafe.user.photo_url)}" class="plat-header-avatar-img" alt="">` : pIcon('user', 17)}</button>
         </div>
       </div>
@@ -869,8 +870,7 @@
     // qayta nomlangan (backend/tab id 'subscription' O'ZGARMAYDI — faqat
     // ko'rinadigan yorliq, ichki state/routingga tegilmagan).
     const userTabs = [
-      ['home', 'home', 'Bosh sahifa'], ['shops', 'shop', "Do'konlarim"], ['subscription', 'diamond', "To'lovlar"],
-      ['help', 'chat', 'Yordam'],
+      ['home', 'shop', "Do'konim"], ['subscription', 'wallet', "To'lov"], ['help', 'chat', 'Yordam'],
     ];
     // Platform 2.0, Bosqich 2 (A-band): admin navigatsiyasi qayta tashkil
     // qilindi — Tariflar endi alohida tab EMAS (Sozlamalar ichiga ko'chdi),
@@ -878,8 +878,8 @@
     // (kundalik ish, sozlama emas). "Profil" nomi "Sozlamalar"ga o'zgardi —
     // ichki tab id 'profile' emas, 'settings' (routing/state ham yangilangan).
     const adminTabs = [
-      ['dashboard', 'dashboard', 'Dashboard'], ['requests', 'inbox', 'Arizalar'], ['shops', 'shop', "Do'konlar"],
-      ['support', 'headset', 'Support'], ['settings', 'gear', 'Sozlamalar'],
+      ['dashboard', 'dashboard', 'Ishlar'], ['requests', 'inbox', 'Arizalar'], ['shops', 'shop', "Do'konlar"],
+      ['support', 'headset', 'Yordam'], ['settings', 'gear', 'Sozlamalar'],
     ];
     const tabs = isAdminMode ? adminTabs : userTabs;
     return `
@@ -901,26 +901,22 @@
     document.body.classList.toggle('st-menu-open', studioMenuOpen);
     document.getElementById('st-burger')?.setAttribute('aria-expanded', String(studioMenuOpen));
   }
-  const STUDIO_TITLES = { home: 'Bosh sahifa', shops: 'Do‘konlarim', subscription: 'To‘lovlar', help: 'Yordam', profile: 'Profil', dashboard: 'Dashboard', requests: 'Arizalar', support: 'Support', settings: 'Sozlamalar' };
+  const STUDIO_TITLES = { home: 'Do‘konim', subscription: 'To‘lov', help: 'Yordam', profile: 'Profil', dashboard: 'Ishlar', requests: 'Arizalar', support: 'Yordam', settings: 'Sozlamalar' };
   function renderStudioSide() {
     const tabs = isAdminMode
-      ? [['dashboard','dashboard','Dashboard'],['requests','inbox','Arizalar'],['shops','shop','Do‘konlar'],['support','headset','Support'],['settings','gear','Sozlamalar']]
-      : [['home','home','Bosh sahifa'],['shops','shop','Do‘konlarim'],['subscription','diamond','To‘lovlar'],['help','chat','Yordam']];
+      ? [['dashboard','dashboard','Ishlar'],['requests','inbox','Arizalar'],['shops','shop','Do‘konlar'],['support','headset','Yordam'],['settings','gear','Sozlamalar']]
+      : [['home','shop','Do‘konim'],['subscription','wallet','To‘lov'],['help','chat','Yordam']];
     const item = (active, icon, label, action, count) => `<button type="button" class="st-nv${active ? ' active' : ''}" ${active ? 'aria-current="page"' : ''} onclick="toggleStudioMenu(false);${action}">${pIcon(icon, 19)}<span>${label}</span>${count ? `<em>${count > 9 ? '9+' : count}</em>` : ''}</button>`;
-    const accountPage = activePage === 'MY_REQUESTS' || activePage === 'MY_REQUEST_DETAILS' || activePage === 'OWNER_NOTIFICATIONS';
+    const accountPage = activePage === 'OWNER_NOTIFICATIONS';
     const name = browserPlatformActor?.displayName || 'UStorE foydalanuvchi';
     return `
       <aside class="st-side${studioMenuOpen ? ' is-open' : ''}" id="st-side">
         <button type="button" class="st-logo" onclick="toggleStudioMenu(false);goHomePage()"><b></b>UStorE${isAdminMode ? '<small>Admin</small>' : ''}</button>
         <nav class="st-nav" aria-label="Platforma bo‘limlari">
           ${tabs.map(([id, icon, label]) => item(!accountPage && currentTab === id, icon, label, `switchTab('${id}')`)).join('')}
-          ${isAdminMode ? '' : `<span class="st-grp">Akkaunt</span>
-          ${item(activePage === 'MY_REQUESTS' || activePage === 'MY_REQUEST_DETAILS', 'inbox', 'Arizalarim', 'openMyRequests()', myRequests.filter((r) => r.status === 'NEW').length)}
-          ${item(activePage === 'OWNER_NOTIFICATIONS', 'bell', 'Bildirishnomalar', 'openOwnerNotifications()', ownerNotifications.filter((n) => !n.readAt).length)}
-          ${item(!accountPage && currentTab === 'profile', 'user', 'Profil', "switchTab('profile')")}`}
           ${isSuperAdmin ? `<span class="st-grp">Boshqaruv</span>${item(false, isAdminMode ? 'user' : 'lock', isAdminMode ? 'Foydalanuvchi rejimi' : 'Admin rejimi', 'toggleAdminRole()')}` : ''}
         </nav>
-        <div class="st-who"><i aria-hidden="true">${escapeHtml(name.trim().slice(0, 1).toUpperCase() || 'U')}</i><div><b>${escapeHtml(name)}</b><small>${isSuperAdmin ? 'Super admin' : 'Platforma akkaunti'}</small></div></div>
+        <button type="button" class="st-who" onclick="toggleStudioMenu(false);${isAdminMode ? "switchTab('settings')" : "switchTab('profile')"}"><i aria-hidden="true">${escapeHtml(name.trim().slice(0, 1).toUpperCase() || 'U')}</i><div><b>${escapeHtml(name)}</b><small>${isSuperAdmin ? 'Super admin' : 'Profil'}</small></div></button>
       </aside>
       <button type="button" class="st-scrim" aria-label="Menyuni yopish" onclick="toggleStudioMenu(false)"></button>`;
   }
@@ -954,7 +950,7 @@
     if (p === 'MY_SHOP_SUB_SUBSCRIPTION') return pageShell("Obuna va tarif", renderMyShopSubscriptionBody(), { onBack: "openPage('MY_SHOP_DETAILS')" });
     if (p === 'MY_SHOP_SUB_PAYMENTS') return pageShell("To'lovlar", renderMyPaymentHistoryBody({ hideHeading: true }), { onBack: "openPage('MY_SHOP_DETAILS')" });
     if (p === 'MY_SHOP_SUB_BOT') return pageShell('Bot', renderMyShopBotBody(), { onBack: "openPage('MY_SHOP_DETAILS')" });
-    if (p === 'MY_SHOP_SUB_SUPPORT') return pageShell('Support', renderMyShopSupportBody(), { onBack: "openPage('MY_SHOP_DETAILS')" });
+    if (p === 'MY_SHOP_SUB_SUPPORT') return pageShell('Yordam', renderMyShopSupportBody(), { onBack: "openPage('MY_SHOP_DETAILS')" });
     if (p === 'MY_SHOP_SUB_STATUS') return pageShell("Do'kon holati", renderMyShopStatusBody(), { onBack: "openPage('MY_SHOP_DETAILS')" });
     if (p === 'MY_SHOP_SUB_ADDONS') return pageShell("Qo‘shimcha xizmatlar", renderMyShopAddonsBody(), { onBack: "openPage('MY_SHOP_DETAILS')" });
     if (p === 'SHOP_DETAILS') return pageShell("Do'kon tafsilotlari", renderShopDetailsBody(), { onBack: "switchTab('shops')" });
@@ -1392,66 +1388,17 @@
     ["Qanday to'lanadi?", "Kartaga o'tkazib, chek yuborasiz."],
     ["Obuna tugasa ma'lumotlar o'chadimi?", `Yo'q. Obuna tugaganda do'kon avval muzlatiladi va ${SHOP_FREEZE_DAYS} kun davomida ma'lumotlar saqlanadi.`],
   ];
-  // 8.2/12-band, screenshot 05: Yordam bosh sahifasidagi 3 ta preview savol
-  // — to'liq FAQ_ITEMS'dan ALOHIDA, chunki spec aynan shu 3 ta matnni beradi.
-  const FAQ_PREVIEW_ITEMS = [
-    "Botni qanday yaratish va ulash mumkin?",
-    "To'lovni qanday amalga oshirish mumkin?",
-    "Obunani qanday uzaytirish yoki o'zgartirish mumkin?",
-  ];
 
+  // An owner without a shop sees one thing to do, not a second marketing page.
   function renderLandingHero() {
     return `
-      <section class="plat-landing-hero plat-landing-hero--solo">
-        <div class="plat-landing-hero-copy">
-          <span class="plat-eyebrow">${pIcon('bolt', 13)} SAYT · MINI APP</span>
-          <h1>Do‘koningizni oching.</h1>
-          <div class="plat-landing-hero-actions">
-            <button class="primary" onclick="startNewShopFlow()">${pIcon('shop', 17)} Do'kon ochish</button>
-            <button class="secondary" onclick="document.getElementById('plat-why-ustore').scrollIntoView({behavior:'smooth'})">${pIcon('bolt', 15)} Imkoniyatlar</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>3 qadam</h2></div></div>
-        <div class="plat-how-grid">
-          <div><span>1</span><b>Tarifni tanlang</b></div>
-          <div><span>2</span><b>Obunani faollashtiring</b></div>
-          <div><span>3</span><b>Savdoni boshlang</b></div>
-        </div>
-      </section>
-
-      <section class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Tariflar</h2><p>Yillikda 2 oy bepul.</p></div></div>
-        ${renderBillingToggle()}
-        ${renderTariffCards(false, { onSelectJs: `startNewShopWithTariff('__TARIFF__')`, ctaLabel: "Tanlash" })}
-      </section>
-
-      <section class="plat-bonus-card plat-bonus-card-pro">
-        <span class="plat-bonus-icon">${pIcon('gift', 20)}</span>
-        <div><b>Birinchi obunada +7 kun bonus</b></div>
-      </section>
-
-      <section id="plat-why-ustore" class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Imkoniyatlar</h2></div></div>
-        <div class="plat-benefit-grid">
-          ${[
-            ['box','Mahsulot'],['bag','Buyurtma'],['dashboard','Ombor'],['card','Click / Payme'],['truck','Yetkazish'],['chart','Hisobot'],
-          ].map(([icon,title],i)=>`<article class="plat-benefit-card tone-${(i%4)+1}"><span>${pIcon(icon,19)}</span><div><b>${title}</b></div></article>`).join('')}
-        </div>
-        <div class="plat-trust-grid">${[['lock','Himoyalangan'],['phone','Telefondan'],['bolt','Sayt + Telegram'],['cloud','Xavfsiz server']].map(([icon,text])=>`<div class="plat-trust-card"><div class="plat-trust-card-icon">${pIcon(icon,18)}</div><div class="plat-trust-card-text">${text}</div></div>`).join('')}</div>
-      </section>
-
-      <section class="plat-landing-section">
-        <div class="plat-section-heading"><div><h2>Savollar</h2></div></div>
-        <div class="card plat-faq-card">${FAQ_ITEMS.map(([q,a])=>`<div class="plat-faq-item"><button class="plat-faq-q" onclick="toggleFaq(this)"><span>${q}</span><span class="plat-faq-chevron">${pIcon('chevronDown',16)}</span></button><div class="plat-faq-a"><div class="plat-faq-a-inner">${a}</div></div></div>`).join('')}</div>
-      </section>
-
-      <section class="plat-final-cta plat-final-cta-pro">
-        <button class="primary" onclick="startNewShopFlow()">${pIcon('rocket',16)} Do'kon ochish</button>
-      </section>
-    `;
+      <section class="st-start">
+        <span class="st-start-icon">${pIcon('shop',30)}</span>
+        <h1>Do‘koningizni oching</h1>
+        <ol><li><b>1</b>Nom</li><li><b>2</b>Tarif</li><li><b>3</b>To‘lov</li></ol>
+        <button type="button" class="primary" onclick="startNewShopFlow()">${pIcon('plus',17)} Do‘kon ochish</button>
+        <small>${pIcon('gift',14)} Birinchi obunada +7 kun bonus</small>
+      </section>`;
   }
   function renderBillingToggle() {
     return `
@@ -1488,102 +1435,40 @@
   function renderOneTariffCard(t, opts) {
     opts = opts || {};
     const isCurrent = !!(opts.currentTariffId && opts.currentTariffId === t.id);
-    const period = tariffBillingPeriod;
+    const annual = tariffBillingPeriod === 'annual';
     const tone = tariffTone(t);
     const limit = tariffLimitValue(t.productLimit);
     const annualSaving = Math.max(0, annualOriginalPrice(t.price) - annualOfferPrice(t.price));
-    const priceHtml = period === 'annual'
-      ? `<div class="plat-tariff-price-strike">${money(annualOriginalPrice(t.price))}</div><div class="plat-tariff-price">${money(annualOfferPrice(t.price))}<span>/ yil</span></div><div class="plat-tariff-annual-meta"><span class="plat-tariff-saving">2 oy bepul</span><small>${money(annualSaving)} tejaysiz</small></div><div class="plat-tariff-monthly-note">${money(t.price)} / oy</div>`
-      : `<div class="plat-tariff-price">${money(t.price)}<span>/ oy</span></div><div class="plat-tariff-monthly-note">Istalgan payt yillikka o‘tishingiz mumkin</div>`;
+    const priceHtml = annual
+      ? `<div class="plat-tariff-price-strike">${money(annualOriginalPrice(t.price))}</div><div class="plat-tariff-price">${money(annualOfferPrice(t.price))}<span>/ yil</span></div><div class="plat-tariff-annual-meta"><span class="plat-tariff-saving">2 oy bepul</span><small>${money(annualSaving)} tejaysiz</small></div>`
+      : `<div class="plat-tariff-price">${money(t.price)}<span>/ oy</span></div>`;
     let selectJs = opts.onSelectJs || `selectTariffAndContinue('${t.id}')`;
     selectJs = selectJs.replace('__TARIFF__', t.id);
     const ctaHtml = isCurrent
       ? `<button class="secondary plat-small-btn plat-tariff-current-btn" disabled>${pIcon('check', 14)} Joriy tarif</button>`
-      : `<button class="primary plat-small-btn plat-tariff-select" onclick="${selectJs}">${opts.ctaLabel || "Tarifni tanlash"} ${pIcon('arrowRight', 14)}</button>`;
-    const features = (Array.isArray(t.features) && t.features.length ? t.features : TARIFF_FEATURE_LIST).slice(0, 4);
+      : opts.picked === t.id
+        ? `<button class="primary plat-small-btn plat-tariff-select" onclick="${selectJs}">${pIcon('check', 14)} Tanlandi</button>`
+        : `<button class="${opts.picked ? 'secondary' : 'primary'} plat-small-btn plat-tariff-select" onclick="${selectJs}">${opts.ctaLabel || "Tarifni tanlash"}</button>`;
     const badge = isCurrent
-      ? '<span class="plat-tariff-badge is-current">Joriy tarif</span>'
-      : t.isPopular
-        ? `<span class="plat-tariff-badge plat-tariff-recommended">${pIcon('crown', 13)} Tavsiya etiladi</span>`
-        : '';
+      ? '<span class="st-plan-tag">Joriy</span>'
+      : t.isPopular ? '<span class="st-plan-tag">Tavsiya etiladi</span>' : '';
     return `
-      <article class="plat-tariff-card plat-pricing-card plat-tariff-tone-${tone} ${flowTariffId === t.id ? 'selected' : ''} ${isCurrent ? 'is-current' : ''} ${t.isPopular ? 'is-recommended' : ''}">
+      <article class="st-plan plat-tariff-tone-${tone} ${flowTariffId === t.id ? 'selected' : ''} ${isCurrent ? 'is-current' : ''} ${t.isPopular ? 'is-recommended' : ''}">
         ${badge}
-        <div class="plat-pricing-card-head">
-          <div><div class="plat-tariff-name">${escapeHtml(t.name)}</div><div class="plat-tariff-audience">${tariffAudienceLabel(tone)}</div></div>
-          <span class="plat-tariff-symbol">${pIcon(tone === 'premium' ? 'crown' : tone === 'business' ? 'building' : tone === 'standard' ? 'chart' : 'shop', 21)}</span>
-        </div>
-        <div class="plat-tariff-limit-hero"><span class="plat-tariff-limit-icon">${pIcon(tone === 'premium' ? 'infinity' : 'box', 22)}</span><div><strong>${limit.value}</strong><small>${limit.suffix}</small></div></div>
+        <h3>${escapeHtml(t.name)}</h3>
+        <p class="st-plan-limit"><b class="${t.productLimit === null || t.productLimit === undefined ? 'is-word' : ''}">${limit.value}</b><small>${limit.suffix}</small></p>
         <div class="plat-tariff-price-block">${priceHtml}</div>
-        <div class="plat-tariff-divider"></div>
-        <ul class="plat-tariff-features">
-          ${features.map((f) => `<li>${pIcon('checkCircle', 14)}<span title="${escapeHtml(f)}">${escapeHtml(f)}</span></li>`).join('')}
-        </ul>
         ${ctaHtml}
       </article>
     `;
   }
+  // All plans in one grid, then what every one of them includes — listed once.
   function renderTariffCards(compact, opts) {
     if (!tariffs.length) return '<p class="empty">Hozircha tarif mavjud emas.</p>';
-    // Tariflar sahifasida ham, landing teaser'da ham bir xil tor kartali
-    // infinite carousel ishlaydi. Birinchi/oxirgi clone scroll oxirida
-    // sezilmasdan real slide'ga qaytariladi.
-    const realSlides = tariffs.map((t, i) => `<div class="plat-carousel-item plat-tariff-carousel-item" data-real-index="${i}">${renderOneTariffCard(t, opts)}</div>`);
-    const slides = tariffs.length > 1
-      ? [
-          `<div class="plat-carousel-item plat-tariff-carousel-item is-clone" data-real-index="${tariffs.length - 1}" aria-hidden="true">${renderOneTariffCard(tariffs[tariffs.length - 1], opts)}</div>`,
-          ...realSlides,
-          `<div class="plat-carousel-item plat-tariff-carousel-item is-clone" data-real-index="0" aria-hidden="true">${renderOneTariffCard(tariffs[0], opts)}</div>`,
-        ]
-      : realSlides;
     return `
-      <div class="plat-carousel plat-tariff-carousel ${compact ? 'is-full-page' : ''}" data-infinite="${tariffs.length > 1 ? '1' : '0'}" onscroll="syncTariffCarouselDots(this)">${slides.join('')}</div>
-      <div class="plat-carousel-dots">${tariffs.map((_, i) => `<span class="plat-carousel-dot ${i === 0 ? 'active' : ''}"></span>`).join('')}</div>
+      <div class="st-plans">${tariffs.map((t) => renderOneTariffCard(t, opts)).join('')}</div>
+      <div class="st-plan-shared"><b>Har bir tarifda:</b>${TARIFF_FEATURE_LIST.map((f) => `<span>${pIcon('check', 13)} ${escapeHtml(f)}</span>`).join('')}</div>
     `;
-  }
-  function nearestTariffCarouselItem(carousel) {
-    const items = Array.from(carousel?.querySelectorAll('.plat-tariff-carousel-item') || []);
-    if (!items.length) return { items, item: null, index: -1 };
-    let index = 0;
-    let bestDistance = Infinity;
-    items.forEach((item, i) => {
-      const distance = Math.abs(item.offsetLeft - carousel.scrollLeft);
-      if (distance < bestDistance) { bestDistance = distance; index = i; }
-    });
-    return { items, item: items[index], index };
-  }
-  function syncTariffCarouselDots(carousel) {
-    if (!carousel) return;
-    const { items, item, index } = nearestTariffCarouselItem(carousel);
-    const dots = Array.from(carousel.nextElementSibling?.querySelectorAll('.plat-carousel-dot') || []);
-    if (!item || !dots.length) return;
-    const realIndex = Math.max(0, Number(item.dataset.realIndex || 0));
-    dots.forEach((dot, i) => dot.classList.toggle('active', i === realIndex));
-    if (carousel.dataset.infinite !== '1' || items.length < 3) return;
-    clearTimeout(carousel._platLoopTimer);
-    carousel._platLoopTimer = setTimeout(() => {
-      const latest = nearestTariffCarouselItem(carousel);
-      if (latest.index === 0) {
-        const target = latest.items[latest.items.length - 2];
-        if (target) carousel.scrollTo({ left: target.offsetLeft, behavior: 'auto' });
-      } else if (latest.index === latest.items.length - 1) {
-        const target = latest.items[1];
-        if (target) carousel.scrollTo({ left: target.offsetLeft, behavior: 'auto' });
-      }
-    }, 90);
-  }
-  function initTariffCarousels() {
-    requestAnimationFrame(() => {
-      document.querySelectorAll('.plat-tariff-carousel[data-infinite="1"]').forEach((carousel) => {
-        if (carousel.dataset.loopReady === '1') return;
-        const items = carousel.querySelectorAll('.plat-tariff-carousel-item');
-        if (items.length > 2) {
-          carousel.dataset.loopReady = '1';
-          carousel.scrollLeft = items[1].offsetLeft;
-          syncTariffCarouselDots(carousel);
-        }
-      });
-    });
   }
 
   function renderTariffListBody() {
@@ -1597,6 +1482,10 @@
   function currentTelegramUserId() {
     const id = tg?.initDataUnsafe?.user?.id;
     return id === undefined || id === null ? '' : String(id);
+  }
+  // Do'kon egasi kirgan odamning o'zi: Telegram'da initData, webda ulangan akkaunt.
+  function newShopOwnerId() {
+    return String((browserBridge ? browserPlatformActor?.telegramUserId : currentTelegramUserId()) || '');
   }
   const NEW_SHOP_FORM_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
   function newShopFormDraftStorageKey() { return `ustore-platform:${browserBridge ? (new URL(location.href).searchParams.get('viewer') || 'browser') : (currentTelegramUserId() || 'anon')}:new-shop-form-draft-v1`; }
@@ -1613,7 +1502,6 @@
     try {
       localStorage.setItem(newShopFormDraftStorageKey(), JSON.stringify({
         savedAt: Date.now(), shopName:newShopName, ownerTelegramId:newShopOwnerTelegramId,
-        botName:newShopBotName, botBio:newShopBotBio,
         services:checkoutServices,
       }));
     } catch (_) {}
@@ -1623,9 +1511,7 @@
   function prepareNewShopIdentity() {
     const draft = loadNewShopLocalDraft();
     newShopName = String(draft?.shopName || '');
-    newShopOwnerTelegramId = String(draft?.ownerTelegramId || currentTelegramUserId() || '');
-    newShopBotName = String(draft?.botName || '');
-    newShopBotBio = String(draft?.botBio || '');
+    newShopOwnerTelegramId = newShopOwnerId();
     checkoutServices = restoreCheckoutServices(draft?.services);
     clearNewShopBotPhoto();
   }
@@ -1841,9 +1727,9 @@
     flowEntry = 'NEW_SHOP';
     flowKind = 'NEW_SHOP';
     flowOriginTab = origin || 'home';
-    flowReturnPage = 'TARIFFS';
+    flowReturnPage = 'ORIGIN';
     checkoutWizardStep = 1;
-    openPage('TARIFFS');
+    openPage('PAYMENT');
   }
   function startNewShopWithTariff(tariffId) {
     if (blockedUntilTelegram()) return;
@@ -1952,7 +1838,8 @@
     openPage('PAYMENT');
   }
   function paymentBackAction() {
-    if (checkoutWizardStep > 1) return `goToCheckoutStep(${checkoutWizardStep - 1})`;
+    if (checkoutWizardStep > (flowKind === 'NEW_SHOP' ? 1 : 2)) return `goToCheckoutStep(${checkoutWizardStep - 1})`;
+    if (flowReturnPage === 'ORIGIN') return `switchTab('${flowOriginTab || 'home'}')`;
     if (flowKind === 'ADDON_SERVICE') return `openPage('${flowReturnPage || 'MY_SHOP_DETAILS'}')`;
     if (flowReturnPage === 'MY_REQUEST_DETAILS' && preparedNewShopRequestId) return `openMyRequestDetails('${preparedNewShopRequestId}')`;
     if (flowReturnPage === 'SUBSCRIPTION_TARGET') return `openPage('SUBSCRIPTION_TARGET')`;
@@ -1962,29 +1849,19 @@
     return `openPage('TARIFFS')`;
   }
   function goToCheckoutStep(targetStep) {
-    targetStep = Math.max(1, Math.min(3, Number(targetStep) || 1));
+    // Mavjud do'kon uchun 1-qadam (nom) yo'q.
+    targetStep = Math.max(flowKind === 'NEW_SHOP' ? 1 : 2, Math.min(3, Number(targetStep) || 1));
     if (targetStep === checkoutWizardStep) return;
 
     // 1-bosqichdan keyingisiga o'tish tekshiruvi
     if (checkoutWizardStep === 1 && targetStep > 1) {
       if (flowKind === 'NEW_SHOP') {
         const nameEl = document.getElementById('plat-new-shop-name');
-        const ownerEl = document.getElementById('plat-new-shop-owner');
         if (nameEl) newShopName = String(nameEl.value || '').trimStart().slice(0, 80);
-        if (ownerEl) newShopOwnerTelegramId = String(ownerEl.value || '').replace(/\D/g, '').slice(0, 15);
-        const botNameEl = document.getElementById('plat-new-shop-bot-name');
-        const botBioEl = document.getElementById('plat-new-shop-bot-bio');
-        if (botNameEl) newShopBotName = String(botNameEl.value || '').trimStart().slice(0, 64);
-        if (botBioEl) newShopBotBio = String(botBioEl.value || '').slice(0, 500);
-
+        newShopOwnerTelegramId = newShopOwnerTelegramId || newShopOwnerId();
         if (newShopName.trim().length < 2) {
-          showToast("Iltimos, do‘kon nomini kamida 2 ta belgi qilib kiriting.", 'warning');
+          showToast("Do‘kon nomini yozing.", 'warning');
           if (nameEl) nameEl.focus();
-          return;
-        }
-        if (!/^\d{5,15}$/.test(newShopOwnerTelegramId)) {
-          showToast("Do‘kon egasining Telegram ID sini to‘g‘ri kiriting (5-15 ta raqam).", 'warning');
-          if (ownerEl) ownerEl.focus();
           return;
         }
         saveNewShopLocalDraft();
@@ -1994,6 +1871,10 @@
 
     // 2-bosqichdan to'lovga o'tish tekshiruvi (domen va xizmatlar)
     if (checkoutWizardStep === 2 && targetStep > 2) {
+      if (flowKind === 'NEW_SHOP' && !flowTariffId) {
+        showToast('Tarifni tanlang.', 'warning');
+        return;
+      }
       if (checkoutServices?.domainSelected) {
         const err = globalThis.UStoreServiceAddons.validate(checkoutServices, flowKind);
         if (err) {
@@ -2045,9 +1926,7 @@
         tariffId: flowTariffId,
         billingPeriod: tariffBillingPeriod,
         shopName: String(newShopName || '').trim() || undefined,
-        ownerTelegramId: String(newShopOwnerTelegramId || currentTelegramUserId() || '') || undefined,
-        botName: String(newShopBotName || '').trim() || undefined,
-        botBio: String(newShopBotBio || '').trim() || undefined,
+        ownerTelegramId: newShopOwnerTelegramId || newShopOwnerId() || undefined,
         requesterUsername: (tg?.initDataUnsafe?.user?.username) || null,
         requesterFirstName: (tg?.initDataUnsafe?.user?.first_name) || null,
       });
@@ -2099,9 +1978,7 @@
     flowTariffId = r.tariffId;
     tariffBillingPeriod = r.billingPeriod === 'ANNUAL' ? 'annual' : 'monthly';
     newShopName = r.requestedShopName || '';
-    newShopOwnerTelegramId = String(r.ownerTelegramId || currentTelegramUserId() || '');
-    newShopBotName = r.requestedBotName || '';
-    newShopBotBio = r.requestedBotBio || '';
+    newShopOwnerTelegramId = String(r.ownerTelegramId || newShopOwnerId());
     const restored=globalThis.UStoreServiceAddons.empty();
     for(const a of r.addons||[]){if(a.code==='CATALOG_SETUP'){restored.catalogSelected=true;restored.products=a.details.products||[];}if(a.code==='MANAGED_DOMAIN'){restored.domainSelected=true;restored.domain=a.details.domain||'';restored.years=a.details.years||1;}}
     checkoutServices=restoreCheckoutServices(restored);
@@ -2133,7 +2010,7 @@
     if (activePage === 'PAYMENT') rerenderActivePage();
   }
   function paymentPageTitle() {
-    if (checkoutWizardStep === 1) return 'Do‘kon';
+    if (flowKind === 'NEW_SHOP' && checkoutWizardStep === 1) return 'Yangi do‘kon';
     if (checkoutWizardStep === 2) return flowKind === 'ADDON_SERVICE' ? 'Xizmatlar' : 'Tarif';
     return 'To‘lov';
   }
@@ -2212,64 +2089,32 @@
       </div>`;
   }
   function renderNewShopRequestIdentity() {
-    const detectedId = currentTelegramUserId();
-    const ownerId = newShopOwnerTelegramId || detectedId;
-    if (!newShopOwnerTelegramId && detectedId) newShopOwnerTelegramId = detectedId;
-    const ownerValid = /^\d{5,15}$/.test(ownerId);
+    const size = newShopBotPhotoFile ? Math.max(1, Math.round(newShopBotPhotoFile.size / 1024)) : 0;
     return `
-      <section class="plat-payment-card plat-new-shop-identity">
-        <div class="plat-payment-section-title"><span>${pIcon('shop',18)}</span><div><b>Yangi do'kon ma'lumotlari</b><small>Owner kim bo'lishini aniq belgilang.</small></div></div>
-        <div class="plat-identity-fields-grid">
-          <label class="plat-field-pro"><span>Do'kon nomi</span><input id="plat-new-shop-name" type="text" maxlength="80" value="${escapeHtml(newShopName)}" placeholder="Masalan: FITCORE" oninput="updateNewShopRequestIdentity()"></label>
-          <label class="plat-field-pro"><span>Do'kon egasining Telegram IDsi</span><input id="plat-new-shop-owner" type="text" inputmode="numeric" maxlength="15" value="${escapeHtml(ownerId)}" placeholder="123456789" oninput="updateNewShopRequestIdentity()"></label>
-        </div>
-        ${detectedId ? `<div class="plat-owner-id-hint is-ok">${pIcon('check',14)} <span><b>${escapeHtml(detectedId)}</b> — Bu sizning Telegram ID'ingiz. Fieldni boshqa owner ID'siga o'zgartirish mumkin.</span></div>` : `<div class="plat-owner-id-hint is-warn">${pIcon('info',14)}<span><b>Telegram ID avtomatik aniqlanmadi.</b> ID'ingizni qo'lda kiriting. Agar ID'ingizni bilmasangiz, UStorE botga <b>/id</b> yuboring.</span><button type="button" onclick="detectMyTelegramId()">ID'imni aniqlash</button></div>`}
-        <div id="plat-owner-confirm" class="plat-owner-confirm ${ownerValid ? '' : 'is-invalid'}">${pIcon('user',15)} <span>Do'kon quyidagi Telegram ID egasiga biriktiriladi: <b>${escapeHtml(ownerId || '—')}</b></span></div>
-        <div class="plat-payment-section-title" style="margin-top:14px"><span>${pIcon('chat',18)}</span><div><b>Bot ma'lumotlari</b><small>Ixtiyoriy — botingiz shu nom/bio/rasm bilan sozlanadi.</small></div></div>
-        <div class="plat-identity-fields-grid">
-          <label class="plat-field-pro"><span>Bot nomi (ixtiyoriy)</span><input id="plat-new-shop-bot-name" type="text" maxlength="64" value="${escapeHtml(newShopBotName)}" placeholder="Masalan: FITCORE Shop" oninput="updateNewShopRequestIdentity()"></label>
-          <label class="plat-field-pro"><span>Bot bio/tavsifi (ixtiyoriy)</span><textarea id="plat-new-shop-bot-bio" maxlength="500" rows="2" placeholder="Botingiz haqida qisqa matn" oninput="updateNewShopRequestIdentity()">${escapeHtml(newShopBotBio)}</textarea></label>
-        </div>
+      <section class="plat-payment-card plat-new-shop-identity st-newshop">
+        <label class="st-name-field"><span>Do'kon nomi</span><input id="plat-new-shop-name" type="text" maxlength="80" value="${escapeHtml(newShopName)}" placeholder="Masalan: Gulim" autocomplete="off" oninput="updateNewShopRequestIdentity()"></label>
         <input type="file" id="plat-new-shop-bot-photo-file" class="hidden" onchange="onNewShopBotPhotoPicked(event)">
         ${newShopBotPhotoFile
-          ? `<div class="plat-upload-selected">${newShopBotPhotoPreviewUrl ? `<img src="${newShopBotPhotoPreviewUrl}" alt="Bot rasmi preview">` : `<span>${pIcon('file',20)}</span>`}<div><b>${escapeHtml(newShopBotPhotoFile.name)}</b><small>${Math.max(1, Math.round(newShopBotPhotoFile.size / 1024))} KB</small></div><button class="secondary" onclick="document.getElementById('plat-new-shop-bot-photo-file').click()" aria-label="Almashtirish" title="Almashtirish">${pIcon('upload',14)}</button><button class="plat-upload-remove" onclick="removeNewShopBotPhoto()" aria-label="Rasmni olib tashlash">×</button></div>`
-          : `<button class="plat-upload-zone is-compact is-icon-only" onclick="document.getElementById('plat-new-shop-bot-photo-file').click()" aria-label="Bot rasmi tanlash" title="Bot rasmi tanlash"><span>${pIcon('upload',20)}</span></button>`}
+          ? `<div class="plat-upload-selected">${newShopBotPhotoPreviewUrl ? `<img src="${newShopBotPhotoPreviewUrl}" alt="Logo">` : `<span>${pIcon('file',20)}</span>`}<div><b>Logo tayyor</b><small>${size} KB</small></div><button class="secondary" onclick="document.getElementById('plat-new-shop-bot-photo-file').click()">Almashtirish</button><button class="plat-upload-remove" onclick="removeNewShopBotPhoto()" aria-label="Logoni olib tashlash">×</button></div>`
+          : `<button type="button" class="plat-upload-zone st-logo-zone" onclick="document.getElementById('plat-new-shop-bot-photo-file').click()"><span>${pIcon('upload',22)}</span><b>Logo yuklash</b><small>Ixtiyoriy · rasm, 6 MB gacha</small></button>`}
       </section>`;
   }
   function updateNewShopRequestIdentity() {
     const nameEl = document.getElementById('plat-new-shop-name');
-    const ownerEl = document.getElementById('plat-new-shop-owner');
     if (nameEl) newShopName = String(nameEl.value || '').trimStart().slice(0,80);
-    if (ownerEl) newShopOwnerTelegramId = String(ownerEl.value || '').replace(/\D/g,'').slice(0,15);
-    const botNameEl = document.getElementById('plat-new-shop-bot-name');
-    const botBioEl = document.getElementById('plat-new-shop-bot-bio');
-    if (botNameEl) newShopBotName = String(botNameEl.value || '').trimStart().slice(0,64);
-    if (botBioEl) newShopBotBio = String(botBioEl.value || '').slice(0,500);
-    if (ownerEl && ownerEl.value !== newShopOwnerTelegramId) ownerEl.value = newShopOwnerTelegramId;
-    const confirmEl = document.getElementById('plat-owner-confirm');
-    const ownerValid = /^\d{5,15}$/.test(newShopOwnerTelegramId);
-    const nameValid = newShopName.trim().length >= 2;
-    if (confirmEl) {
-      confirmEl.classList.toggle('is-invalid', !ownerValid);
-      const b = confirmEl.querySelector('b'); if (b) b.textContent = newShopOwnerTelegramId || '—';
-    }
-    const btn = document.querySelector('.plat-payment-submit');
-    if (btn) {
-      const selectedExternal = selectedPaymentMethodType && selectedPaymentMethodType !== 'CARD';
-      const ready = !!selectedPaymentMethodType && consentAccepted && (!selectedExternal || externalPaymentOpened) && !submittingRequest && ownerValid && nameValid;
-      btn.disabled = !ready;
-      btn.classList.toggle('plat-btn-dimmed', !ready);
-      if (ready) btn.setAttribute('onclick','submitSubscriptionRequest()'); else btn.removeAttribute('onclick');
-    }
+    document.querySelector('.plat-wizard-next-step1')?.classList.toggle('plat-btn-dimmed', newShopName.trim().length < 2);
     saveNewShopLocalDraft();
     scheduleNewShopDraftSync();
   }
-  function detectMyTelegramId() {
-    const id = currentTelegramUserId();
-    if (!id) { showToast("Telegram ID avtomatik aniqlanmadi. UStorE botga /id yuboring va chiqqan raqamni shu yerga kiriting.", 'warning'); return; }
-    newShopOwnerTelegramId = id;
-    const el = document.getElementById('plat-new-shop-owner'); if (el) el.value = id;
-    updateNewShopRequestIdentity();
+  // 2-qadam: tarif shu yerning o'zida tanlanadi.
+  function chooseNewShopTariff(tariffId) {
+    flowTariffId = tariffId;
+    consentAccepted = false;
+    selectedPaymentMethodType = null;
+    selectedPaymentMethodId = null;
+    externalPaymentOpened = false;
+    rerenderActivePage();
+    scheduleNewShopDraftSync();
   }
 
   function renderPaymentResponsiveBox(m) {
@@ -2308,34 +2153,18 @@
   }
 
   function renderCheckoutStepper(step, kind, isAddon) {
+    const names = [[2, isAddon ? 'Xizmatlar' : 'Tarif'], [3, 'To‘lov']];
+    if (kind === 'NEW_SHOP') names.unshift([1, 'Nom']);
     return `
       <nav class="plat-stepper-pro" aria-label="Buyurtma bosqichlari">
-        <div class="plat-step ${step === 1 ? 'is-active' : 'is-complete is-clickable'}" ${step > 1 ? 'onclick="goToCheckoutStep(1)" role="button" tabindex="0" title="1-bosqichga qaytish"' : ''}>
-          <span class="plat-step-num">${step > 1 ? pIcon('check',13) : '1'}</span>
-          <span class="plat-step-label">Do‘kon</span>
-        </div>
-        <div class="plat-step-line ${step > 1 ? 'is-complete' : ''}"></div>
-        <div class="plat-step ${step === 2 ? 'is-active' : step > 2 ? 'is-complete is-clickable' : ''}" ${step > 2 ? 'onclick="goToCheckoutStep(2)" role="button" tabindex="0" title="2-bosqichga qaytish"' : ''}>
-          <span class="plat-step-num">${step > 2 ? pIcon('check',13) : '2'}</span>
-          <span class="plat-step-label">${isAddon ? 'Xizmatlar' : 'Tarif'}</span>
-        </div>
-        <div class="plat-step-line ${step > 2 ? 'is-complete' : ''}"></div>
-        <div class="plat-step ${step === 3 ? 'is-active' : ''}">
-          <span class="plat-step-num">3</span>
-          <span class="plat-step-label">To‘lov</span>
-        </div>
+        ${names.map(([id, label], index) => {
+          const state = step === id ? 'is-active' : step > id ? 'is-complete is-clickable' : '';
+          const back = step > id ? `onclick="goToCheckoutStep(${id})" role="button" tabindex="0"` : '';
+          return `${index ? `<div class="plat-step-line ${step >= id ? 'is-complete' : ''}"></div>` : ''}<div class="plat-step ${state}" ${back}><span class="plat-step-num">${step > id ? pIcon('check',13) : index + 1}</span><span class="plat-step-label">${label}</span></div>`;
+        }).join('')}
       </nav>
     `;
   }
-  function renderExistingShopSummary(shop, currentTariff, shopLeft) {
-    return `
-      <section class="plat-payment-card plat-existing-shop-summary">
-        <div class="plat-payment-section-title"><span>${pIcon('shop',18)}</span><div><b>Do‘kon ma’lumotlari</b><small>Tanlangan do‘kon uchun obuna rasmiylashtirilmoqda.</small></div></div>
-        <div class="plat-checkout-shop"><span class="plat-shop-avatar">${pIcon('shop',20)}</span><div><b>${escapeHtml(shop?.shopName || shop?.botUsername || shop?.publicCode || 'Do‘kon')}</b><small>${escapeHtml(currentTariff || 'Tarifsiz')} · ${shopLeft === null ? 'muddat noma’lum' : shopLeft <= 0 ? 'muddati tugagan' : shopLeft + ' kun qoldi'}</small></div></div>
-      </section>
-    `;
-  }
-
   function renderPaymentBody() {
     if(resumedSubmittedRequestId)return renderResumedServicePayment();
     if (flowKind === 'NEW_SHOP' && flowTariffId && !preparedNewShopRequestId && !preparingNewShopDraft) {
@@ -2347,7 +2176,8 @@
     const isAddonService = flowKind === 'ADDON_SERVICE';
     const tariff = tariffs.find((t) => t.id === flowTariffId);
     const shop = flowShopId ? myShops.find((s) => s.id === flowShopId) : null;
-    if (!tariff && !isAddonService) return `<div class="plat-empty-pro"><h2>Tarif topilmadi</h2><button class="primary" onclick="openPage('TARIFFS')">Tariflarni tanlash</button></div>`;
+    if (flowKind !== 'NEW_SHOP' && checkoutWizardStep === 1) checkoutWizardStep = 2;
+    if (!tariff && !isAddonService && flowKind !== 'NEW_SHOP') return `<div class="plat-empty-pro"><h2>Tarif topilmadi</h2><button class="primary" onclick="openPage('TARIFFS')">Tariflarni tanlash</button></div>`;
     if (!paymentInfo) {
       ensurePaymentInfoLoaded().then(() => { if (activePage === 'PAYMENT') rerenderActivePage(); });
       return '<div class="plat-payment-loading"><span class="plat-boot-spinner"></span><b>To‘lov usullari yuklanmoqda...</b></div>';
@@ -2362,19 +2192,13 @@
     const hasMethods = hasCard || externalMethods.length > 0;
     const selectedExternalMethod = selectedPaymentMethodId ? externalMethods.find((m) => m.id === selectedPaymentMethodId) : null;
     const selectedExternal = selectedPaymentMethodType && selectedPaymentMethodType !== 'CARD';
-    const newShopIdentityValid = flowKind !== 'NEW_SHOP' || (newShopName.trim().length >= 2 && /^\d{5,15}$/.test(newShopOwnerTelegramId));
+    const newShopIdentityValid = flowKind !== 'NEW_SHOP' || (!!tariff && newShopName.trim().length >= 2 && /^\d{5,15}$/.test(newShopOwnerTelegramId));
     const readyToConfirm = !!selectedPaymentMethodType && consentAccepted && (!selectedExternal || externalPaymentOpened) && !submittingRequest && newShopIdentityValid;
     const shopLeft = shop ? daysUntil(shop.subscriptionExpiresAt) : null;
     const currentTariff = shop ? (shop.tariffName || 'Tarifsiz') : null;
     const stepperHtml = renderCheckoutStepper(checkoutWizardStep, flowKind, isAddonService);
 
-    const intro = (icon, title) => `<div class="plat-checkout-intro"><span>${pIcon(icon,19)}</span><div><b>${title}</b></div></div>`;
-    const contextIntro = flowKind === 'NEW_SHOP' ? intro('shop', 'Yangi do‘kon')
-      : isAddonService ? intro('bolt', 'Qo‘shimcha xizmat')
-        : flowUpgradeAction === 'EXTEND' ? intro('calendar', 'Obunani uzaytirish') : intro('swap', 'Tarifni o‘zgartirish');
-
-    const planContext = flowKind === 'NEW_SHOP'
-      ? `<div class="plat-checkout-bonus">${pIcon('gift',15)}<span><b>Birinchi obunada +7 kun bonus</b><small>${isAnnual ? 'Yillik davrga qo‘shimcha 7 kun' : '30 kun + 7 kun = 37 kun'}</small></span></div>`
+    const planContext = flowKind === 'NEW_SHOP' ? ''
       : `<div class="plat-checkout-shop"><span class="plat-shop-avatar ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><b>${escapeHtml(shop?.shopName || shop?.botUsername || shop?.publicCode || 'Do‘kon')}</b><small>${flowUpgradeAction === 'EXTEND' ? `${escapeHtml(currentTariff)} · ${shopLeft === null ? 'muddat noma’lum' : shopLeft <= 0 ? 'muddati tugagan' : shopLeft + ' kun qoldi'}` : `${escapeHtml(currentTariff)} → ${escapeHtml(tariff?.name || '')}`}</small></div></div>`;
 
     const planSection = isAddonService ? `
@@ -2397,18 +2221,20 @@
       <div class="plat-service-checkout-layout"><div class="plat-service-checkout-main">
       ${stepperHtml}
 
-      <!-- 1-BOSQICH: Do'kon va bot ma'lumotlari -->
+      ${flowKind === 'NEW_SHOP' ? `
+      <!-- 1-BOSQICH: nom va logo -->
       <div class="plat-wizard-step-pane ${checkoutWizardStep === 1 ? 'is-active' : 'hidden'}" id="plat-step-pane-1">
-        ${contextIntro}
-        ${flowKind === 'NEW_SHOP' ? renderNewShopRequestIdentity() : renderExistingShopSummary(shop, currentTariff, shopLeft)}
-      </div>
+        ${renderNewShopRequestIdentity()}
+      </div>` : ''}
 
       <!-- 2-BOSQICH: Tarif va xizmatlar -->
       <div class="plat-wizard-step-pane ${checkoutWizardStep === 2 ? 'is-active' : 'hidden'}" id="plat-step-pane-2">
         ${!isAddonService ? `<section class="plat-payment-period is-compact">${renderBillingToggle()}</section>` : ''}
-        ${planSection}
+        ${flowKind === 'NEW_SHOP'
+          ? `${renderTariffCards(false, { onSelectJs: "chooseNewShopTariff('__TARIFF__')", ctaLabel: 'Tanlash', picked: flowTariffId })}<p class="st-bonus">${pIcon('gift',15)} Birinchi obunada +7 kun bonus</p>`
+          : planSection}
         ${flowKind === 'UPGRADE' && flowUpgradeAction === 'CHANGE' && shop ? renderTariffChangePreview(shop, tariff, isAnnual) : ''}
-        ${renderCheckoutServices(tariffPrice)}
+        ${flowKind === 'NEW_SHOP' && !tariff ? '' : renderCheckoutServices(tariffPrice)}
       </div>
 
       <!-- 3-BOSQICH: Toza to'lovlar qismi -->
@@ -2427,7 +2253,7 @@
         <section class="plat-payment-card plat-receipt-compact">
           <div class="plat-payment-section-title"><span>${pIcon('upload',18)}</span><div><b>Chek biriktirish <em>ixtiyoriy</em></b><small>Rasm, 6 MB gacha</small></div></div>
           <input type="file" id="plat-receipt-input" class="hidden" onchange="onReceiptPicked(event)">
-          ${receiptFile ? `<div class="plat-upload-selected">${receiptPreviewUrl ? `<img src="${receiptPreviewUrl}" alt="Chek preview">` : `<span>${pIcon('file',20)}</span>`}<div><b>${escapeHtml(receiptFile.name)}</b><small>${Math.max(1, Math.round(receiptFile.size / 1024))} KB</small></div><button class="secondary" onclick="document.getElementById('plat-receipt-input').click()" aria-label="Almashtirish" title="Almashtirish">${pIcon('upload',14)}</button><button class="plat-upload-remove" onclick="clearReceiptFile()" aria-label="Chekni olib tashlash">×</button></div>` : `<button class="plat-upload-zone is-compact is-icon-only" onclick="document.getElementById('plat-receipt-input').click()" aria-label="Fayldan chek tanlash" title="Fayldan chek tanlash"><span>${pIcon('upload',20)}</span></button>`}
+          ${receiptFile ? `<div class="plat-upload-selected">${receiptPreviewUrl ? `<img src="${receiptPreviewUrl}" alt="Chek preview">` : `<span>${pIcon('file',20)}</span>`}<div><b>${escapeHtml(receiptFile.name)}</b><small>${Math.max(1, Math.round(receiptFile.size / 1024))} KB</small></div><button class="secondary" onclick="document.getElementById('plat-receipt-input').click()" aria-label="Almashtirish" title="Almashtirish">${pIcon('upload',14)}</button><button class="plat-upload-remove" onclick="clearReceiptFile()" aria-label="Chekni olib tashlash">×</button></div>` : `<button type="button" class="plat-upload-zone st-logo-zone is-receipt" onclick="document.getElementById('plat-receipt-input').click()"><span>${pIcon('upload',22)}</span><b>Chek rasmini yuklash</b></button>`}
           ${connectError ? `<div class="notice error">${escapeHtml(connectError)}</div>` : ''}
         </section>
 
@@ -2440,16 +2266,16 @@
 
       </div>
 
-      </div><aside class="plat-service-checkout-summary"><section class="plat-payment-total is-professional">
+      </div><aside class="plat-service-checkout-summary"><section class="plat-payment-total is-professional ${checkoutWizardStep === 1 ? 'hidden' : ''}">
         ${!isAddonService && tariff ? `<div><span>Tarif</span><b>${escapeHtml(tariff.name)}</b></div><div><span>Tarif narxi</span><b>${money(tariffPrice)}</b></div>` : ''}
         ${isAddonService && shop ? `<div><span>Do‘kon</span><b>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</b></div>` : ''}
         ${quote.lines.map(line=>`<div><span>${escapeHtml(line.label)}</span><b>${money(line.price)}</b></div>`).join('')}
         ${!isAddonService ? `<div><span>Davr</span><b>${isAnnual ? '12 oy' : (flowKind === 'NEW_SHOP' ? '30 kun + 7 kun bonus' : '30 kun')}</b></div>` : ''}
         ${selectedPaymentMethodType ? `<div><span>To'lov usuli</span><b class="plat-total-method">${paymentProviderBadge(selectedPaymentMethodType, true)} ${escapeHtml(paymentProviderName(selectedPaymentMethodType))}</b></div>` : ''}
-        <div class="is-total"><span>Jami to'lov</span><strong>${money(totalPrice)}</strong></div>
+        <div class="is-total"><span>Jami to'lov</span><strong>${tariff || isAddonService ? money(totalPrice) : '—'}</strong></div>
       </section>
       ${checkoutWizardStep === 1 ? `
-        <button type="button" class="primary plat-wizard-sidebar-btn plat-wizard-next-step1 ${newShopIdentityValid ? '' : 'plat-btn-dimmed'}" onclick="goToCheckoutStep(2)">
+        <button type="button" class="primary plat-wizard-sidebar-btn plat-wizard-next-step1 ${newShopName.trim().length >= 2 ? '' : 'plat-btn-dimmed'}" onclick="goToCheckoutStep(2)">
           <span>Davom etish</span> ${pIcon('arrowRight',16)}
         </button>
       ` : checkoutWizardStep === 2 ? `
@@ -2603,11 +2429,9 @@
     if(serviceError){showToast(serviceError,'warning');return;}
     if (flowKind === 'NEW_SHOP') {
       newShopName = String(document.getElementById('plat-new-shop-name')?.value || newShopName || '').trim();
-      newShopOwnerTelegramId = String(document.getElementById('plat-new-shop-owner')?.value || newShopOwnerTelegramId || '').replace(/\D/g,'').slice(0,15);
-      newShopBotName = String(document.getElementById('plat-new-shop-bot-name')?.value || newShopBotName || '').trim();
-      newShopBotBio = String(document.getElementById('plat-new-shop-bot-bio')?.value || newShopBotBio || '').trim();
+      newShopOwnerTelegramId = newShopOwnerTelegramId || newShopOwnerId();
       if (newShopName.length < 2) { showToast("Do'kon nomini kiriting.", 'warning'); return; }
-      if (!/^\d{5,15}$/.test(newShopOwnerTelegramId)) { showToast("Do'kon egasining Telegram ID sini to'g'ri kiriting.", 'warning'); return; }
+      if (!/^\d{5,15}$/.test(newShopOwnerTelegramId)) { showToast("Telegram akkaunt aniqlanmadi. Qayta kiring.", 'warning'); return; }
     }
     if (!selectedPaymentMethodType) { showToast("Avval to'lov usulini tanlang.", 'warning'); return; }
     if (!consentAccepted) { showToast("Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bildiring.", 'warning'); return; }
@@ -2640,8 +2464,6 @@
         submissionKey: serviceSubmissionKey || (serviceSubmissionKey=globalThis.UStoreServiceAddons.secureUuid()),
         shopName: flowKind === 'NEW_SHOP' ? newShopName.trim() : undefined,
         ownerTelegramId: flowKind === 'NEW_SHOP' ? newShopOwnerTelegramId : undefined,
-        botName: flowKind === 'NEW_SHOP' ? (newShopBotName.trim() || undefined) : undefined,
-        botBio: flowKind === 'NEW_SHOP' ? (newShopBotBio.trim() || undefined) : undefined,
         botPhotoUpload: flowKind === 'NEW_SHOP' ? botPhotoUpload : undefined,
       });
       lastSubmittedRequestId = result.requestId;
@@ -2781,51 +2603,6 @@
     render();
   }
 
-  function renderShopDashboard() {
-    const shops = getFilteredMyShops();
-    const toolbar = myShops.length > 1 ? `<div class="st-toolbar">${renderMyShopStatusFilters()}</div>` : '';
-    if (!shops.length) return toolbar + renderFilteredShopsEmpty();
-    if (!shops.some((shop) => shop.id === dashboardShopId)) dashboardShopId = shops[0].id;
-    const s = shops.find((shop) => shop.id === dashboardShopId);
-    const left = daysUntil(s.subscriptionExpiresAt);
-    const unreadSupport = mySupportTickets.filter((ticket) => ticket.status === 'ANSWERED').length;
-    const alerts = [];
-    if (!s.tariffId || !s.tariffName) {
-      alerts.push(['diamond', 'Tarif tanlang', `startUpgradeFor('${s.id}')`, 'warn']);
-    } else if (left !== null && left <= 7) {
-      alerts.push(['calendar', left <= 0 ? 'Obuna tugagan' : `Obuna: ${left} kun qoldi`, `startExtendFor('${s.id}')`, left <= 1 ? 'danger' : 'warn']);
-    }
-    if (unreadSupport > 0) alerts.push(['chat', `${unreadSupport} ta yangi javob`, "openSupportPage()", 'info']);
-    const productLimit = s.productLimit ?? null;
-    const usedProducts = Number(s.usedProductCount || 0);
-    const nameOf = (shop) => escapeHtml(shop.shopName || shop.botUsername || shop.publicCode);
-    const title = shops.length > 1
-      ? `<select class="st-shop-picker" aria-label="Do‘konni tanlash" onchange="setDashboardShop(this.value)">${shops.map((shop) => `<option value="${shop.id}" ${shop.id === s.id ? 'selected' : ''}>${nameOf(shop)}</option>`).join('')}</select>`
-      : `<h2>${nameOf(s)}</h2>`;
-    const shopAction = s.botUsername
-      ? `<a class="primary plat-dashboard-open-shop" href="https://t.me/${escapeHtml(s.botUsername)}" target="_blank" rel="noopener">${pIcon('shop',15)} Do'konni ochish</a>`
-      : '';
-    return `
-      ${toolbar}
-      <section class="card plat-dashboard-focus">
-        <div class="plat-dashboard-focus-title"><div>${title}<p>${escapeHtml(s.tariffName || 'Tarifsiz')}${left === null ? '' : left <= 0 ? ' · Obuna tugagan' : ` · ${left} kun qoldi`}</p></div><span class="status-pill status-${s.status}">${statusIcon(s.status)} ${statusLabel(s.status)}</span></div>
-        <div class="plat-dashboard-kpis">
-          <div><small>Buyurtma</small><b>${Number(s.ordersToday || 0)}</b></div>
-          <div><small>Mahsulot</small><b>${usedProducts}${productLimit ? `<em>/${productLimit}</em>` : ''}</b></div>
-          <div><small>Xabar</small><b>${unreadSupport}</b></div>
-        </div>
-        ${shopAction ? `<div class="plat-dashboard-focus-actions">${shopAction}</div>` : ''}
-      </section>
-
-      ${alerts.length ? `<div class="card plat-alert-list">${alerts.map(([icon,label,action,tone])=>`<button class="plat-alert-row tone-${tone}" onclick="${action}"><span class="plat-alert-icon">${pIcon(icon,16)}</span><span><b>${label}</b></span><span class="plat-alert-chevron">›</span></button>`).join('')}</div>` : ''}
-    `;
-  }
-
-  function toggleDashboardShopMenu(event) {
-    event?.stopPropagation?.();
-    document.getElementById('plat-dashboard-shop-menu')?.classList.toggle('hidden');
-  }
-
   // ======================================================================
   // ODDIY FOYDALANUVCHI: Do'konlarim, Obuna, Yordam, Profil
   // ======================================================================
@@ -2851,26 +2628,42 @@
     if (s.status === 'ACTIVE') return `<div class="plat-shop-status-row is-ok">${pIcon('check', 14)}<span>Bot ulangan va ishlayapti</span></div>`;
     return '';
   }
+  function renderShopCard(shop) {
+    const left = daysUntil(shop.subscriptionExpiresAt);
+    const noPlan = !shop.tariffId || !shop.subscriptionExpiresAt;
+    const gone = shop.status === 'TERMINATED' || shop.status === 'TERMINATING';
+    const ending = !gone && left !== null && left <= 7;
+    const limit = shop.productLimit ?? null;
+    const term = noPlan ? 'Yo‘q' : left === null ? '—' : left <= 0 ? 'Tugagan' : `${left} kun`;
+    const renew = gone ? '' : noPlan
+      ? `<button type="button" class="secondary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>`
+      : `<button type="button" class="secondary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Uzaytirish</button>`;
+    const address = shop.botUsername && !gone
+      ? `<a class="st-shop-link" href="https://t.me/${escapeHtml(shop.botUsername)}" target="_blank" rel="noopener">@${escapeHtml(shop.botUsername)} ↗</a>`
+      : `<small class="st-shop-link is-off">${gone ? 'Yopilgan' : 'Bot ulanmoqda'}</small>`;
+    return `<article class="st-shop ${ending ? 'is-expiring' : ''} ${gone ? 'is-inactive' : ''}">
+      <header class="st-shop-head"><span class="plat-shop-avatar plat-shop-avatar-lg ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><h2>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</h2>${address}</div><span class="status-pill status-${shop.status}">${statusLabel(shop.status)}</span></header>
+      <div class="plat-dashboard-kpis">
+        <div><small>Buyurtma</small><b>${Number(shop.ordersToday || 0)}</b></div>
+        <div><small>Mahsulot</small><b>${Number(shop.usedProductCount || 0)}${limit ? `<em>/${limit}</em>` : ''}</b></div>
+        <div class="${ending ? 'is-warn' : ''}"><small>Obuna</small><b>${term}</b></div>
+      </div>
+      <div class="st-shop-actions"><button type="button" class="primary" onclick="openMyShopManage('${shop.id}')">Boshqarish</button>${renew}</div>
+    </article>`;
+  }
   function renderMyShopsTab() {
-    const shops = getFilteredMyShops();
-    if (!myShops.length) return `<div class="plat-empty-pro"><span>${pIcon('shop',30)}</span><h1>Do'kon yo'q</h1><button class="primary" onclick="startNewShopFlow()">${pIcon('plus',16)} Do'kon ochish</button></div>`;
+    if (!myShops.length) return renderLandingHero();
+    // With a single shop there is nothing to filter, so it is always shown.
+    const shops = myShops.length > 1 ? getFilteredMyShops() : [...myShops];
+    const rank = { ACTIVE: 0, PROVISIONING: 1, FROZEN: 2, TERMINATING: 3, TERMINATED: 4 };
     return `
-      ${browserBridge ? '' : '<h1>Do‘konlarim</h1>'}
-      <div class="st-toolbar">${renderMyShopStatusFilters()}<button class="primary plat-new-shop-main" onclick="startNewShopFlow()">${pIcon('plus',16)} Yangi do'kon</button></div>
+      ${browserBridge ? '' : '<h1>Do‘konim</h1>'}
+      ${myShops.length > 1 ? `<div class="st-toolbar">${renderMyShopStatusFilters()}</div>` : ''}
       ${!shops.length ? renderFilteredShopsEmpty() : ''}
-      <div class="plat-shop-list-simple" aria-label="Mening do‘konlarim">${shops.sort((a,b) => {
-        const rank = { ACTIVE: 0, PROVISIONING: 1, FROZEN: 2, TERMINATING: 3, TERMINATED: 4 };
-        return (rank[a.status] ?? 5) - (rank[b.status] ?? 5);
-      }).map((shop) => {
-        const left = daysUntil(shop.subscriptionExpiresAt);
-        const noPlan = !shop.tariffId || !shop.subscriptionExpiresAt;
-        const warn = left !== null && left >= 0 && left <= 7;
-        const expiry = noPlan ? 'Obuna yo‘q' : left === null ? 'Muddat noma’lum' : left <= 0 ? 'Obuna tugagan' : `${left} kun qoldi`;
-        return `<button type="button" class="plat-shop-list-card ${warn ? 'is-expiring' : ''} ${shop.status === 'TERMINATED' ? 'is-inactive' : ''}" onclick="openMyShopManage('${shop.id}')" aria-label="${escapeHtml((shop.shopName || shop.botUsername || shop.publicCode) + ', ' + statusLabel(shop.status) + ', tafsilotlarni ochish')}">
-          <span class="plat-shop-list-top"><span class="plat-shop-avatar plat-shop-avatar-lg ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><span class="plat-shop-list-identity"><strong>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</strong><small>${shop.botUsername ? '@' + escapeHtml(shop.botUsername) : 'Bot ulanmagan'}</small></span><span class="plat-shop-list-status"><span class="status-pill status-${shop.status}">${statusLabel(shop.status)}</span></span></span>
-          <span class="plat-shop-list-facts st-shop-line ${warn ? 'is-warn' : ''}"><span>${escapeHtml(shop.tariffName || 'Tarifsiz')} · ${escapeHtml(expiry)}</span><span class="plat-shop-list-open">${pIcon('arrowRight',16)}</span></span>
-        </button>`;
-      }).join('')}</div>
+      <div class="st-shops">
+        ${shops.sort((a, b) => (rank[a.status] ?? 5) - (rank[b.status] ?? 5)).map(renderShopCard).join('')}
+        <button type="button" class="st-shop-new" onclick="startNewShopFlow()"><span>${pIcon('plus',22)}</span><b>Yangi do'kon</b></button>
+      </div>
     `;
   }
 
@@ -2884,29 +2677,34 @@
   // sahifada joylashgani.
   function renderMyShopDetailsBody() {
     const shop = myShops.find((s) => s.id === dashboardShopId) || null;
-    if (!shop) return `<div class="plat-empty-pro"><h2>Do'kon topilmadi</h2><button class="primary" onclick="switchTab('shops')">Do'konlarimga qaytish</button></div>`;
+    if (!shop) return `<div class="plat-empty-pro"><h2>Do'kon topilmadi</h2><button class="primary" onclick="switchTab('home')">Do'konimga qaytish</button></div>`;
     const left = daysUntil(shop.subscriptionExpiresAt);
-    const warn = left !== null && left >= 0 && left <= 7;
+    const warn = left !== null && left <= 7;
+    const limit = shop.productLimit ?? null;
     const rows = [
       ['MY_SHOP_SUB_SUBSCRIPTION', 'diamond', 'Obuna va tarif', shop.tariffName || 'Tarifsiz'],
-      ['MY_SHOP_SUB_ADDONS', 'bolt', 'Qo‘shimcha xizmatlar', 'Tovar, domen'],
       ['MY_SHOP_SUB_PAYMENTS', 'wallet', "To'lovlar", 'Tarix'],
-      ['MY_SHOP_SUB_BOT', 'bolt', 'Bot', shop.botUsername ? '@'+shop.botUsername : "Bot ulanmagan"],
-      ['MY_SHOP_SUB_SUPPORT', 'headset', 'Support', 'Yordam'],
+      ['MY_SHOP_SUB_ADDONS', 'layers', 'Xizmatlar', 'Tovar, domen'],
+      ['MY_SHOP_SUB_BOT', 'bot', 'Bot', shop.botUsername ? '@'+shop.botUsername : "Ulanmagan"],
+      ['MY_SHOP_SUB_SUPPORT', 'headset', 'Yordam', 'Savol yozish'],
+      // An active shop needs no status screen: the pill above already says it.
       ['MY_SHOP_SUB_STATUS', 'lock', "Do'kon holati", statusLabel(shop.status)],
-    ];
+    ].filter(([page]) => page !== 'MY_SHOP_SUB_STATUS' || shop.status !== 'ACTIVE');
     return `
-      <section class="plat-shop-detail-hero ${warn ? 'is-expiring' : ''}">
-        <span class="plat-shop-avatar plat-shop-detail-avatar ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span>
-        <div><div class="plat-shop-detail-name"><h2>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</h2><span class="status-pill status-${shop.status}">${statusIcon(shop.status)} ${statusLabel(shop.status)}</span></div>${shop.botUsername ? `<p>@${escapeHtml(shop.botUsername)}</p>` : '<p>Bot ulanmoqda</p>'}</div>
+      <section class="st-shop ${warn ? 'is-expiring' : ''}">
+        <header class="st-shop-head"><span class="plat-shop-avatar plat-shop-avatar-lg ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><h2>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</h2><small class="st-shop-link is-off">${shop.botUsername ? '@' + escapeHtml(shop.botUsername) : 'Bot ulanmoqda'}</small></div><span class="status-pill status-${shop.status}">${statusLabel(shop.status)}</span></header>
+        <div class="plat-dashboard-kpis">
+          <div><small>Buyurtma</small><b>${Number(shop.ordersToday || 0)}</b></div>
+          <div><small>Mahsulot</small><b>${Number(shop.usedProductCount || 0)}${limit ? `<em>/${limit}</em>` : ''}</b></div>
+          <div class="${warn ? 'is-warn' : ''}"><small>Obuna</small><b>${left === null ? '—' : left <= 0 ? 'Tugagan' : `${left} kun`}</b></div>
+        </div>
+        ${shop.botUsername ? `<div class="st-shop-actions is-one"><a class="primary" href="https://t.me/${escapeHtml(shop.botUsername)}" target="_blank" rel="noopener">${pIcon('shop',16)} Do'konni ochish</a></div>` : ''}
       </section>
-      ${shop.status === 'ACTIVE' && left !== null ? `<div class="plat-shop-detail-days-strip"><b>${left <= 0 ? 'Tugagan' : `${left} kun`}</b><small>obuna qoldi</small></div>` : ''}
-      <div class="plat-shop-nav-rows">
+      <div class="plat-shop-nav-rows st-tiles">
         ${rows.map(([page, icon, title, subtitle]) => `
           <button type="button" class="plat-shop-nav-row" onclick="${page === 'MY_SHOP_SUB_PAYMENTS' ? `openPage('${page}'); loadMyPaymentHistory('${shop.id}');` : `openPage('${page}')`}">
-            <span class="plat-shop-nav-row-icon">${pIcon(icon,18)}</span>
+            <span class="plat-shop-nav-row-icon">${pIcon(icon,20)}</span>
             <span class="plat-shop-nav-row-text"><b>${escapeHtml(title)}</b><small>${escapeHtml(subtitle)}</small></span>
-            ${pIcon('arrowRight',16)}
           </button>
         `).join('')}
       </div>
@@ -2995,7 +2793,7 @@
     `;
   }
   function renderMyShopSupportBody() {
-    return `<div class="card"><h2>Support</h2><p class="muted">Savol yoki muammoingiz bo'lsa Yordam bo'limidan yozing.</p><button class="secondary" onclick="switchTab('help')">${pIcon('headset',16)} Yordam bo'limini ochish</button></div>`;
+    return `<div class="card"><h2>Savol bormi?</h2><button class="primary" onclick="switchTab('help')">${pIcon('headset',16)} Savol yozish</button></div>`;
   }
   function renderMyShopStatusBody() {
     const shop = myShops.find((s) => s.id === dashboardShopId) || null;
@@ -3046,13 +2844,20 @@
     if (!dashboardShopId || !myShops.some((s) => s.id === dashboardShopId)) dashboardShopId = myShops[0].id;
     const shop = myShops.find((s) => s.id === dashboardShopId) || myShops[0];
     const rows = (myPaymentHistoryForShop && myPaymentHistoryForShop.shopId === shop.id) ? myPaymentHistoryForShop.rows : null;
+    const planned = !!(shop.tariffId && shop.subscriptionExpiresAt);
+    const left = daysUntil(shop.subscriptionExpiresAt);
+    const shopName = escapeHtml(shop.shopName || shop.botUsername || shop.publicCode);
+    const state = left === null ? '' : left <= 0 ? ' · obuna tugagan' : ` · ${left} kun qoldi`;
+    const extend = planned
+      ? `<button type="button" class="st-act is-main" onclick="startExtendFor('${shop.id}')"><span>${pIcon('calendar',22)}</span><b>Do‘konni uzaytirish</b><small>${shopName}${state}</small></button>`
+      : `<button type="button" class="st-act is-main" onclick="startUpgradeFor('${shop.id}')"><span>${pIcon('diamond',22)}</span><b>Tarif tanlash</b><small>${shopName}</small></button>`;
+    const openNew = `<button type="button" class="st-act" onclick="startNewShopFlow()"><span>${pIcon('plus',22)}</span><b>Yangi do‘kon ochish</b><small>Nom → tarif → to‘lov</small></button>`;
     return `
-      ${opts.hideHeading || browserBridge ? '' : `<h1>To'lovlar</h1>`}
+      ${opts.hideHeading || browserBridge ? '' : `<h1>To'lov</h1>`}
       ${myShops.length > 1 && !opts.hideHeading ? `<select class="st-select" aria-label="Do‘konni tanlash" onchange="setPaymentHistoryShop(this.value)">${myShops.map((s) => `<option value="${s.id}" ${s.id === shop.id ? 'selected' : ''}>${escapeHtml(s.shopName || s.botUsername || s.publicCode)}</option>`).join('')}</select>` : ''}
-      ${shop.tariffId && shop.subscriptionExpiresAt
-        ? `<button class="primary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Obunani uzaytirish</button>`
-        : `<button class="primary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>`}
-      <h2 class="plat-section-title" style="margin-top:18px">To'lovlar tarixi</h2>
+      <div class="st-acts ${opts.hideHeading ? 'is-one' : ''}">${extend}${opts.hideHeading ? '' : openNew}</div>
+      ${opts.hideHeading ? '' : renderPendingRequests()}
+      <h2 class="plat-section-title">Tarix</h2>
       ${rows === null ? `<div class="plat-admin-loading"><span class="spinner"></span></div>`
         : !rows.length ? `<div class="plat-empty-pro"><span>${pIcon('wallet',26)}</span><h2>Hali to'lov yo'q</h2></div>`
         : `<div class="plat-payment-history-list">${rows.map((h) => `
@@ -3068,7 +2873,14 @@
             </div>` : ''}
           </button>
         `).join('')}</div>`}
+      ${opts.hideHeading || !myRequests.length ? '' : `<button type="button" class="st-more" onclick="openMyRequests()">${pIcon('inbox',17)} Barcha arizalar ${pIcon('arrowRight',15)}</button>`}
     `;
+  }
+  // Requests still being checked sit right under the two payment actions.
+  function renderPendingRequests() {
+    const pending = myRequests.filter((r) => r.status === 'NEW');
+    if (!pending.length) return '';
+    return `<h2 class="plat-section-title">Tekshiruvda</h2><div class="plat-my-request-list">${pending.map(renderMyRequestCard).join('')}</div>`;
   }
   function renderSubscriptionTab() {
     // Do'koni bor foydalanuvchi uchun — haqiqiy to'lov tarixi (yuqorida).
@@ -3077,13 +2889,13 @@
     // oqimi shu holat uchun TO'LIQ saqlanadi (o'chirilmaydi).
     if (myShops.length > 0) return renderMyPaymentHistoryBody();
     return `
-      <div class="plat-tab-head"><div><h1>Tariflar</h1></div></div>
+      ${renderPendingRequests()}
+      <div class="plat-tab-head"><div><h1>Tarifni tanlang</h1></div></div>
       ${renderBillingToggle()}
       <div class="plat-subscription-tariff-list">${renderTariffCards(false, { ctaLabel: 'Sotib olish' })}</div>
       <div class="plat-bonus-card plat-bonus-card-pro"><span class="plat-bonus-icon">${pIcon('gift',18)}</span><div><b>Birinchi obunada +7 kun</b></div></div>
     `;
   }
-  function setDashboardShop(shopId) { dashboardShopId = shopId; render(); }
   function startExtendFor(shopId) {
     const shop = myShops.find((s) => s.id === shopId);
     if (!shop?.tariffId) { startUpgradeFor(shopId); return; }
@@ -3125,18 +2937,12 @@
   function renderHelpTab() {
     return `
       ${browserBridge ? '' : '<h1>Yordam</h1>'}
-      <div class="plat-help-search">${pIcon('chat',17)}<input type="text" placeholder="Savolingizni yozing..." aria-label="Yordam qidiruvi" oninput="filterHelpItems(this.value)"></div>
-      <div class="plat-help-primary-actions"><button class="plat-help-primary-card support" onclick="openSupportPage('new')"><span>${pIcon('headset',22)}</span><div><b>Savol yozish</b></div><em>${pIcon('arrowRight',16)}</em></button><button class="plat-help-primary-card bug" onclick="openPage('BUG_REPORT')"><span>${pIcon('mail',22)}</span><div><b>Xato haqida</b></div><em>${pIcon('arrowRight',16)}</em></button></div>
-      <button class="plat-my-tickets-link" onclick="openSupportPage('history')">${pIcon('inbox',17)}<span><b>Murojaatlarim</b><small>${mySupportTickets.length ? mySupportTickets.length + ' ta' : 'Javoblar shu yerda'}</small></span><em>${pIcon('arrowRight',16)}</em></button>
-      <div class="plat-section-heading"><div><h2>Savol-javob</h2></div><button class="plat-link-btn" onclick="openPage('FAQ_FULL')">Barchasi</button></div>
-      <div class="card plat-faq-preview">${FAQ_PREVIEW_ITEMS.map((q)=>`<button class="plat-faq-preview-row" onclick="openPage('FAQ_FULL')"><span class="plat-faq-preview-icon">?</span><span>${q}</span><span class="plat-faq-preview-chevron">›</span></button>`).join('')}</div>
+      <section class="plat-support-compose st-ask"><h3>Savol yozing</h3><textarea id="plat-support-new-msg" rows="3" maxlength="5000" placeholder="Masalan: obunani qanday uzaytiraman?"></textarea><button type="button" class="primary" onclick="submitNewSupportMessage()">${pIcon('send',16)} Yuborish</button></section>
+      ${mySupportTickets.length ? `<button type="button" class="plat-my-tickets-link" onclick="openSupportPage('history')">${pIcon('inbox',17)}<span><b>Murojaatlarim</b><small>${mySupportTickets.length} ta</small></span><em>${pIcon('arrowRight',16)}</em></button>` : ''}
+      <h2 class="plat-section-title">Savol-javob</h2>
+      <div class="card plat-faq-card">${FAQ_ITEMS.map(([q, a]) => `<div class="plat-faq-item"><button type="button" class="plat-faq-q" onclick="toggleFaq(this)"><span>${q}</span><span class="plat-faq-chevron">${pIcon('chevronDown', 16)}</span></button><div class="plat-faq-a"><div class="plat-faq-a-inner">${a}</div></div></div>`).join('')}</div>
+      <div class="st-links"><button type="button" onclick="openPage('BUG_REPORT')">${pIcon('alert',16)} Xato haqida</button><button type="button" onclick="openPage('GUIDES')">${pIcon('book',16)} Qo‘llanmalar</button></div>
     `;
-  }
-  function filterHelpItems(query) {
-    const q = String(query || '').trim().toLocaleLowerCase('uz');
-    document.querySelectorAll('.plat-faq-preview-row').forEach((el) => {
-      el.classList.toggle('hidden', !!q && !String(el.textContent || '').toLocaleLowerCase('uz').includes(q));
-    });
   }
   function renderGuidesHubBody() {
     return `
@@ -3230,7 +3036,7 @@
       // Support sahifasining o'zida HAM, endi bo'sh (activePage=null) Bosh
       // sahifa dashboard'ida ham (u ham mySupportTickets'dan "yangi
       // xabarlar" statistikasini ko'rsatadi) qayta chizish kerak.
-      if (activePage === 'SUPPORT' || (!activePage && !isAdminMode && currentTab === 'home')) render();
+      if (activePage === 'SUPPORT' || (!activePage && !isAdminMode && (currentTab === 'home' || currentTab === 'help'))) render();
     }
   }
   function renderSupportBody() {
@@ -3506,7 +3312,7 @@
       ${browserBridge ? '' : '<h1>Profil</h1>'}
       ${renderTelegramLinkCard()}
       <section class="plat-profile-hero">${user.photo_url?`<img src="${escapeHtml(user.photo_url)}" class="plat-profile-photo">`:`<div class="plat-profile-photo plat-profile-photo-fallback">${escapeHtml(fullName.charAt(0))}</div>`}<div class="plat-profile-main"><h2>${escapeHtml(fullName)}</h2><p>${user.username?'@'+escapeHtml(user.username):needsTelegram()?'Google akkaunt':'Telegram foydalanuvchi'}</p>${needsTelegram()?'':`<small>${pIcon('user',13)} Telegram ID: ${escapeHtml(String(user.id||''))}</small>`}</div></section>
-      <h2 class="plat-profile-section-title">Hisob</h2><div class="plat-profile-list"><button onclick="switchTab('shops')"><span class="tone-blue">${pIcon('shop',17)}</span><b>Do'konlarim</b><em>${myShops.length} ta ›</em></button><button onclick="switchTab('subscription')"><span class="tone-blue">${pIcon('diamond',17)}</span><b>Obunalarim</b><em>${nearest!==null&&nearest<=7?'Tez orada tugaydi ›':'Ko‘rish ›'}</em></button>${needsTelegram()?`<button onclick="linkTelegramAccount()"><span class="tone-blue">${pIcon('send',17)}</span><b>Telegram</b><em>Ulash ›</em></button>`:`<button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>`}${renderGoogleAccountRow()}</div>
+      <h2 class="plat-profile-section-title">Hisob</h2><div class="plat-profile-list"><button onclick="switchTab('shops')"><span class="tone-blue">${pIcon('shop',17)}</span><b>Do'konim</b><em>${myShops.length} ta ›</em></button><button onclick="openMyRequests()"><span class="tone-blue">${pIcon('inbox',17)}</span><b>Arizalarim</b><em>${myRequests.length} ta ›</em></button><button onclick="switchTab('subscription')"><span class="tone-blue">${pIcon('diamond',17)}</span><b>To'lov</b><em>${nearest!==null&&nearest<=7?'Tez orada tugaydi ›':'Ko‘rish ›'}</em></button>${needsTelegram()?`<button onclick="linkTelegramAccount()"><span class="tone-blue">${pIcon('send',17)}</span><b>Telegram</b><em>Ulash ›</em></button>`:`<button onclick="openWebCredentialsFromProfile()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Web login va parol</b><em>Olish ›</em></button>`}${renderGoogleAccountRow()}</div>
       <h2 class="plat-profile-section-title">UStorE</h2><div class="plat-profile-list"><button onclick="openPage('GUIDES')"><span class="tone-blue">${pIcon('book',17)}</span><b>Qo'llanmalar</b><em>3 ta ›</em></button><button onclick="openPage('ABOUT')"><span class="tone-blue">${pIcon('info',17)}</span><b>UStorE haqida</b><em>›</em></button><button onclick="openPrivacyPage()"><span class="tone-blue">${pIcon('lock',17)}</span><b>Maxfiylik siyosati</b><em>›</em></button><button onclick="openTermsPage()"><span class="tone-blue">${pIcon('book',17)}</span><b>Foydalanish shartlari</b><em>›</em></button></div>
       ${browserBridge?`<button class="plat-web-logout" onclick="logoutPlatformWeb()">${pIcon('lock',17)} Akkauntdan chiqish</button>`:''}
       ${isSuperAdmin?`<button class="plat-admin-switch" onclick="toggleAdminRole()"><span>${pIcon('lock',22)}</span><div><b>Admin rejimi</b><small>Platformani boshqarish</small></div><em>O'tish →</em></button>`:''}
@@ -3639,77 +3445,64 @@
   // degan savolga javob (Action Required, 4 ta aniq turkum). Faqat HAQIQIY
   // hisoblangan sonlar (fabrikatsiya yo'q): to'lov tekshirish/bot ulash/
   // muzlatish muddati/support — barchasi platform_admin_dashboard_summary'dan.
+  // Birinchi ekran — faqat kutayotgan ishlar: har biri bitta qator, bosilsa o'sha ishning o'zi ochiladi.
   function renderAdminActionRequiredCards(s) {
     const items = [
-      { count: s.newRequestsCount || 0, label: "Yangi to'lovlar", icon: 'inbox', tone: 'is-info', onclick: "switchTab('requests')" },
-      { count: s.awaitingBotConnectCount || 0, label: 'Bot ulash', icon: 'bolt', tone: 'is-primary', onclick: "openRequestsFilteredFromDashboard('APPROVED')" },
-      { count: s.freezeExpiredCount || 0, label: 'Muzlatish muddati tugagan', icon: 'lock', tone: 'is-warn', onclick: "openPage('EXPIRED_SHOPS')" },
-      { count: s.supportOpenCount || 0, label: 'Support', icon: 'headset', tone: 'is-warn', onclick: "switchTab('support')" },
+      { type: 'NEW_REQUEST', count: s.newRequestsCount || 0, label: "Yangi to'lovlar", icon: 'inbox', onclick: "switchTab('requests')" },
+      { type: null, count: s.awaitingBotConnectCount || 0, label: 'Bot ulash', icon: 'bolt', onclick: "openRequestsFilteredFromDashboard('APPROVED')" },
+      { type: 'GRACE_EXPIRED', count: s.freezeExpiredCount || 0, label: 'Muzlatish muddati tugagan', icon: 'lock', onclick: "openPage('EXPIRED_SHOPS')" },
+      { type: 'SUPPORT_WAITING', count: s.supportOpenCount || 0, label: 'Murojaatlar', icon: 'headset', onclick: "switchTab('support')" },
     ];
     const total = items.reduce((sum, it) => sum + it.count, 0);
+    const rows = s.attentionItems || [];
+    const icons = { NEW_REQUEST: 'inbox', SUPPORT_WAITING: 'headset', EXPIRING_SOON: 'calendar', STUCK_PROVISIONING: 'alert', GRACE_EXPIRED: 'lock' };
+    const row = (it) => `
+      <button type="button" class="st-task" onclick="${it.type === 'NEW_REQUEST' ? "switchTab('requests')" : it.type === 'SUPPORT_WAITING' ? `openAdminSupportThread(${it.ticketId})` : it.shopId ? `openShopDetailsFromDashboard('${it.shopId}')` : "switchTab('shops')"}">
+        <span class="st-task-icon ${it.type === 'GRACE_EXPIRED' ? 'is-danger' : ''}">${pIcon(icons[it.type] || 'bell', 19)}</span>
+        <span class="st-task-text"><b>${escapeHtml(it.label)}</b><small>${escapeHtml(it.type === 'EXPIRING_SOON' ? `Tugaydi: ${formatDateTime(String(it.detail || '').replace('Tugaydi: ', ''))}` : it.detail || '')}</small></span>
+        ${pIcon('arrowRight', 17)}
+      </button>`;
+    // Ro'yxatga sig'maganlari va bot ulash navbati — bitta umumiy qator.
+    const groups = items.map((it) => ({ ...it, rest: it.count - (it.type ? rows.filter((r) => r.type === it.type).length : 0) })).filter((it) => it.rest > 0);
+    const todo = rows.filter((r) => r.type !== 'EXPIRING_SOON');
+    const soon = rows.filter((r) => r.type === 'EXPIRING_SOON');
     return `
-      <section class="plat-admin-action-required">
-        <h2>${total ? `Bugun sizdan ${total} ta amal talab qilinadi` : "Bugun hech qanday amal talab qilinmaydi"}</h2>
-        <div class="plat-admin-action-grid plat-admin-operational-grid">
-          ${items.map((it) => `
-            <button type="button" class="plat-admin-action-card ${it.count ? it.tone : ''}" onclick="${it.onclick}">
-              <span class="plat-admin-action-icon">${pIcon(it.icon, 18)}</span>
-              <b>${it.count}</b>
-              <small>${it.label}</small>
-            </button>
-          `).join('')}
+      <section class="st-todo ${total ? '' : 'is-done'}">
+        <h2>${total ? `${total} ta ish kutyapti` : 'Hammasi bajarilgan'}</h2>
+        <div class="st-tasks">
+          ${todo.map(row).join('')}
+          ${groups.map((it) => `<button type="button" class="st-task" onclick="${it.onclick}"><span class="st-task-icon">${pIcon(it.icon, 19)}</span><span class="st-task-text"><b>${it.label}</b><small>${it.rest} ta</small></span>${pIcon('arrowRight', 17)}</button>`).join('')}
         </div>
       </section>
+      ${soon.length ? `<section class="st-todo is-soon"><h2>Tez orada tugaydi</h2><div class="st-tasks">${soon.map(row).join('')}</div></section>` : ''}
     `;
   }
+  function toggleAdminStats() { adminStatsOpen = !adminStatsOpen; rerenderActivePage(); }
   function renderAdminDashboardTab() {
     const s = dashboardSummary;
-    if (!s) return `<div class="plat-admin-loading"><span class="spinner"></span><b>Dashboard yuklanmoqda</b><small>Ko'rsatkichlar tayyorlanmoqda...</small></div>`;
+    if (!s) return `<div class="plat-admin-loading"><span class="spinner"></span><b>Yuklanmoqda</b></div>`;
+    const tile = (tone, icon, label, value, note, onclick) => `
+      <button type="button" class="plat-admin-kpi-card ${tone}" onclick="${onclick}">
+        <span class="plat-admin-kpi-icon">${pIcon(icon, 20)}</span>
+        <span class="plat-admin-kpi-copy"><small>${label}</small><b>${value}</b>${note ? `<em>${note}</em>` : ''}</span>
+      </button>`;
     return `
-      ${browserBridge ? '' : '<h1>Dashboard</h1>'}
+      ${browserBridge ? '' : '<h1>Ishlar</h1>'}
       ${renderAdminActionRequiredCards(s)}
-      ${(s.attentionItems || []).length ? `
-        <section class="plat-admin-section">
-          <div class="plat-admin-section-head"><div><span class="plat-admin-eyebrow">Nazorat</span><h2>Diqqat talab qiladi</h2></div><span class="plat-admin-section-icon is-warn">${pIcon('bell',18)}</span></div>
-          <div class="plat-admin-attention-list">
-            ${s.attentionItems.slice(0,6).map((it) => `
-              <button class="plat-admin-attention-row" onclick="${it.type === 'NEW_REQUEST' ? "switchTab('requests')" : it.type === 'SUPPORT_WAITING' ? `openAdminSupportThread(${it.ticketId})` : it.shopId ? `openShopDetailsFromDashboard('${it.shopId}')` : "switchTab('shops')"}">
-                <span class="plat-admin-attention-dot ${it.type === 'GRACE_EXPIRED' ? 'is-danger' : ''}"></span><span><b>${escapeHtml(it.label)}</b><small>${escapeHtml(it.detail || '')}</small></span>${pIcon('arrowRight',15)}
-              </button>
-            `).join('')}
-          </div>
-        </section>
-      ` : ''}
       <h2 class="plat-admin-kpi-heading">Umumiy holat</h2>
       <div class="plat-admin-kpi-grid plat-admin-operational-grid">
-        <button type="button" class="plat-admin-kpi-card is-primary" onclick="openActiveShopsFromDashboard()">
-          <span class="plat-admin-kpi-icon">${pIcon('shop', 20)}</span>
-          <span class="plat-admin-kpi-copy"><small>Faol do'konlar</small><b>${s.activeShopsCount}</b><em>${s.expiringSoonCount ? `${s.expiringSoonCount} tasi 7 kun ichida tugaydi` : 'Yaqin muddatda tugaydigan yo‘q'}</em></span>
-          <span class="plat-admin-kpi-go">${pIcon('arrowRight',15)}</span>
-        </button>
-        <button type="button" class="plat-admin-kpi-card is-warn" onclick="openPage('EXPIRED_SHOPS')">
-          <span class="plat-admin-kpi-icon">${pIcon('calendar', 20)}</span>
-          <span class="plat-admin-kpi-copy"><small>Muddati tugagan</small><b>${s.expiredCount}</b><em>${s.expiredCount ? 'Muzlatilgan do‘konlar' : 'Muammo yo‘q'}</em></span>
-          <span class="plat-admin-kpi-go">${pIcon('arrowRight',15)}</span>
-        </button>
-        <button type="button" class="plat-admin-kpi-card is-info" onclick="switchTab('requests')">
-          <span class="plat-admin-kpi-icon">${pIcon('inbox', 20)}</span>
-          <span class="plat-admin-kpi-copy"><small>Yangi so'rovlar</small><b>${s.newRequestsCount}</b><em>${s.newRequestsCount ? 'Tekshiruv kutmoqda' : 'Yangi so‘rov yo‘q'}</em></span>
-          <span class="plat-admin-kpi-go">${pIcon('arrowRight',15)}</span>
-        </button>
-        <button type="button" class="plat-admin-kpi-card is-neutral" onclick="openAdminOwnersFromDashboard()">
-          <span class="plat-admin-kpi-icon">${pIcon('user', 20)}</span>
-          <span class="plat-admin-kpi-copy"><small>Foydalanuvchilar</small><b>${s.totalUsersCount}</b><em>Do'kon egalari</em></span>
-          <span class="plat-admin-kpi-go">${pIcon('arrowRight',15)}</span>
-        </button>
+        ${tile('is-primary', 'shop', "Faol do'konlar", s.activeShopsCount, s.expiringSoonCount ? `${s.expiringSoonCount} tasi 7 kunda tugaydi` : '', 'openActiveShopsFromDashboard()')}
+        ${tile('is-warn', 'calendar', 'Muddati tugagan', s.expiredCount, '', "openPage('EXPIRED_SHOPS')")}
+        ${tile('is-neutral', 'user', 'Foydalanuvchilar', s.totalUsersCount, '', 'openAdminOwnersFromDashboard()')}
       </div>
-      ${renderAnalyticsSection()}
+      <button type="button" class="st-more" onclick="toggleAdminStats()" aria-expanded="${adminStatsOpen}">${pIcon('chart', 17)} Statistika ${pIcon('chevronDown', 16)}</button>
+      ${adminStatsOpen ? `${renderAnalyticsSection()}
       <section class="plat-admin-section">
-        <div class="plat-admin-section-head"><div><span class="plat-admin-eyebrow">So'nggi faollik</span><h2>Yangi do'konlar</h2></div><button class="plat-admin-text-btn" onclick="switchTab('shops')">Barchasi ${pIcon('arrowRight',14)}</button></div>
+        <div class="plat-admin-section-head"><div><h2>Yangi do'konlar</h2></div><button class="plat-admin-text-btn" onclick="switchTab('shops')">Barchasi ${pIcon('arrowRight',14)}</button></div>
         ${(s.recentShops || []).length ? `<div class="plat-admin-recent-list">${s.recentShops.slice(0,5).map((sh) => `
-          <button onclick="switchTab('shops')"><span class="plat-admin-recent-icon">${pIcon('shop',16)}</span><span><b>${escapeHtml(sh.public_code)}</b><small>Platformaga qo'shilgan do'kon</small></span><span class="status-pill status-${sh.status}">${escapeHtml(adminShopStatusLabel(sh.status))}</span></button>
+          <button onclick="switchTab('shops')"><span class="plat-admin-recent-icon">${pIcon('shop',16)}</span><span><b>${escapeHtml(sh.public_code)}</b></span><span class="status-pill status-${sh.status}">${escapeHtml(adminShopStatusLabel(sh.status))}</span></button>
         `).join('')}</div>` : `<div class="plat-admin-empty is-compact"><span>${pIcon('shop',20)}</span><b>Hozircha do'kon yo'q</b></div>`}
-      </section>
+      </section>` : ''}
     `;
   }
 
@@ -3821,40 +3614,30 @@
   function renderAdminShopsTab() {
     const list = filteredAdminShops();
     const statusOptions = [['ACTIVE', 'Faol'], ['FROZEN', 'Muzlatilgan'], ['PROVISIONING', 'Sozlanmoqda'], ['TERMINATED', "O'chirilgan"]];
-    const counts = {
-      all: adminShops.length,
-      active: adminShops.filter((s)=>s.status==='ACTIVE').length,
-      frozen: adminShops.filter((s)=>s.status==='FROZEN').length,
-      provisioning: adminShops.filter((s)=>s.status==='PROVISIONING').length,
-    };
     const tariffNames = Array.from(new Set(adminShops.map((s)=>s.tariffName).filter(Boolean))).sort();
-    const advancedCount = Number(adminShopsTariffFilter !== 'ALL') + Number(adminShopsDaysFilter !== 'ALL') + Number(adminShopsSort !== 'NEWEST') + Number(!['ALL','ACTIVE','FROZEN'].includes(adminShopsStatusFilter));
+    const advancedCount = Number(adminShopsTariffFilter !== 'ALL') + Number(adminShopsDaysFilter !== 'ALL') + Number(adminShopsSort !== 'NEWEST');
     return `
       <div class="plat-admin-list-head">
         <div class="plat-admin-list-title-row">${browserBridge ? '<span></span>' : "<h1>Do'konlar</h1>"}<button type="button" class="secondary plat-restore-shop-btn ${shopRestoreBusy ? 'plat-btn-dimmed' : ''}" onclick="pickShopBackupForRestore()">${shopRestoreBusy ? '<span class="spinner"></span> Tiklanmoqda' : `${pIcon('upload',15)} ZIPdan tiklash`}</button></div>
         <input id="plat-shop-backup-restore-input" type="file" hidden onchange="restoreShopFromZip(event)">
       </div>
-      <div class="plat-admin-summary-strip">
-        <div><b>${counts.all}</b><small>Jami</small></div><div><b>${counts.active}</b><small>Faol</small></div><div><b>${counts.frozen}</b><small>Muzlatilgan</small></div><div><b>${counts.provisioning}</b><small>Sozlanmoqda</small></div>
-      </div>
       <div class="plat-admin-search-row">
         <label class="plat-admin-search">${pIcon('search',18)}<input type="text" placeholder="Do'kon, @username yoki owner ID" value="${escapeHtml(adminShopsSearchQuery)}" oninput="setAdminShopsSearch(this.value)"></label>
         <button class="plat-admin-filter-toggle ${adminShopsFiltersOpen || advancedCount ? 'active' : ''}" onclick="toggleAdminShopsFilters()" aria-label="Filtrlar">${pIcon('filter',18)}${advancedCount ? `<i>${advancedCount}</i>` : ''}</button>
       </div>
-      <div class="plat-admin-quick-tabs">
-        ${[['ALL','Hammasi',counts.all],['ACTIVE','Faol',counts.active],['FROZEN','Muzlatilgan',counts.frozen]].map(([key,label,count])=>`<button class="${adminShopsStatusFilter===key?'active':''}" onclick="setAdminShopsStatusFilter('${key}')"><span>${label}</span><em>${count}</em></button>`).join('')}
-      </div>
+      <select class="st-select" aria-label="Holati" onchange="setAdminShopsStatusFilter(this.value)">
+        ${[['ALL', 'Hammasi'], ...statusOptions].map(([key, label]) => `<option value="${key}" ${adminShopsStatusFilter === key ? 'selected' : ''}>${label} (${key === 'ALL' ? adminShops.length : adminShops.filter((s) => s.status === key).length})</option>`).join('')}
+      </select>
       ${adminShopsFiltersOpen ? `
         <section class="plat-admin-filter-panel">
           <div class="plat-admin-filter-panel-head"><div><b>Kengaytirilgan filtr</b><small>Natijani aniqroq saralang</small></div><button onclick="resetAdminShopFilters()">Tozalash</button></div>
           <div class="plat-admin-filter-grid">
-            <label><span>Holati</span><select onchange="setAdminShopsStatusFilter(this.value)"><option value="ALL" ${adminShopsStatusFilter==='ALL'?'selected':''}>Barchasi</option><option value="ACTIVE" ${adminShopsStatusFilter==='ACTIVE'?'selected':''}>Faol</option><option value="FROZEN" ${adminShopsStatusFilter==='FROZEN'?'selected':''}>Muzlatilgan</option><option value="PROVISIONING" ${adminShopsStatusFilter==='PROVISIONING'?'selected':''}>Sozlanmoqda</option><option value="TERMINATED" ${adminShopsStatusFilter==='TERMINATED'?'selected':''}>O'chirilgan</option></select></label>
             <label><span>Tarif</span><select onchange="setAdminShopsTariffFilter(this.value)"><option value="ALL">Barcha tariflar</option>${tariffNames.map((name)=>`<option value="${escapeHtml(name)}" ${adminShopsTariffFilter===name?'selected':''}>${escapeHtml(name)}</option>`).join('')}</select></label>
             <label><span>Qolgan muddat</span><select onchange="setAdminShopsDaysFilter(this.value)"><option value="ALL">Barcha muddatlar</option><option value="0_3" ${adminShopsDaysFilter==='0_3'?'selected':''}>0–3 kun</option><option value="4_7" ${adminShopsDaysFilter==='4_7'?'selected':''}>4–7 kun</option><option value="8_14" ${adminShopsDaysFilter==='8_14'?'selected':''}>8–14 kun</option><option value="15_30" ${adminShopsDaysFilter==='15_30'?'selected':''}>15–30 kun</option><option value="30_PLUS" ${adminShopsDaysFilter==='30_PLUS'?'selected':''}>30+ kun</option><option value="NONE" ${adminShopsDaysFilter==='NONE'?'selected':''}>Muddat yo'q</option></select></label>
             <label><span>Saralash</span><select onchange="setAdminShopsSort(this.value)"><option value="NEWEST" ${adminShopsSort==='NEWEST'?'selected':''}>Eng yangi</option><option value="OLDEST" ${adminShopsSort==='OLDEST'?'selected':''}>Eng eski</option><option value="EXPIRING" ${adminShopsSort==='EXPIRING'?'selected':''}>Tez tugaydigan</option><option value="AZ" ${adminShopsSort==='AZ'?'selected':''}>A–Z</option></select></label>
           </div>
         </section>` : ''}
-      <div class="plat-admin-result-head"><b>${list.length} ta do'kon</b><small>${adminShopsSearchQuery || advancedCount || adminShopsStatusFilter!=='ALL' ? 'Filtrlangan natija' : 'Barcha do‘konlar'}</small></div>
+      <div class="plat-admin-result-head"><b>${list.length} ta do'kon</b></div>
       <div class="plat-admin-shop-list">
         ${list.length ? list.map(renderAdminShopRow).join('') : renderAdminShopsEmpty()}
       </div>
@@ -4965,18 +4748,16 @@
   // It remains available even after a shop is permanently purged.
   function renderOwnerNotificationsBody() {
     if (!ownerNotifications.length) return `<section class="plat-owner-inbox-empty">${pIcon('bell',28)}<h3>Bildirishnoma yo‘q</h3></section>`;
-    return `<div class="plat-owner-inbox" role="list">${ownerNotifications.map((n)=>{
-      const title = n.kind === 'TERMINATED' ? "Do'koningiz o'chirildi" : n.kind === 'FROZEN' ? "Do'koningiz muzlatildi" : "Do'koningiz qayta faollashtirildi";
-      const eyebrow = n.kind === 'TERMINATED' ? "Do'kon o'chirilgan" : n.kind === 'FROZEN' ? "Do'kon muzlatilgan" : "Do'kon faollashtirilgan";
+    return `<div class="plat-owner-inbox st-inbox" role="list">${ownerNotifications.map((n)=>{
+      const title = n.kind === 'TERMINATED' ? "Do'kon o'chirildi" : n.kind === 'FROZEN' ? "Do'kon muzlatildi" : "Do'kon yoqildi";
       const unread = !n.readAt;
       return `<article class="plat-owner-inbox-item ${unread?'is-unread':''}" role="listitem">
         <div class="plat-owner-inbox-icon">${pIcon(n.kind==='FROZEN'?'lock':n.kind==='TERMINATED'?'info':'checkCircle',20)}</div>
-        <div class="plat-owner-inbox-copy"><span class="plat-admin-eyebrow">${eyebrow}</span><h3>${title}</h3><b>${escapeHtml(n.shopName || "Do'kon")}</b>
+        <div class="plat-owner-inbox-copy"><h3>${title}</h3><p><b>${escapeHtml(n.shopName || "Do'kon")}</b> · ${escapeHtml(formatDateTime(n.happenedAt))}</p>
         ${n.reason?`<p>Sabab: ${escapeHtml(n.reason)}</p>`:''}
-        <small>${escapeHtml(formatDateTime(n.happenedAt))}</small>
-        <div class="plat-owner-inbox-actions">${n.kind === 'FROZEN' ? `<button class="secondary" onclick="switchTab('subscription')">Obunani ko'rish</button>` : ''}
-        ${n.kind !== 'REACTIVATED' ? `<button class="primary" onclick="openLifecycleSupport()">${escapeHtml(platformLifecycleSettings.supportLabel || "Admin bilan bog'lanish")}</button>` : ''}
-        ${unread?`<button class="secondary" onclick="markOwnerNotificationRead('${n.id}')">O‘qildi deb belgilash</button>`:''}</div></div>
+        <div class="plat-owner-inbox-actions">${n.kind !== 'REACTIVATED' ? `<button class="primary" onclick="openLifecycleSupport()">${escapeHtml(platformLifecycleSettings.supportLabel || "Admin bilan bog'lanish")}</button>` : ''}
+        ${n.kind === 'FROZEN' ? `<button class="secondary" onclick="switchTab('subscription')">To'lov</button>` : ''}
+        ${unread?`<button class="secondary" onclick="markOwnerNotificationRead('${n.id}')">O‘qildi</button>`:''}</div></div>
       </article>`;
     }).join('')}</div>`;
   }
@@ -5100,23 +4881,14 @@
     const list = filteredRequestsForDisplay();
     const open = requests.filter((r)=>r.status==='NEW');
     const pending = open.filter((r)=>requestDisplayStatus(r).key==='PENDING').length;
-    const reviewing = open.filter((r)=>requestDisplayStatus(r).key==='REVIEWING').length;
-    const receipt = open.filter((r)=>requestSecondaryStatus(r)?.key==='RECEIPT_REQUESTED').length;
-    const approvedToday = requests.filter((r)=>r.status==='APPROVED' && r.reviewedAt && new Date(r.reviewedAt).toDateString()===new Date().toDateString()).length;
     return `
       ${browserBridge ? '' : '<h1>Arizalar</h1>'}
-      <div class="plat-admin-request-stats">
-        <div><span class="is-blue">${pIcon('inbox',17)}</span><b>${open.length}</b><small>Yangi</small></div>
-        <div><span class="is-blue">${pIcon('clock',17)}</span><b>${reviewing}</b><small>Tekshiruvda</small></div>
-        <div><span class="is-blue">${pIcon('file',17)}</span><b>${receipt}</b><small>Chek so'ralgan</small></div>
-        <div><span class="is-blue">${pIcon('check',17)}</span><b>${approvedToday}</b><small>Bugun tasdiq</small></div>
-      </div>
       <label class="plat-admin-search is-wide">${pIcon('search',18)}<input type="text" placeholder="Ism, @username, Telegram ID yoki tarif" value="${escapeHtml(requestsSearchQuery)}" oninput="setRequestsSearch(this.value)"></label>
-      <div class="plat-admin-segment">
-        ${[['NEW','Yangi',open.length],['APPROVED','Tasdiqlangan',requests.filter((r)=>r.status==='APPROVED').length],['REJECTED','Rad etilgan',requests.filter((r)=>r.status==='REJECTED').length]].map(([key,label,count])=>`<button class="${requestsFilter===key?'active':''}" onclick="setRequestsFilter('${key}')"><span>${label}</span><em>${count}</em></button>`).join('')}
+      <div class="st-filters">
+        <select class="st-select" aria-label="Holati" onchange="setRequestsFilter(this.value)">${[['NEW','Yangi'],['APPROVED','Tasdiqlangan'],['REJECTED','Rad etilgan']].map(([key,label])=>`<option value="${key}" ${requestsFilter===key?'selected':''}>${label} (${requests.filter((r)=>r.status===key).length})</option>`).join('')}</select>
+        ${requestsFilter === 'NEW' ? `<select class="st-select" aria-label="To‘lov holati" onchange="setRequestsSubFilter(this.value)">${REQUESTS_SUB_FILTERS.map(([key,label])=>`<option value="${key}" ${requestsSubFilter===key?'selected':''}>${label}${key==='PENDING'?` (${pending})`:''}</option>`).join('')}</select>` : ''}
       </div>
-      ${requestsFilter === 'NEW' ? `<div class="plat-admin-request-subfilters">${REQUESTS_SUB_FILTERS.map(([key,label])=>`<button class="${requestsSubFilter===key?'active':''}" onclick="setRequestsSubFilter('${key}')">${label}${key==='PENDING'?` <em>${pending}</em>`:''}</button>`).join('')}</div>` : ''}
-      <div class="plat-admin-result-head"><b>${list.length} ta so'rov</b><small>${requestsFilter==='NEW'?'Faol tekshiruvlar':requestsFilter==='APPROVED'?'Tasdiqlangan tarix':'Rad etilgan tarix'}</small></div>
+      <div class="plat-admin-result-head"><b>${list.length} ta so'rov</b></div>
       ${requestsLoading ? `<div class="plat-admin-loading"><span class="spinner"></span><b>So'rovlar yuklanmoqda</b></div>` : `<div class="plat-admin-request-list">${list.length ? list.map(renderRequestCard).join('') : renderAdminRequestsEmpty()}</div>`}
     `;
   }
@@ -5809,10 +5581,9 @@
     } catch (e) { showToast(e.message || String(e), 'error'); }
   }
   function renderAdminTariffRow(t) {
-    const features = Array.isArray(t.features) ? t.features : [];
     return `<button class="plat-admin-tariff-card ${t.isPopular?'is-popular':''} ${!t.isActive?'is-off':''}" onclick="openEditTariffDraft('${t.id}')">
       <span class="plat-admin-tariff-icon">${pIcon(t.isPopular?'bolt':'diamond',19)}</span>
-      <span class="plat-admin-tariff-main"><span class="plat-admin-tariff-title"><b>${escapeHtml(t.name)}</b>${t.isPopular?'<em>Ommabop</em>':''}${!t.isActive?'<em class="is-off">O\'chiq</em>':''}</span><strong>${money(t.price)}<small>/oy</small></strong><small>${limitLabel(t.productLimit)} · ${features.length} ta imkoniyat</small></span>
+      <span class="plat-admin-tariff-main"><span class="plat-admin-tariff-title"><b>${escapeHtml(t.name)}</b>${t.isPopular?'<em>Ommabop</em>':''}${!t.isActive?'<em class="is-off">O\'chiq</em>':''}</span><strong>${money(t.price)}<small>/oy</small></strong><small>${limitLabel(t.productLimit)}</small></span>
       <span class="plat-admin-tariff-edit">Tahrirlash ${pIcon('arrowRight',15)}</span></button>`;
   }
   function openNewTariffDraft() { tariffDraft = { id: null, name: '', price: '', productLimit: '', isActive: true, isPopular: false, features: TARIFF_FEATURE_LIST.slice() }; render(); }
@@ -5829,10 +5600,9 @@
   function renderTariffDraftForm() {
     const d = tariffDraft;
     return `<section class="plat-settings-section plat-tariff-editor">
-      <div class="plat-settings-section-head"><div><span class="plat-admin-eyebrow">${d.id?'Tarif sozlamalari':'Yangi obuna rejasi'}</span><h3>${d.id?escapeHtml(d.name||'Tarifni tahrirlash'):'Yangi tarif yaratish'}</h3><p>User tarif kartasida ko'radigan nom, narx, limit va imkoniyatlarni belgilang.</p></div><button class="plat-editor-close" onclick="cancelTariffDraft()">×</button></div>
+      <div class="plat-settings-section-head"><div><span class="plat-admin-eyebrow">${d.id?'Tarif sozlamalari':'Yangi obuna rejasi'}</span><h3>${d.id?escapeHtml(d.name||'Tarifni tahrirlash'):'Yangi tarif yaratish'}</h3><p>Nom, oylik narx va mahsulot limiti.</p></div><button class="plat-editor-close" onclick="cancelTariffDraft()">×</button></div>
       <div class="plat-form-grid"><label><span>Tarif nomi</span><input type="text" id="td-name" value="${escapeHtml(d.name)}" placeholder="Masalan: Standard"></label><label><span>Oylik narx</span><input type="text" id="td-price" inputmode="numeric" value="${escapeHtml(String(d.price))}" placeholder="79000"></label></div>
       <label class="plat-form-field"><span>Mahsulot limiti <em>bo'sh = cheksiz</em></span><input type="text" id="td-limit" inputmode="numeric" value="${escapeHtml(String(d.productLimit))}" placeholder="200"></label>
-      <label class="plat-form-field"><span>Tarif imkoniyatlari <em>har qatorga bittadan</em></span><textarea id="td-features" rows="6" placeholder="Web sayt va Telegram Mini App&#10;Katalog va mahsulotlar&#10;Ombor nazorati">${escapeHtml((d.features || []).join('\n'))}</textarea></label>
       <div class="plat-editor-options"><label><span><b>Tarif faol</b><small>Userlarga ko'rinadi</small></span><input type="checkbox" id="td-active" ${d.isActive ? 'checked' : ''}></label><label><span><b>Ommabop</b><small>Tarif kartasida badge chiqadi</small></span><input type="checkbox" id="td-popular" ${d.isPopular ? 'checked' : ''}></label></div>
       <div class="plat-settings-editor-actions"><button class="secondary" onclick="cancelTariffDraft()">Bekor qilish</button><button class="primary" onclick="saveTariffDraft()">Saqlash</button></div>
     </section>`;
@@ -5845,7 +5615,7 @@
     const productLimit = limitRaw ? Number(limitRaw) : null;
     const isActive = document.getElementById('td-active').checked;
     const isPopular = document.getElementById('td-popular').checked;
-    const features = document.getElementById('td-features').value.split('\n').map((f) => f.trim()).filter(Boolean);
+    const features = tariffDraft.features || [];
     try {
       await callPlatformApi('platform_upsert_tariff', { id: tariffDraft.id || undefined, name, price, productLimit, isActive, isPopular, features });
       tariffDraft = null;
@@ -5915,7 +5685,6 @@
   window.selectTariffAndContinue = selectTariffAndContinue;
   window.selectCardPayment = selectCardPayment;
   window.setTariffBillingPeriod = setTariffBillingPeriod;
-  window.syncTariffCarouselDots = syncTariffCarouselDots;
   window.startNewShopFlow = startNewShopFlow;
   window.startNewShopWithTariff = startNewShopWithTariff;
   window.chooseNewShop = chooseNewShop;
@@ -5943,7 +5712,8 @@
   window.clearMyRequestReceiptFile = clearMyRequestReceiptFile;
   window.attachMyRequestReceipt = attachMyRequestReceipt;
   window.updateNewShopRequestIdentity = updateNewShopRequestIdentity;
-  window.detectMyTelegramId = detectMyTelegramId;
+  window.chooseNewShopTariff = chooseNewShopTariff;
+  window.toggleAdminStats = toggleAdminStats;
   window.openRequestProvisioning = openRequestProvisioning;
   window.submitRequestProvisioning = submitRequestProvisioning;
   window.setAnalyticsPeriod = setAnalyticsPeriod;
@@ -5956,7 +5726,6 @@
   window.resetAdminShopFilters = resetAdminShopFilters;
   window.startUpgradeFor = startUpgradeFor;
   window.startExtendFor = startExtendFor;
-  window.setDashboardShop = setDashboardShop;
   window.setMyShopStatusFilter = setMyShopStatusFilter;
   window.setPaymentHistoryShop = setPaymentHistoryShop;
   window.loadMyPaymentHistory = loadMyPaymentHistory;
@@ -6007,7 +5776,6 @@
   // 4.4/4.5-band: Yordam bo'limi
   window.openSupportPage = openSupportPage;
   window.switchSupportUserView = switchSupportUserView;
-  window.filterHelpItems = filterHelpItems;
   window.submitNewSupportMessage = submitNewSupportMessage;
   window.openSupportThread = openSupportThread;
   window.sendSupportReply = sendSupportReply;

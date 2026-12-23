@@ -22,14 +22,14 @@ function declaration(name, variable = false) {
 function fixture(shops) {
   const context = vm.createContext({ shops: structuredClone(shops), window: {}, renderCount: 0, browserBridge: null });
   vm.runInContext(`
-    let myShops = shops, dashboardShopId = 'active-0', mySupportTickets = [];
+    let myShops = shops;
     const render = () => renderCount++, pIcon = () => '', daysUntil = () => null;
     ${declaration('escapeHtml')}
     ${declaration('statusLabel')}
     const statusIcon = () => '';
     ${declaration('myShopStatusFilter', true)}
     ${declaration('myShopStatusFilters', true)}
-    ${['getFilteredMyShops', 'renderMyShopStatusFilters', 'renderFilteredShopsEmpty', 'setMyShopStatusFilter', 'shopAvatarHtml', 'shopAvatarClass', 'renderShopDashboard', 'renderMyShopsTab', 'setDashboardShop'].map(n => declaration(n)).join('\n')}
+    ${['getFilteredMyShops', 'renderMyShopStatusFilters', 'renderFilteredShopsEmpty', 'setMyShopStatusFilter', 'shopAvatarHtml', 'shopAvatarClass', 'renderShopCard', 'renderMyShopsTab', 'renderLandingHero'].map(n => declaration(n)).join('\n')}
   `, context);
   return { context, run: code => vm.runInContext(code, context) };
 }
@@ -41,20 +41,16 @@ const shops = [
   { id: 'deleting', shopName: 'Deleting shop', status: 'TERMINATING' },
 ];
 
-test('default active filter and one status dropdown are shared by dashboard and shops tab', () => {
+const cards = html => (html.match(/<article class="st-shop /g) || []).length;
+
+test('default active filter and one status dropdown drive the shop list', () => {
   const f = fixture(shops);
   assert.equal(f.run('myShopStatusFilter'), 'ACTIVE');
-  for (const fn of ['renderShopDashboard', 'renderMyShopsTab']) {
-    const html = f.run(`${fn}()`);
-    for (const label of ['Barchasi (14)', 'Faol (10)', 'Muzlatilgan (1)', 'O‘chirilgan (1)']) assert.ok(html.includes(label));
-    assert.match(html, /<option value="ACTIVE" selected>/);
-    assert.ok(!html.includes('Frozen shop') && !html.includes('Deleted shop'));
-    // Home shows the chosen shop once (a picker switches it); the shops tab lists every match.
-    if (fn === 'renderShopDashboard') {
-      assert.equal((html.match(/plat-dashboard-focus /g) || []).length + (html.match(/class="card plat-dashboard-focus"/g) || []).length, 1);
-      assert.equal((html.match(/<option value="active-/g) || []).length, 10);
-    } else assert.equal((html.match(/class="plat-shop-list-card /g) || []).length, 10);
-  }
+  const html = f.run('renderMyShopsTab()');
+  for (const label of ['Barchasi (14)', 'Faol (10)', 'Muzlatilgan (1)', 'O‘chirilgan (1)']) assert.ok(html.includes(label));
+  assert.match(html, /<option value="ACTIVE" selected>/);
+  assert.ok(!html.includes('Frozen shop') && !html.includes('Deleted shop'));
+  assert.equal(cards(html), 10);
 });
 
 test('status filters include exactly their status; All preserves transitional shops and data', () => {
@@ -71,44 +67,41 @@ test('status filters include exactly their status; All preserves transitional sh
   assert.equal(f.context.renderCount, 4);
 });
 
-test('changing filter chooses a visible shop and never displays another status in focus', () => {
+test('changing the filter lists only that status', () => {
   const f = fixture(shops);
-  f.run("setDashboardShop('active-3'); setMyShopStatusFilter('FROZEN')");
-  const html = f.run('renderShopDashboard()');
-  assert.equal(f.run('dashboardShopId'), 'frozen');
+  f.run("setMyShopStatusFilter('FROZEN')");
+  const html = f.run('renderMyShopsTab()');
   assert.match(html, /<h2>Frozen shop<\/h2>/);
   assert.ok(!html.includes('Shop 3'));
-  assert.doesNotMatch(html, /st-shop-picker/);
-  assert.match(f.run('renderMyShopsTab()'), /openMyShopManage\('frozen'\)/);
+  assert.match(html, /openMyShopManage\('frozen'\)/);
 });
 
 test('empty filtered list keeps filters and recovery without stale shop stats', () => {
-  const f = fixture(shops.filter(s => s.status === 'FROZEN'));
-  for (const fn of ['renderShopDashboard', 'renderMyShopsTab']) {
-    const html = f.run(`${fn}()`);
-    assert.match(html, /Faol do‘kon yo‘q/);
-    assert.match(html, /setMyShopStatusFilter\('ALL'\)/);
-    assert.ok(!html.includes('plat-dashboard-focus') && !html.includes('Frozen shop'));
-  }
+  const frozen = shops.find(s => s.status === 'FROZEN');
+  const f = fixture([frozen, { ...frozen, id: 'frozen-2' }]);
+  const html = f.run('renderMyShopsTab()');
+  assert.match(html, /Faol do‘kon yo‘q/);
+  assert.match(html, /setMyShopStatusFilter\('ALL'\)/);
+  assert.ok(!html.includes('plat-dashboard-kpis') && !html.includes('Frozen shop'));
   f.run("setMyShopStatusFilter('ALL')");
-  assert.match(f.run('renderShopDashboard()'), /<h2>Frozen shop<\/h2>/);
+  assert.match(f.run('renderMyShopsTab()'), /<h2>Frozen shop<\/h2>/);
 });
 
-test('zero shops and shops removed during refresh do not crash dashboard', () => {
+test('a single shop is always shown, whatever its status, and needs no filter', () => {
+  const f = fixture(shops.filter(s => s.status === 'FROZEN'));
+  const html = f.run('renderMyShopsTab()');
+  assert.match(html, /<h2>Frozen shop<\/h2>/);
+  assert.ok(!html.includes('<select'));
+});
+
+test('zero shops shows the start card and does not crash', () => {
   const f = fixture([]);
-  assert.match(f.run('renderShopDashboard()'), /Faol do‘kon yo‘q/);
   assert.match(f.run('renderMyShopsTab()'), /startNewShopFlow/);
-  const updated = fixture(shops);
-  updated.run("setDashboardShop('active-2'); myShops = myShops.filter(s => s.id !== 'active-2')");
-  updated.run('renderShopDashboard()');
-  assert.equal(updated.run('dashboardShopId'), 'active-0');
 });
 
-test('shop names are escaped in compact cards and selection survives valid filter changes', () => {
+test('shop names are escaped in compact cards', () => {
   const f = fixture([{ id: 'active-0', status: 'ACTIVE', shopName: '<script>bad</script>' }]);
-  const html = f.run('renderShopDashboard()');
+  const html = f.run('renderMyShopsTab()');
   assert.ok(!html.includes('<script>bad'));
   assert.ok(html.includes('&lt;script&gt;'));
-  f.run("setMyShopStatusFilter('ALL'); renderShopDashboard()");
-  assert.equal(f.run('dashboardShopId'), 'active-0');
 });

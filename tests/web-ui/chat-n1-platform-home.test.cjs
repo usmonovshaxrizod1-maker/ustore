@@ -55,7 +55,9 @@ test('N1 landing renders product explanation and server tariff data without inve
   assert.match(html,/Web sayt/);
   assert.match(html,/Telegram Mini App/);
   assert.match(all,/199 000/);
-  assert.match(all,/500 tagacha mahsulot/);
+  // The product count is the one thing plans differ by, so the number is its own large element.
+  assert.match(all,/500 \| tagacha mahsulot/);
+  assert.match(all,/Faqat mahsulot soni farq qiladi/);
   assert.match(all,/Tavsiya etiladi/);
   assert.doesNotMatch(html+all,/\b\d+[kK+]?\s*(?:mijoz|do‘kon ulangan|buyurtma bugun|foydalanuvchi)/);
   // No free trial, Google sign-in or Russian platform UI exists yet, so the page must not promise them.
@@ -166,4 +168,21 @@ test('N1 landing has responsive desktop/mobile design hooks and no legacy fake h
   assert.match(css,/@media\(max-width:47\.999rem\)/);
   assert.match(css,/\.uw-platform-plans\{display:grid/);
   assert.doesNotMatch(ui,/plat-landing-phone-kpi|<b>24<\/b>|1000\+|10 000\+/);
+});
+
+test('the preview offers ten sample shops with distinct icons and a clean address',async()=>{
+  const {SHOP_KINDS,shopSlug}=await load('web/features/platform-home/shop-kinds.js');
+  assert.equal(SHOP_KINDS.length,10);
+  assert.equal(new Set(SHOP_KINDS.map(k=>k.icon)).size,10);
+  for(const kind of SHOP_KINDS){ assert.equal(kind.products.length,3); assert.match(kind.icon,/^<svg /); assert.doesNotMatch(kind.icon,/\sstyle="/); }
+  assert.equal(shopSlug('Lola Shop'),'lola-shop');
+  assert.equal(shopSlug('Go‘zal  Gullar!'),'gozal-gullar');
+  assert.equal(shopSlug('   '),'sizning-nom');
+});
+
+test('the typed shop name is carried into sign-up instead of being asked again',()=>{
+  const app=read('web/app.js');
+  const cabinet=read('platform/platform-app.js');
+  assert.match(app,/new URLSearchParams\(name \? \{ new: '1', name \} : \{ new: '1' \}\)/);
+  assert.match(cabinet,/params\.get\('name'\)/);
 });

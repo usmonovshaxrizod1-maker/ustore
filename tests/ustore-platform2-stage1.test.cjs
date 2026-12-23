@@ -48,15 +48,15 @@ test('button.primary/.secondary/.danger, inputs, .card, .notice and .status-pill
   assert.match(platformCss, /\.status-TERMINATING \{ background: var\(--c-frozen-bg\); color: var\(--c-frozen-text\); \}/, 'the transient TERMINATING status must also have a readable pill, not fall through unstyled');
 });
 
-test('the user bottom nav is now 4 items (Bosh sahifa/Do\'konlarim/To\'lovlar/Yordam) — Profil is no longer a bottom-nav tab per spec section 2, while the ADMIN nav (untouched, stage-2 scope) still has its original 5', () => {
+test('the user bottom nav is 3 items (Do\'konim/To\'lov/Yordam) — Profil is no longer a bottom-nav tab per spec section 2, while the ADMIN nav (untouched, stage-2 scope) still has its original 5', () => {
   const start = platformApp.indexOf('function renderBottomNav()');
   const block = platformApp.slice(start, platformApp.indexOf('function renderTabBody', start));
   const userTabsMatch = block.match(/const userTabs = \[([\s\S]*?)\];/);
   assert.ok(userTabsMatch, 'userTabs array must exist');
   const userTabCount = (userTabsMatch[1].match(/\[/g) || []).length;
-  assert.strictEqual(userTabCount, 4, 'user nav must have exactly 4 items now (profile moved to header avatar)');
+  assert.strictEqual(userTabCount, 3, 'user nav must have exactly 3 items (profile and notifications live in the header)');
   assert.doesNotMatch(userTabsMatch[1], /'profile'/, 'profile must not be a user bottom-nav tab any more');
-  assert.match(userTabsMatch[1], /\['subscription', 'diamond', "To'lovlar"\]/, 'the subscription tab keeps its internal id (zero routing/state risk) but is now labeled "To\'lovlar" per spec');
+  assert.match(userTabsMatch[1], /\['subscription', 'wallet', "To'lov"\]/, 'the subscription tab keeps its internal id and is labeled "To\'lov"');
   const adminTabsMatch = block.match(/const adminTabs = \[([\s\S]*?)\];/);
   const adminTabCount = (adminTabsMatch[1].match(/\[/g) || []).length;
   assert.strictEqual(adminTabCount, 5, 'admin nav is untouched in Stage 1 — its restructure is explicitly Stage 2 scope');

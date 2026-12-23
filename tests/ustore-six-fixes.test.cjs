@@ -37,25 +37,18 @@ test('SIX-1 provisioning verifies the bot then applies requested name, bio/descr
   assert.match(platform, /Ulanish va sozlash/);
 });
 
-test('SIX-2 NEW_SHOP identity has local draft persistence plus server-side bot-name/bio draft persistence and restore', () => {
+test('SIX-2 NEW_SHOP identity has local draft persistence plus server-side draft sync and restore', () => {
   assert.match(platform, /NEW_SHOP_FORM_DRAFT_TTL_MS = 24 \* 60 \* 60 \* 1000/);
   assert.match(platform, /function saveNewShopLocalDraft\(\)/);
   assert.match(platform, /function clearNewShopLocalDraft\(\)/);
   assert.match(platform, /loadNewShopLocalDraft\(\)/);
   const identity = block(platform, 'function renderNewShopRequestIdentity', 'function updateNewShopRequestIdentity');
-  assert.match(identity, /plat-new-shop-bot-name[\s\S]*oninput="updateNewShopRequestIdentity\(\)"/);
-  assert.match(identity, /plat-new-shop-bot-bio[\s\S]*oninput="updateNewShopRequestIdentity\(\)"/);
-  const update = block(platform, 'function updateNewShopRequestIdentity', 'function detectMyTelegramId');
-  assert.match(update, /newShopBotName =/);
-  assert.match(update, /newShopBotBio =/);
+  assert.match(identity, /id="plat-new-shop-name"[^>]*oninput="updateNewShopRequestIdentity\(\)"/);
+  const update = block(platform, 'function updateNewShopRequestIdentity', 'function chooseNewShopTariff');
   assert.match(update, /saveNewShopLocalDraft\(\)/);
   assert.match(update, /scheduleNewShopDraftSync\(\)/);
-  const prepare = block(platform, 'async function ensureNewShopPaymentDraft', 'function scheduleNewShopDraftSync');
-  assert.match(prepare, /botName: String\(newShopBotName/);
-  assert.match(prepare, /botBio: String\(newShopBotBio/);
   const resume = block(platform, 'async function resumeNewShopPayment', '// 2026-08-28');
-  assert.match(resume, /newShopBotName = r\.requestedBotName/);
-  assert.match(resume, /newShopBotBio = r\.requestedBotBio/);
+  assert.match(resume, /newShopName = r\.requestedShopName/);
   assert.match(resume, /saveNewShopLocalDraft\(\)/);
   assert.match(platformApi, /requested_bot_name: requestedBotName/);
   assert.match(platformApi, /requested_bot_bio: requestedBotBio/);

@@ -25,10 +25,10 @@ test('admin navigation (spec section 2/A-band) is now Dashboard/Arizalar/Do\'kon
   const block = platformApp.slice(start, platformApp.indexOf('function renderTabBody', start));
   const adminTabsMatch = block.match(/const adminTabs = \[([\s\S]*?)\];/);
   assert.ok(adminTabsMatch);
-  assert.match(adminTabsMatch[1], /\['dashboard', 'dashboard', 'Dashboard'\]/);
+  assert.match(adminTabsMatch[1], /\['dashboard', 'dashboard', 'Ishlar'\]/);
   assert.match(adminTabsMatch[1], /\['requests', 'inbox', 'Arizalar'\]/);
   assert.match(adminTabsMatch[1], /\['shops', 'shop', "Do'konlar"\]/);
-  assert.match(adminTabsMatch[1], /\['support', 'headset', 'Support'\]/);
+  assert.match(adminTabsMatch[1], /\['support', 'headset', 'Yordam'\]/);
   assert.match(adminTabsMatch[1], /\['settings', 'gear', 'Sozlamalar'\]/);
   assert.doesNotMatch(adminTabsMatch[1], /'tariffs'|'profile'/, 'tariffs and profile must no longer be admin root tabs');
 });

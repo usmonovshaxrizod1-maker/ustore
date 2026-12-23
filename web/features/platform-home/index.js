@@ -1,1 +1,1 @@
-export * from './platform-home.js?v=20261223google2';
+export * from './platform-home.js?v=20261224a';

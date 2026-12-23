@@ -147,7 +147,7 @@ test('Support is now its own ADMIN root tab (Platform 2.0 Bosqich 2 — no longe
   assert.match(platformApp, /if \(isAdminMode\) return renderAdminProfileTab\(\);/, 'Sozlamalar (ex-Profil) delegation must be unchanged');
   assert.doesNotMatch(platformApp, /openAdminSupportPage/, 'the old Profile-nested Support entry point must be fully gone, not left alongside the new tab');
   assert.match(platformApp, /if \(currentTab === 'support'\) return renderAdminSupportTab\(\);/, 'Support must be wired as a root admin tab');
-  assert.match(platformApp, /\['support', 'headset', 'Support'\]/, 'Support must appear in the admin bottom-nav tabs array');
+  assert.match(platformApp, /\['support', 'headset', 'Yordam'\]/, 'Support must appear in the admin bottom-nav tabs array');
   const start = platformApp.indexOf('async function loadAdminSupportTickets');
   const end = platformApp.indexOf('function setAdminSupportFilter');
   const block = platformApp.slice(start, end);

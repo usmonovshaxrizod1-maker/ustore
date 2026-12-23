@@ -23,14 +23,13 @@ test('task14: billing control exposes monthly and annual discount clearly', () =
 });
 
 test('task14: premium cards emphasize product limit, savings and recommendation', () => {
-  assert.match(app, /plat-pricing-card/);
-  assert.match(app, /plat-tariff-limit-hero/);
+  assert.match(app, /class="st-plan /);
+  assert.match(app, /class="st-plan-limit"/);
   assert.match(app, /ta mahsulotgacha/);
   assert.match(app, /Cheksiz/);
   assert.match(app, /2 oy bepul/);
   assert.match(app, /tejaysiz/);
   assert.match(app, /Tavsiya etiladi/);
-  assert.match(app, /slice\(0, 4\)/);
 });
 
 test('task14: cards are responsive for phone tablet and desktop', () => {

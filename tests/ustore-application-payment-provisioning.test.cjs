@@ -76,11 +76,10 @@ test('platform bot accepts receipt photos, auto-attaches one open request, and a
   assert.match(api, /allowed_updates: \["message", "callback_query"\]/);
 });
 
-test('/id helper is available when Telegram ID cannot be auto-detected', () => {
+test('/id still works in the bot, and the web cabinet never asks the owner to type it', () => {
   assert.match(api, /isIdCommand/);
   assert.match(api, /Sizning Telegram ID'ingiz: \$\{senderId\}/);
-  assert.match(app, /Telegram ID avtomatik aniqlanmadi/);
-  assert.match(app, /ID'imni aniqlash/);
+  assert.doesNotMatch(app, /ID'imni aniqlash/);
 });
 
 test('USER has Arizalarim list, exact state labels, detail history, and top attention card', () => {
@@ -104,12 +103,10 @@ test('USER has Arizalarim list, exact state labels, detail history, and top atte
   assert.match(app, /To'lovingiz tekshirilmoqda\./);
 });
 
-test('new-shop checkout shows shop name and editable owner Telegram ID confirmation', () => {
+test('new-shop checkout takes the name from the form and the owner from the signed-in account', () => {
   assert.match(app, /function renderNewShopRequestIdentity/);
   assert.match(app, /Do'kon nomi/);
-  assert.match(app, /Do'kon egasining Telegram IDsi/);
-  assert.match(app, /Bu sizning Telegram ID'ingiz/);
-  assert.match(app, /Do'kon quyidagi Telegram ID egasiga biriktiriladi/);
+  assert.match(app, /function newShopOwnerId\(\) \{[\s\S]{0,200}browserPlatformActor\?\.telegramUserId/);
   assert.match(app, /shopName: flowKind === 'NEW_SHOP' \? newShopName\.trim\(\) : undefined/);
   assert.match(app, /ownerTelegramId: flowKind === 'NEW_SHOP' \? newShopOwnerTelegramId : undefined/);
 });
@@ -149,7 +146,7 @@ test('provisioned shop records exact owner in admin detail and appears through e
 });
 
 test('new UI handlers are exported and styling is scoped to the new application/provisioning classes', () => {
-  for (const fn of ['openMyRequests','openMyRequestDetails','onMyRequestReceiptPicked','attachMyRequestReceipt','updateNewShopRequestIdentity','detectMyTelegramId','openRequestProvisioning','submitRequestProvisioning']) {
+  for (const fn of ['openMyRequests','openMyRequestDetails','onMyRequestReceiptPicked','attachMyRequestReceipt','updateNewShopRequestIdentity','chooseNewShopTariff','openRequestProvisioning','submitRequestProvisioning']) {
     assert.match(app, new RegExp(`window\\.${fn} = ${fn}`));
   }
   for (const cls of ['plat-receipt-attention','plat-my-request-card','plat-application-timeline','plat-provision-stage','plat-provision-summary']) {

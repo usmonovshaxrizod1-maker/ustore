@@ -5,6 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const platform = fs.readFileSync(path.join(root, 'platform/platform-app.js'), 'utf8');
 const platformCss = fs.readFileSync(path.join(root, 'platform/platform.css'), 'utf8');
+const studioCss = fs.readFileSync(path.join(root, 'platform/studio.css'), 'utf8');
 const shop = fs.readFileSync(path.join(root, 'ustore-shop-app.js'), 'utf8');
 const shopCss = fs.readFileSync(path.join(root, 'ustore.css'), 'utf8');
 function section(src, start, end) {
@@ -17,22 +18,23 @@ test('user shops show coherent, separate status and plan/expiry with status-firs
   const body = section(platform, 'function renderMyShopsTab()', 'function openMyShopManage(');
   assert.match(body, /shops\.sort\(/);
   assert.match(body, /ACTIVE:\s*0[\s\S]*?FROZEN:\s*2[\s\S]*?TERMINATED:\s*4/);
-  for (const name of ['plat-shop-list-top','plat-shop-list-status','plat-shop-list-facts','plat-shop-list-open']) assert.ok(body.includes(name));
-  assert.match(body, /openMyShopManage\('\$\{shop\.id\}'\)/);
-  assert.match(platformCss, /min-width:768px[\s\S]*?plat-shop-list-simple\{grid-template-columns:repeat\(3/);
+  const card = section(platform, 'function renderShopCard(', 'function renderMyShopsTab()');
+  for (const name of ['st-shop-head', 'status-pill', 'plat-dashboard-kpis', 'st-shop-actions']) assert.ok(card.includes(name), name);
+  assert.match(card, /openMyShopManage\('\$\{shop\.id\}'\)/);
+  assert.match(studioCss, /\.st-shops \{ display: grid; grid-template-columns: repeat\(auto-fill/);
 });
 
-test('help cards distinguish create, problem report, and existing ticket history', () => {
-  const help = section(platform, 'function renderHelpTab()', 'function filterHelpItems(');
-  assert.match(help, /openSupportPage\('new'\)/);
+test('help offers asking a question right there, problem reports and the ticket history', () => {
+  const help = section(platform, 'function renderHelpTab()', 'async function submitNewSupportMessage(');
+  assert.match(help, /id="plat-support-new-msg"/);
   assert.match(help, /openSupportPage\('history'\)/);
   assert.match(help, /openPage\('BUG_REPORT'\)/);
+  assert.match(help, /FAQ_ITEMS/);
   const body = section(platform, 'function renderSupportBody()', 'async function submitNewSupportMessage(');
   assert.match(body, /supportUserView === 'history'/);
   assert.match(body, /!viewHistory\s*\?/);
   assert.match(body, /ticketsHtml/);
   assert.match(platform, /window\.switchSupportUserView = switchSupportUserView;/);
-  assert.match(platformCss, /max-width:599px[\s\S]*plat-help-primary-actions\{grid-template-columns:minmax\(0,1fr\)/);
 });
 
 test('support creates only via existing API and navigates to newly created ticket', () => {

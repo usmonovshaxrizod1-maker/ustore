@@ -918,48 +918,18 @@ test('the landing page now has a real swipe-carousel ("Nega UStorE?", 8 cards) u
 // "Tarifni tanlash" <button> (not an implicit whole-card click) — invariant
 // unchanged — and both the landing carousel and the compact TARIFFS-page
 // grid still reuse the exact same renderOneTariffCard(t, opts) renderer.
-test('the tariff card shows a real feature checklist and a real, separate "Tarifni tanlash" <button> (not the whole card being an implicit clickable button) — reused identically by both the landing carousel and the full TARIFFS page list', () => {
-  const fnStart = platformApp.indexOf('function renderOneTariffCard');
-  const fnEnd = platformApp.indexOf('function renderTariffCards');
-  const fnBlock = platformApp.slice(fnStart, fnEnd);
-  // 2026-08-28: TARIFF_FEATURE_LIST is now only the FALLBACK for tariffs
-  // with no features of their own (see the per-tariff-features test block
-  // further down) — the primary source is t.features.
-  // 2026-08-28 v15-sync: the fallback expression was hoisted into its own
-  // `const features = (...).slice(0, 4)` (premium card keeps the comparison concise at 4 items,
-  // each with a title= tooltip for the un-truncated text) before the .map()
-  // — same fallback logic, just no longer inline in the template literal.
-  assert.match(fnBlock, /const features = \(Array\.isArray\(t\.features\) && t\.features\.length \? t\.features : TARIFF_FEATURE_LIST\)\.slice\(0, 4\);/, 'must render the real feature checklist, falling back to the shared default list');
-  assert.match(fnBlock, /features\.map\(\(f\) => `<li>\$\{pIcon\('checkCircle', 14\)\}<span title="\$\{escapeHtml\(f\)\}">\$\{escapeHtml\(f\)\}<\/span><\/li>`\)/);
-  // CTA onclick is assembled into a `selectJs` variable first (so a
-  // '__TARIFF__' placeholder some callers pass via opts.onSelectJs can be
-  // substituted with the real tariff id) rather than inlined directly.
-  assert.match(fnBlock, /let selectJs = opts\.onSelectJs \|\| `selectTariffAndContinue\('\$\{t\.id\}'\)`;/);
-  assert.match(fnBlock, /onclick="\$\{selectJs\}">\$\{opts\.ctaLabel \|\| "Tarifni tanlash"\} \$\{pIcon\('arrowRight', 14\)\}<\/button>/);
-  // 2026-08-29, 7-topshiriq round (task 4): the old compact-grid vs.
-  // carousel split was unified — BOTH the full TARIFFS page and the
-  // landing teaser now render the same infinite swipe carousel (only a
-  // CSS class, is-full-page, differs), matching the Shop App banner
-  // carousel pattern. renderOneTariffCard() is still the single card
-  // renderer either way — checked by its own dedicated test below.
-  const carouselStart = platformApp.indexOf('function renderTariffCards(compact, opts)');
-  const carouselBlock = platformApp.slice(carouselStart, platformApp.indexOf('\n  function tariffTone', carouselStart) > 0 ? platformApp.indexOf('\n  function tariffTone', carouselStart) : carouselStart + 1500);
-  assert.match(carouselBlock, /const realSlides = tariffs\.map\(\(t, i\) => `<div class="plat-carousel-item plat-tariff-carousel-item" data-real-index="\$\{i\}">\$\{renderOneTariffCard\(t, opts\)\}<\/div>`\);/, 'both call sites must reuse renderOneTariffCard, not a second card template');
-  assert.match(carouselBlock, /class="plat-carousel plat-tariff-carousel \$\{compact \? 'is-full-page' : ''\}"/);
+test('tariffs differ by product count: one card renderer shows the limit, the price and one real button, and every plan lists the shared features once', () => {
+  const card = platformApp.slice(platformApp.indexOf('function renderOneTariffCard'), platformApp.indexOf('function renderTariffCards'));
+  assert.match(card, /class="st-plan-limit"/);
+  assert.match(card, /tariffLimitValue\(t\.productLimit\)/);
+  assert.match(card, /let selectJs = opts\.onSelectJs \|\| `selectTariffAndContinue\('\$\{t\.id\}'\)`;/);
+  assert.match(card, /onclick="\$\{selectJs\}">\$\{opts\.ctaLabel \|\| "Tarifni tanlash"\}<\/button>/);
+  const start = platformApp.indexOf('function renderTariffCards(compact, opts)');
+  const grid = platformApp.slice(start, platformApp.indexOf('\n  }', start) + 4);
+  assert.match(grid, /tariffs\.map\(\(t\) => renderOneTariffCard\(t, opts\)\)/);
+  assert.match(grid, /TARIFF_FEATURE_LIST\.map\(\(f\) => `<span>\$\{pIcon\('check', 13\)\} \$\{escapeHtml\(f\)\}<\/span>`\)/);
 });
 
-test('the tariff carousel loops infinitely (task 4): clone slides are appended at both ends (last-tariff clone before the real slides, first-tariff clone after), and after scroll settles on a clone, syncTariffCarouselDots() silently (no animation) jumps back to the matching real slide so the illusion of continuous looping never runs out — only when there are 3+ total slides (2 tariffs would make the clones the same as the reals, causing a visible jump)', () => {
-  const carouselStart = platformApp.indexOf('function renderTariffCards(compact, opts)');
-  const carouselBlock = platformApp.slice(carouselStart, platformApp.indexOf('\n  function tariffTone', carouselStart));
-  assert.match(carouselBlock, /is-clone" data-real-index="\$\{tariffs\.length - 1\}" aria-hidden="true"/, 'a clone of the LAST real tariff must be prepended');
-  assert.match(carouselBlock, /is-clone" data-real-index="0" aria-hidden="true"/, 'a clone of the FIRST real tariff must be appended');
-  assert.match(carouselBlock, /tariffs\.length > 1/, 'clones must only be added when there is more than one tariff to loop between');
-
-  const syncStart = platformApp.indexOf('function syncTariffCarouselDots(carousel)');
-  const syncBlock = platformApp.slice(syncStart, platformApp.indexOf('\n  function initTariffCarousels', syncStart));
-  assert.match(syncBlock, /if \(carousel\.dataset\.infinite !== '1' \|\| items\.length < 3\) return;/, 'must never attempt the loop-back jump with fewer than 3 total slides');
-  assert.match(syncBlock, /carousel\.scrollTo\(\{ left: target\.offsetLeft, behavior: 'auto' \}\);/, 'the loop-back correction must be instant (no animation), never a visible re-scroll');
-});
 
 // 2026-08-27, USER platform redesign 4.2/4.3/22-band: Oylik/Yillik shared
 // toggle + "annual = monthly*10, 2 oy bepul" formula, and current-plan
@@ -998,15 +968,12 @@ test('the shared billing-period toggle drives a real annual price (monthly*10) w
   assert.match(subBlock, /Qolgan kunlar kuyib ketmaydi/, 'must reassure the user that extending preserves remaining paid days');
 });
 
-test('the landing page includes the first-subscription bonus promo, the 3-step "how it works" section, the trust block, FAQ, and a final CTA — all previously completely absent', () => {
-  const heroStart = platformApp.indexOf('function renderLandingHero()');
-  const heroBlock = platformApp.slice(heroStart, platformApp.indexOf('function renderOneTariffCard'));
-  assert.match(heroBlock, /plat-bonus-card/);
-  assert.match(heroBlock, /Birinchi obunada \+7 kun bonus/);
-  assert.match(heroBlock, /Tarifni tanlang[\s\S]*Obunani faollashtiring[\s\S]*Savdoni boshlang/, 'the 3 "Qanday ishlaydi?" steps must appear in order');
-  assert.match(heroBlock, /plat-trust-grid/);
-  assert.match(heroBlock, /FAQ_ITEMS\.map/, 'the FAQ list must actually be rendered on the page');
-  assert.match(heroBlock, /plat-final-cta/);
+test('a cabinet with no shop yet shows one clear start: name, plan, payment, one button and the first-subscription bonus', () => {
+  const start = platformApp.indexOf('function renderLandingHero()');
+  const hero = platformApp.slice(start, platformApp.indexOf('\n  }', start) + 4);
+  assert.match(hero, /Nom[\s\S]*Tarif[\s\S]*To‘lov/);
+  assert.match(hero, /onclick="startNewShopFlow\(\)"/);
+  assert.match(hero, /\+7 kun bonus/);
 });
 
 test('the FAQ has exactly the 6 spec Q&A pairs, with the exact answer text (not paraphrased) for the "obuna tugasa ma\'lumotlar o\'chadimi" question specifically, since that answer states a real, load-bearing product guarantee (the canonical SHOP_FREEZE_DAYS grace period, not a re-hardcoded day count)', () => {
@@ -1095,7 +1062,7 @@ test('the admin Dashboard tab renders a "Muddati tugagan" KPI card wired to a re
   const dashStart = platformApp.indexOf('function renderAdminDashboardTab()');
   const dashBlock = platformApp.slice(dashStart, platformApp.indexOf('\n  function ', dashStart + 20));
   assert.match(dashBlock, /s\.expiredCount/, 'the card must read the real backend field, not a placeholder');
-  assert.match(dashBlock, /onclick="openPage\('EXPIRED_SHOPS'\)"/);
+  assert.match(dashBlock, /"openPage\('EXPIRED_SHOPS'\)"/);
 
   assert.match(platformApp, /if \(p === 'EXPIRED_SHOPS'\) return pageShell\(/, 'EXPIRED_SHOPS must be a real route in renderActivePage()');
 
@@ -1306,26 +1273,13 @@ test('platform_list_tariffs / platform_admin_list_tariffs both select and return
   assert.match(upsertBlock, /features,/, 'features must actually be written into the row object');
 });
 
-test('renderOneTariffCard() falls back to the old shared TARIFF_FEATURE_LIST only when a tariff has no features of its own (e.g. pre-migration data never re-saved), and escapes each feature string', () => {
-  const fnStart = platformApp.indexOf('function renderOneTariffCard(t, opts)');
-  const fnBlock = platformApp.slice(fnStart, platformApp.indexOf('\n  function renderTariffCards', fnStart));
-  assert.match(fnBlock, /Array\.isArray\(t\.features\) && t\.features\.length \? t\.features : TARIFF_FEATURE_LIST/);
-  assert.match(fnBlock, /escapeHtml\(f\)/);
-});
 
-test('the tariff draft form has a real per-tariff "Xususiyatlar" textarea (one feature per line) wired into openNewTariffDraft/openEditTariffDraft/saveTariffDraft, not just the price/name/limit fields', () => {
-  assert.match(platformApp, /id="td-features"/);
-  const newDraftLine = platformApp.split('\n').find((l) => l.includes('function openNewTariffDraft()'));
-  assert.match(newDraftLine, /features: TARIFF_FEATURE_LIST\.slice\(\)/);
-
-  const editStart = platformApp.indexOf('function openEditTariffDraft(id)');
-  const editBlock = platformApp.slice(editStart, platformApp.indexOf('\n  function renderTariffDraftForm', editStart));
-  assert.match(editBlock, /features: \(Array\.isArray\(t\.features\) && t\.features\.length \? t\.features : TARIFF_FEATURE_LIST\)\.slice\(\)/);
-
+test('the tariff form asks for name, price and limit only; stored features are passed through untouched', () => {
+  assert.doesNotMatch(platformApp, /id="td-features"/);
   const saveStart = platformApp.indexOf('async function saveTariffDraft()');
   const saveBlock = platformApp.slice(saveStart, platformApp.indexOf('\n  }', saveStart) + 4);
-  assert.match(saveBlock, /document\.getElementById\('td-features'\)\.value\.split\('\\n'\)\.map\(\(f\) => f\.trim\(\)\)\.filter\(Boolean\)/);
-  assert.match(saveBlock, /features \}\);/, 'features must actually be sent to platform_upsert_tariff');
+  assert.match(saveBlock, /const features = tariffDraft\.features \|\| \[\];/);
+  assert.match(saveBlock, /features \}\);/);
 });
 
 // ---------------------------------------------------------------------------
@@ -1959,17 +1913,14 @@ test('platform_get_bot_photo_url mirrors platform_get_subscription_receipt_url e
   assert.match(block, /db\.storage\.from\("payment-receipts"\)\.createSignedUrl\(reqRow\.bot_photo_storage_path, 120\);/);
 });
 
-test('the NEW_SHOP payment-page identity form now also offers optional bot name/bio fields and a Files-app photo picker (reusing the exact same .plat-upload-selected/.plat-upload-zone markup as the receipt picker, not a new custom widget), and submitSubscriptionRequest() reads the live DOM values and sends them in the payload only for NEW_SHOP', () => {
+test('opening a shop asks for a name and an optional, clearly labeled logo; no Telegram ID or bot fields', () => {
   const formStart = platformApp.indexOf('function renderNewShopRequestIdentity()');
   const formBlock = platformApp.slice(formStart, platformApp.indexOf('\n  }', formStart) + 4);
-  assert.match(formBlock, /id="plat-new-shop-bot-name"/);
-  assert.match(formBlock, /id="plat-new-shop-bot-bio"/);
+  assert.match(formBlock, /id="plat-new-shop-name"/);
+  assert.match(formBlock, /Logo yuklash/);
   assert.match(formBlock, /class="plat-upload-selected"/);
-  assert.match(formBlock, /class="plat-upload-zone is-compact is-icon-only"/);
-  assert.doesNotMatch(formBlock, /accept=/, 'the new bot-photo file input must not force the Gallery app either');
-
-  assert.match(platformApp, /newShopBotName = String\(document\.getElementById\('plat-new-shop-bot-name'\)\?\.value \|\| newShopBotName \|\| ''\)\.trim\(\);/);
-  assert.match(platformApp, /botName: flowKind === 'NEW_SHOP' \? \(newShopBotName\.trim\(\) \|\| undefined\) : undefined,/);
+  assert.doesNotMatch(formBlock, /plat-new-shop-owner|plat-new-shop-bot-name|plat-new-shop-bot-bio/);
+  assert.doesNotMatch(formBlock, /accept=/, 'the logo file input must not force the Gallery app');
   assert.match(platformApp, /botPhotoUpload: flowKind === 'NEW_SHOP' \? botPhotoUpload : undefined,/);
 });
 

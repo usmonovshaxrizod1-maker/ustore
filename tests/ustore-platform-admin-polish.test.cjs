@@ -16,8 +16,8 @@ function functionBlock(name, nextName) {
 
 test('dashboard KPI cards route active shops and owners to their dedicated destinations', () => {
   const dashboard = functionBlock('renderAdminDashboardTab', 'reloadAdminShops');
-  assert.match(dashboard, /Faol do'konlar[\s\S]*onclick="openActiveShopsFromDashboard\(\)"|onclick="openActiveShopsFromDashboard\(\)"[\s\S]*Faol do'konlar/);
-  assert.match(dashboard, /Foydalanuvchilar[\s\S]*onclick="openAdminOwnersFromDashboard\(\)"|onclick="openAdminOwnersFromDashboard\(\)"[\s\S]*Foydalanuvchilar/);
+  assert.match(dashboard, /Faol do'konlar[^\n]*'openActiveShopsFromDashboard\(\)'/);
+  assert.match(dashboard, /Foydalanuvchilar[^\n]*'openAdminOwnersFromDashboard\(\)'/);
   assert.doesNotMatch(dashboard, /Foydalanuvchilar[\s\S]{0,300}switchTab\('settings'\)/);
 
   const active = functionBlock('openActiveShopsFromDashboard', 'openAdminOwnersFromDashboard');

@@ -5,7 +5,7 @@ import { createButton, createStatePanel } from './components/ui.js';
 import { createTranslator, normalizeLocale } from './i18n/index.js';
 import { localizeCustomerDom } from './i18n/customer-copy.js';
 import { buildCanonicalUrl, createDocumentMetadataManager, sharePage } from './metadata/index.js';
-import { createMiniAppFrameHost } from './shared/frame-host.js?v=20261012shopfinal1';
+import { createMiniAppFrameHost } from './shared/frame-host.js?v=20261224a';
 import { secureUuidV4 } from './shared/browser-id.js';
 import { shopAuthReturnTo } from './features/auth/return-target.js';
 
@@ -546,14 +546,18 @@ async function renderPlatformHome(routeState, epoch) {
     mountSharedFrame({ kind:'platform', routeState, runtime, viewerAccountId:session.data?.accountId });
     return;
   }
-  const mod = await import('./features/platform-home/index.js?v=20261223google2');
+  const mod = await import('./features/platform-home/index.js?v=20261224a');
   if (epoch !== renderEpoch) return;
   const controller = mod.createPlatformHomeController({ platformPort: runtime.platform });
   const view = reactive(controller, (snapshot) => mod.createPlatformHomeView({
     controller,
     state: snapshot,
     onLogin: (meta = {}) => {
-      const next = meta?.intent === 'new-shop' ? '/platform/subscriptions?new=1' : '/platform/app';
+      // The name typed into the landing preview is carried to the new-shop form, so it is not asked twice.
+      const name = String(meta?.name || '').trim().slice(0, 40);
+      const next = meta?.intent === 'new-shop'
+        ? `/platform/subscriptions?${new URLSearchParams(name ? { new: '1', name } : { new: '1' })}`
+        : '/platform/app';
       go(`${platformLoginTarget()}?${new URLSearchParams({ next }).toString()}`);
     },
     onChoosePlan: (tariff, billingPeriod = 'monthly') => {
