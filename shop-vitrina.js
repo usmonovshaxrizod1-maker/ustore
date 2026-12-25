@@ -69,13 +69,16 @@ const ShopVitrina = (() => {
     </div>`;
   }
 
+  // Doira rasmi: rasmi bor birinchi mahsulot (eng yangisida rasm bo'lmasligi mumkin).
+  const coverImage = items => info(items.find(p => info(p).hasImg) || items[0]).img;
+
   function buildStories(list) {
     const out = [];
     const inStock = list.filter(p => p.stock > 0);
     const fresh = inStock.filter(p => p.createdAt).sort(newestFirst).slice(0, 6);
-    if (fresh.length) out.push({ key: 'new', label: tr('Yangi', 'Новинки'), image: info(fresh[0]).img, pages: fresh.map(p => ({ product: p.id })) });
+    if (fresh.length) out.push({ key: 'new', label: tr('Yangi', 'Новинки'), image: coverImage(fresh), pages: fresh.map(p => ({ product: p.id })) });
     const sale = inStock.filter(p => info(p).off > 0).slice(0, 6);
-    if (sale.length) out.push({ key: 'sale', label: tr('Chegirma', 'Скидки'), image: info(sale[0]).img, pages: sale.map(p => ({ product: p.id })) });
+    if (sale.length) out.push({ key: 'sale', label: tr('Chegirma', 'Скидки'), image: coverImage(sale), pages: sale.map(p => ({ product: p.id })) });
     campaigns().slice(0, 6).forEach(c => out.push({ key: `c-${c.id}`, label: c.name || '', image: c.coverImageUrl || '', badge: ringBadge(c), pages: [{ campaign: c }] }));
     return out;
   }
