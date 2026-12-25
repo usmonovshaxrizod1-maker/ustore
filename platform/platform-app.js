@@ -833,9 +833,39 @@
     document.getElementById('app')?.classList?.toggle('st-enter', view !== lastStudioView);
     if (view !== lastStudioView) { lastStudioView = view; if (studioMenuOpen) toggleStudioMenu(false); }
     renderNow();
+    applyPlatformMotion();
     if (snapshot) restorePlatformUiState(snapshot);
     else if (opts.scrollTop) requestAnimationFrame(() => window.scrollTo(0, 0));
   }
+
+  // Pastki menyu va hisobot animatsiyasi (ustore-motion.js). Har render DOM'ni
+  // qayta yozadi, shuning uchun "allaqachon ko'rsatildi" holati shu yerda turadi.
+  let revealedView = '';
+  let revealedStats = '';
+  let revealedViewAt = 0;
+  let revealedStatsAt = 0;
+  // Ma'lumot ketma-ket kelganda sahifa darhol yana chiziladi — ochilish uzilib qolmasin.
+  const justRevealed = at => Date.now() - at < 700;
+  function applyPlatformMotion() {
+    if (!window.UMotion) return;
+    const app = document.getElementById('app');
+    if (!app?.querySelector) return;
+    window.UMotion.nav(app.querySelector('.plat-bottom-nav'), app.querySelector('.plat-nav-btn.active'), 'drop', 'platform');
+    const tiles = app.querySelector('.plat-admin-kpi-grid');
+    const view = tiles ? `${currentTab}:${isAdminMode}` : '';
+    if (view !== revealedView) revealedViewAt = Date.now();
+    if (view && (view !== revealedView || justRevealed(revealedViewAt))) window.UMotion.reveal(tiles, '.plat-admin-kpi-card', '.plat-admin-kpi-copy b');
+    revealedView = view;
+    const stats = app.querySelector('.st-stats');
+    const period = stats?.querySelector('.st-money') ? analyticsPeriod : '';
+    if (period !== revealedStats) revealedStatsAt = Date.now();
+    if (period && (period !== revealedStats || justRevealed(revealedStatsAt))) {
+      stats.classList.add('um-grow');
+      window.UMotion.reveal(stats, '.st-money, .st-nums > div, .st-panel', '.st-money b, .st-nums b');
+    }
+    revealedStats = period;
+  }
+  const successIcon = (key, size) => window.UMotion ? window.UMotion.successMark(key) : `<span>${pIcon('check', size)}</span>`;
 
   function retryCurrentView() {
     if (bootError) { retryBoot(); return; }
@@ -2505,7 +2535,7 @@
     const needsClaimRetry = !paymentClaimConfirmed;
     return `
       <div class="plat-request-success">
-        <span>${pIcon('check',26)}</span><h2>To'lov tasdiqlash uchun yuborildi</h2>
+        ${successIcon(`request:${flowShopId || flowKind}:${new Date().toDateString()}`, 26)}<h2>To'lov tasdiqlash uchun yuborildi</h2>
         <p>${needsClaimRetry ? "So'rov yaratildi, lekin vaqtni tasdiqlashda aloqa uzildi. Pastdagi tugmani yana bir marta bosing." : "Ma'lumotingiz qabul qilindi. Administrator to'lovni tekshiradi va natija Telegram orqali yuboriladi."}</p>
         <div class="plat-request-status">${pIcon('clock',15)} Tekshirilmoqda</div>
         ${needsClaimRetry ? `
@@ -3115,7 +3145,7 @@
     rerenderActivePage();
   }
   function renderBugReportBody() {
-    if (bugReportSent) return `<div class="plat-success-state"><span>${pIcon('check',30)}</span><h2>Xabaringiz yuborildi</h2><p>UStorE jamoasi murojaatingizni ko'rib chiqadi.</p><button class="primary" onclick="bugReportSent=false; switchTab('help');">Yordamga qaytish</button></div>`;
+    if (bugReportSent) return `<div class="plat-success-state">${successIcon('bug-report', 30)}<h2>Xabaringiz yuborildi</h2><p>UStorE jamoasi murojaatingizni ko'rib chiqadi.</p><button class="primary" onclick="bugReportSent=false; switchTab('help');">Yordamga qaytish</button></div>`;
     return `
       <div class="plat-bug-form">
         <label>Muammo mavzusi</label><select id="plat-bugreport-section"><option value="">Tanlang</option><option value="Obuna">To'lov / obuna</option><option value="Do'kon">Do'kon</option><option value="Yordam">Yordam</option><option value="Boshqa">Boshqa</option></select>

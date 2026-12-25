@@ -776,8 +776,13 @@ function sanitizeDesignColors(raw: any): Record<string, string> {
 }
 
 // Bosh sahifa ko'rinishi: 'vitrina' (jonli) yoki 'classic' (oddiy) + "Lenta" rejimi.
-function readHomeView(row: any): { layout: "vitrina" | "classic"; feed: boolean } {
-  return { layout: row?.home_layout === "classic" ? "classic" : "vitrina", feed: row?.home_feed !== false };
+const NAV_STYLES = ["wave", "lamp", "notch", "drop", "classic"];
+function readHomeView(row: any): { layout: "vitrina" | "classic"; feed: boolean; nav: string } {
+  return {
+    layout: row?.home_layout === "classic" ? "classic" : "vitrina",
+    feed: row?.home_feed !== false,
+    nav: NAV_STYLES.includes(row?.nav_style) ? row.nav_style : "wave",
+  };
 }
 
 
@@ -5086,9 +5091,9 @@ Deno.serve(async (req: Request) => {
 
       case "set_home_view": {
         await requirePermission('shop.settings.manage');
-        const view = readHomeView({ home_layout: payload.layout, home_feed: payload.feed });
+        const view = readHomeView({ home_layout: payload.layout, home_feed: payload.feed, nav_style: payload.nav });
         const { data, error } = await db.from("design_settings").upsert({
-          shop_id: shopId, home_layout: view.layout, home_feed: view.feed,
+          shop_id: shopId, home_layout: view.layout, home_feed: view.feed, nav_style: view.nav,
           updated_at: new Date().toISOString(), updated_by: tgId,
         }, { onConflict: "shop_id" }).select().single();
         if (error) throw error;

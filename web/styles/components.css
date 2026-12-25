@@ -73,10 +73,10 @@
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
-  border: 2px solid currentColor;
+  border: 2.5px solid currentColor;
   border-right-color: transparent;
-  border-radius: 50%;
-  animation: uw-spin 0.7s linear infinite;
+  border-radius: 30%;
+  animation: uw-spin 0.85s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
 }
 
 @keyframes uw-spin {

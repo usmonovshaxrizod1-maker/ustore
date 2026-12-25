@@ -373,7 +373,10 @@ const ShopVitrina = (() => {
       <div class="sv-feed-scroll">${ordered.map(feedSlideHtml).join('')}</div>`;
     const header = document.querySelector('.ustore-topbar')?.getBoundingClientRect();
     feedEl.style.top = `${header ? Math.max(0, header.bottom) : 0}px`;
-    feedEl.style.bottom = `${navHeight()}px`;
+    // Muallaq menyu ortida sahifa ko'rinmasin: lenta ekran tubigacha, matn menyudan yuqorida.
+    const floating = document.body.classList.contains('um-floating-nav');
+    feedEl.style.bottom = floating ? '0px' : `${navHeight()}px`;
+    feedEl.style.setProperty('--sv-feed-pad', `${floating ? navHeight() + 12 : 18}px`);
     document.body.appendChild(feedEl);
     document.body.classList.add('sv-lock');
     syncFeed();
@@ -418,18 +421,18 @@ const ShopVitrina = (() => {
     el.innerHTML = `<span>${tr('Savat', 'Корзина')} · ${count} ${tr('ta', 'шт.')}</span><b>${money(checkoutSubtotal())} →</b>`;
   }
 
+  const cartCount = () => [...Object.values(cart), ...Object.values(bundleCart)].reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+
   // Savatga qo'shilgan tovar rasmi pastdagi savat tugmasiga uchib boradi.
-  function fly(event) {
-    if (!isActive() || reduceMotion()) return;
-    const source = event?.target?.closest?.('[data-product-card-id], [data-sv-item]')?.querySelector('img:not([aria-hidden])');
+  function fly(src, from) {
+    if (reduceMotion()) return;
     const target = document.getElementById('nav-cart');
-    if (!source || !target?.animate) return;
-    const from = source.getBoundingClientRect();
+    if (!src || !from?.width || !target?.animate) return;
     const to = target.getBoundingClientRect();
-    if (!from.width || !to.width) return;
+    if (!to.width) return;
     const size = Math.min(from.width, 150);
     const ghost = document.createElement('img');
-    ghost.src = source.currentSrc || source.src;
+    ghost.src = src;
     ghost.alt = '';
     ghost.className = 'sv-fly';
     Object.assign(ghost.style, {
@@ -448,6 +451,26 @@ const ShopVitrina = (() => {
     flight.oncancel = () => ghost.remove();
     target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 320, delay: 600 });
   }
+
+  // Barcha "savatga" tugmalari uchun: bosishdan oldin joyini eslab qolamiz
+  // (tugma qayta chiziladi), savat haqiqatan ko'paysagina animatsiya bo'ladi.
+  const ADD_BUTTONS = '[onclick*="addToCart("],[onclick*="addVariantToCart("],[onclick*="addBundleToCart("],[data-sv="add"],[data-sv="feed-add"]';
+  function onAddPress(event) {
+    const button = event.target.closest?.(ADD_BUTTONS);
+    if (!button || (isAdminMode && isUserAnAdmin)) return;
+    const before = cartCount();
+    const rect = button.getBoundingClientRect();
+    const radius = getComputedStyle(button).borderRadius;
+    const source = button.closest('[data-product-card-id],[data-sv-item],.fc-product-detail-page')?.querySelector('img:not([aria-hidden])');
+    const src = source?.currentSrc || source?.src || '';
+    const from = source?.getBoundingClientRect();
+    setTimeout(() => {
+      if (cartCount() <= before) return;
+      if (typeof UMotion !== 'undefined') UMotion.flash(rect, radius);
+      fly(src, from);
+    }, 0);
+  }
+  document.addEventListener('click', onAddPress, true);
 
   function afterRender() {
     // Mahsulot sahifasi app-content ichida chiziladi — Lenta uni to'sib qolmasin.
@@ -497,5 +520,5 @@ const ShopVitrina = (() => {
 
   document.addEventListener('click', onClick);
 
-  return { normalizeView, isActive, topHtml, shelfTitleHtml, homeClass, mount, stop, afterRender, fly, closeFeed };
+  return { normalizeView, isActive, topHtml, shelfTitleHtml, homeClass, mount, stop, afterRender, closeFeed };
 })();

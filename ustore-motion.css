@@ -1,0 +1,94 @@
+/* UStorE Motion — do'kon va platforma uchun umumiy animatsiyalar. */
+@property --um-x{syntax:'<length>';inherits:true;initial-value:0px}
+
+/* ---------- Pastki menyu: umumiy "shisha" shakli ---------- */
+.um-nav{--um-primary:var(--ustore-primary,var(--c-primary,#2563eb));--um-glass:var(--ustore-bottomnav-bg,#fff);isolation:isolate;transition:--um-x .46s cubic-bezier(.3,1.35,.5,1)}
+html .ustore-bottom-nav.um-nav,html .plat-bottom-nav.um-nav{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:36rem;margin:0 auto;padding:6px!important;border:0!important;border-radius:28px!important;background:transparent!important;backdrop-filter:none;box-shadow:0 12px 30px rgba(15,23,42,.18)!important}
+body.um-floating-nav :is(.fc-settings-sticky-actions,.fc-delivery-footer,.fc-design-footer-v2,.fc-legal-savebar){bottom:calc(78px + env(safe-area-inset-bottom))}
+.um-nav::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:color-mix(in srgb,var(--um-glass) 90%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--um-primary) 16%,transparent)}
+.um-nav>button{position:relative;z-index:2}
+.um-nav>.um-on{color:var(--um-primary)!important}
+.um-fx{position:absolute;inset:0;z-index:1;pointer-events:none}
+.um-fx[hidden]{display:none}
+
+/* To'lqin: menyu chizig'i faol bo'lim ustida do'ng bo'lib ko'tariladi */
+.um-nav--wave::before{display:none}
+html .um-nav.um-nav--wave{box-shadow:none!important}
+.um-wave{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 8px 14px rgba(15,23,42,.14))}
+.um-wave path{fill:color-mix(in srgb,var(--um-glass) 96%,transparent);stroke:var(--um-primary);stroke-width:1.8;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--um-primary) 65%,transparent))}
+.um-nav--wave>button svg{transition:translate .35s cubic-bezier(.3,1.5,.5,1)}
+.um-nav--wave>.um-on svg{translate:0 -8px}
+
+/* Nur: tepadan yorug'lik tushadi */
+.um-beam{position:absolute;top:0;left:-34px;width:68px;height:100%;translate:var(--um-x) 0}
+.um-beam::before{content:"";position:absolute;top:0;left:21px;width:26px;height:4px;border-radius:0 0 6px 6px;background:var(--um-primary);box-shadow:0 0 12px 2px var(--um-primary)}
+.um-beam::after{content:"";position:absolute;inset:3px 0 2px;background:linear-gradient(color-mix(in srgb,var(--um-primary) 38%,transparent),transparent 88%);clip-path:polygon(31% 0,69% 0,100% 100%,0 100%)}
+
+/* Chuqurcha: belgi menyu ustiga chiqadi */
+.um-nav--notch::before{-webkit-mask:radial-gradient(circle 31px at var(--um-x) 0,#0000 97%,#000);mask:radial-gradient(circle 31px at var(--um-x) 0,#0000 97%,#000)}
+.um-disc{position:absolute;left:-24px;top:-23px;width:48px;height:48px;border-radius:50%;translate:var(--um-x) 0;background:var(--um-primary);box-shadow:0 10px 20px color-mix(in srgb,var(--um-primary) 45%,transparent)}
+.um-nav--notch>button svg{transition:translate .35s cubic-bezier(.3,1.5,.5,1),color .2s}
+.um-nav--notch>.um-on svg{translate:0 -19px;color:#fff}
+
+/* Tomchi: yumshoq fon suriladi, tomchi sakraydi */
+.um-pill{position:absolute;top:5px;bottom:5px;left:-30px;width:60px;border-radius:21px;translate:var(--um-x) 0;background:color-mix(in srgb,var(--um-primary) 15%,transparent)}
+.um-blob{position:absolute;left:-14px;top:14px;z-index:1;width:28px;height:28px;border-radius:50%;background:var(--um-primary);pointer-events:none}
+
+/* Platforma: brend rangidagi fon suriladi, tomchi sakraydi */
+html .plat-bottom-nav.um-nav--drop .um-pill{top:6px;bottom:6px;left:calc(var(--um-w,64px) / -2);width:var(--um-w,64px);border-radius:20px;background:var(--vv,var(--um-primary));box-shadow:0 8px 18px rgba(29,83,230,.36)}
+html .plat-bottom-nav.um-nav--drop>.plat-nav-btn.active{color:#fff!important;background:none;box-shadow:none;animation:none}
+html .plat-bottom-nav.um-nav--drop>.plat-nav-btn.active .plat-nav-icon{background:none;box-shadow:none;border-color:transparent}
+
+/* ---------- Muvaffaqiyat: aylanma -> yashil belgi ---------- */
+.um-host{display:block!important;width:auto!important;height:auto!important;background:none!important;animation:none!important;margin:0 auto 14px}
+.um-success{--um-ok:var(--ustore-success,#16a34a);position:relative;display:block;width:76px;height:76px;margin:0 auto}
+.um-success::before{content:"";position:absolute;inset:-34px;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--um-ok) 34%,transparent),transparent);opacity:0;animation:um-fade .6s .95s forwards;pointer-events:none}
+.um-success-spin{position:absolute;inset:11px;border-radius:19px;border:3.5px solid color-mix(in srgb,var(--um-ok) 22%,transparent);border-top-color:var(--um-ok);border-right-color:var(--um-ok);animation:um-spin .5s linear 2,um-out .2s .95s forwards}
+.um-success-box{position:absolute;inset:8px;display:flex;align-items:center;justify-content:center;border:3px solid var(--um-ok);border-radius:20px;background:color-mix(in srgb,var(--um-ok) 12%,#fff);opacity:0;scale:.5;animation:um-pop .45s cubic-bezier(.2,1.6,.4,1) .95s forwards}
+.um-success-box svg{width:32px;height:32px;fill:none;stroke:var(--um-ok);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:um-draw .4s 1.2s forwards}
+
+.um-still::before,.um-still .um-success-box,.um-still .um-success-box svg{animation:none;opacity:1;scale:1;stroke-dashoffset:0}
+.um-still .um-success-spin{display:none}
+html .plat-request-success>.um-success,html .plat-success-state>.um-success{display:block;width:76px;height:76px;margin:0 auto 14px;background:none;border:0;border-radius:0}
+
+/* Hisobot ustunlari pastdan o'sib chiqadi */
+.st-enter .plat-analytics-bar,.um-grow .plat-analytics-bar{transform-origin:bottom;animation:um-bar .7s cubic-bezier(.2,.9,.3,1) backwards}
+
+/* ---------- Tugma bandligi va tugma ustidagi belgi ---------- */
+.um-busy{position:relative;pointer-events:none;color:transparent!important}
+.um-busy>*{visibility:hidden}
+.um-busy::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:7px;border:2.6px solid #fff;border-right-color:transparent;animation:um-spin .75s linear infinite}
+.um-flash{position:fixed;z-index:110;display:flex;align-items:center;justify-content:center;pointer-events:none;background:var(--ustore-success,#16a34a);animation:um-flash .9s ease forwards}
+.um-flash svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;animation:um-draw .35s .08s forwards}
+
+/* ---------- Kutish va xabarchalar (butun sayt) ---------- */
+#global-loader .animate-spin,.fc-spinner,.plat-admin-loading .spinner{border-radius:30%!important;animation:um-spin .85s cubic-bezier(.55,.15,.45,.85) infinite!important}
+#action-toast[data-state="success"] .fc-toast-icon *,.plat-toast.is-success .plat-toast-icon svg *{stroke-dasharray:40;stroke-dashoffset:40;animation:um-draw .5s .08s ease forwards}
+#action-toast .fc-toast-inner,.plat-toast.is-shown{animation:um-toast .35s cubic-bezier(.2,1.4,.4,1)}
+
+/* ---------- Kod kataklari ---------- */
+.um-code{position:relative;display:block;width:100%}
+.um-code-boxes{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.um-code-boxes i{display:flex;align-items:center;justify-content:center;height:44px;min-width:0;border:2px solid var(--ustore-border,#dbe2ee);border-radius:10px;background:var(--ustore-input-bg,#fff);color:var(--ustore-text,#111827);font-style:normal;font-weight:800;font-size:17px;transition:border-color .2s,box-shadow .2s}
+.um-code-boxes i.is-filled{animation:um-digit .28s cubic-bezier(.2,1.7,.4,1)}
+.um-code-boxes i.is-caret{border-color:var(--ustore-primary,#2563eb);box-shadow:0 0 0 3px color-mix(in srgb,var(--ustore-primary,#2563eb) 22%,transparent)}
+.um-code.is-full .um-code-boxes i{border-color:var(--ustore-success,#16a34a)}
+.um-code .um-code-input{position:absolute!important;inset:0;width:100%!important;height:100%!important;margin:0!important;opacity:0;cursor:text;font-size:16px}
+
+@keyframes um-spin{to{rotate:360deg}}
+@keyframes um-draw{to{stroke-dashoffset:0}}
+@keyframes um-fade{to{opacity:1}}
+@keyframes um-out{to{opacity:0}}
+@keyframes um-pop{to{opacity:1;scale:1}}
+@keyframes um-flash{0%{opacity:0;scale:.85}18%{opacity:1;scale:1.03}28%,75%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+@keyframes um-toast{from{translate:0 -10px;scale:.92;opacity:0}to{translate:0 0;scale:1;opacity:1}}
+@keyframes um-digit{from{scale:.6}to{scale:1}}
+@keyframes um-bar{from{transform:scaleY(0)}}
+
+@media (prefers-reduced-motion:reduce){
+  .um-nav{transition:none}
+  .um-success::before,.um-success-box,.um-success-box svg{animation:none;opacity:1;scale:1;stroke-dashoffset:0}
+  .um-success-spin{display:none}
+  .um-code-boxes i.is-filled,#action-toast .fc-toast-inner,.plat-toast.is-shown,.plat-analytics-bar{animation:none!important}
+  #action-toast .fc-toast-icon *,.plat-toast-icon svg *{stroke-dashoffset:0!important}
+}
