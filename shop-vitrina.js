@@ -61,10 +61,11 @@ const ShopVitrina = (() => {
   /* ---------- Bosh sahifa bloklari ---------- */
 
   function switchHtml(list) {
-    if (!shopHomeView.feed || list.length < 3) return '';
+    if (list.length < 3) return '';
     return `<div class="sv-switch fc-home-default-block">
       <span class="is-on">${tr('Vitrina', 'Витрина')}</span>
-      <button type="button" data-sv="feed">${tr('Lenta', 'Лента')}</button>
+      ${window.UZal ? `<button type="button" data-sv="zal">${tr('Zal', 'Зал')} <sup>3D</sup></button>` : ''}
+      ${shopHomeView.feed ? `<button type="button" data-sv="feed">${tr('Lenta', 'Лента')}</button>` : ''}
     </div>`;
   }
 
@@ -426,7 +427,7 @@ const ShopVitrina = (() => {
   // Savatga qo'shilgan tovar rasmi pastdagi savat tugmasiga uchib boradi.
   function fly(src, from) {
     if (reduceMotion()) return;
-    const target = document.getElementById('nav-cart');
+    const target = document.querySelector('.zl-cart') || document.getElementById('nav-cart');
     if (!src || !from?.width || !target?.animate) return;
     const to = target.getBoundingClientRect();
     if (!to.width) return;
@@ -452,6 +453,46 @@ const ShopVitrina = (() => {
     target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 320, delay: 600 });
   }
 
+  // Qo'shilgandan keyin yuqoridan kichik savat tushadi: nima qo'shildi va jami qancha.
+  let miniTimer = 0;
+  function hideMini() {
+    const el = document.getElementById('sv-mini');
+    if (!el || el.classList.contains('is-leaving')) return;
+    el.classList.add('is-leaving');
+    setTimeout(() => { if (el.classList.contains('is-leaving')) el.remove(); }, 320);
+  }
+  function miniCart(src, name) {
+    clearTimeout(miniTimer);
+    document.getElementById('sv-mini')?.remove();
+    const el = document.createElement('div');
+    el.id = 'sv-mini';
+    el.className = 'sv-mini';
+    el.setAttribute('role', 'status');
+    el.innerHTML = `
+      <div class="sv-mini-row">
+        <span class="sv-mini-pic">${src ? `<img src="${escapeHtml(src)}" alt="">` : ''}<i><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1"/></svg></i></span>
+        <span class="sv-mini-text"><small>${tr('Savatga qo‘shildi', 'Добавлено в корзину')}</small><b>${escapeHtml(name)}</b></span>
+        <button type="button" class="sv-mini-x" aria-label="${tr('Yopish', 'Закрыть')}">×</button>
+      </div>
+      <button type="button" class="sv-mini-go"><span>${tr('Savatga o‘tish', 'В корзину')} · ${cartCount()} ${tr('ta', 'шт.')}</span><b>${money(checkoutSubtotal())}</b></button>
+      <i class="sv-mini-time"></i>`;
+    el.addEventListener('click', (event) => {
+      if (event.target.closest('.sv-mini-go')) { hideMini(); switchTab('cart'); }
+      else if (event.target.closest('.sv-mini-x')) hideMini();
+    });
+    // Barmoq yoki sichqoncha ustida turganda yopilib ketmaydi.
+    el.addEventListener('pointerenter', () => clearTimeout(miniTimer));
+    el.addEventListener('pointerleave', () => { miniTimer = setTimeout(hideMini, 1800); });
+    document.body.appendChild(el);
+    miniTimer = setTimeout(hideMini, 3600);
+  }
+
+  const cartByProduct = () => {
+    const totals = new Map();
+    Object.values(cart).forEach((item) => totals.set(String(item.productId), (totals.get(String(item.productId)) || 0) + (Number(item.qty) || 0)));
+    return totals;
+  };
+
   // Barcha "savatga" tugmalari uchun: bosishdan oldin joyini eslab qolamiz
   // (tugma qayta chiziladi), savat haqiqatan ko'paysagina animatsiya bo'ladi.
   const ADD_BUTTONS = '[onclick*="addToCart("],[onclick*="addVariantToCart("],[onclick*="addBundleToCart("],[data-sv="add"],[data-sv="feed-add"]';
@@ -459,6 +500,7 @@ const ShopVitrina = (() => {
     const button = event.target.closest?.(ADD_BUTTONS);
     if (!button || (isAdminMode && isUserAnAdmin)) return;
     const before = cartCount();
+    const beforeByProduct = cartByProduct();
     const rect = button.getBoundingClientRect();
     const radius = getComputedStyle(button).borderRadius;
     const source = button.closest('[data-product-card-id],[data-sv-item],.fc-product-detail-page')?.querySelector('img:not([aria-hidden])');
@@ -468,6 +510,9 @@ const ShopVitrina = (() => {
       if (cartCount() <= before) return;
       if (typeof UMotion !== 'undefined') UMotion.flash(rect, radius);
       fly(src, from);
+      const added = [...cartByProduct()].find(([key, qty]) => qty > (beforeByProduct.get(key) || 0));
+      const product = added && products.find((p) => String(p.id) === added[0]);
+      miniCart(src, product ? productName(product) : tr('To‘plam', 'Набор'));
     }, 0);
   }
   document.addEventListener('click', onAddPress, true);
@@ -477,6 +522,10 @@ const ShopVitrina = (() => {
     if (feedEl && (currentTab !== 'home' || activePage || selectedProductModal || !isActive())) closeFeed();
     syncFeed();
     syncCart();
+    if (window.UZal?.isOpen()) {
+      if (currentTab !== 'home' || activePage || selectedProductModal || !isActive()) window.UZal.close(true);
+      else window.UZal.sync();
+    }
   }
 
   /* ---------- Bosishlar ---------- */
@@ -501,6 +550,7 @@ const ShopVitrina = (() => {
       case 'story-close': closeStory(); break;
       case 'story-open': closeStory(); openProductDetailModal(id); break;
       case 'story-campaign': closeStory(); openCampaignDetail(kind, id); break;
+      case 'zal': window.UZal?.open(); break;
       case 'feed': openFeed(); break;
       case 'feed-close': closeFeed(); render(); break;
       case 'feed-add': addToCart(id, event); break;
@@ -520,5 +570,5 @@ const ShopVitrina = (() => {
 
   document.addEventListener('click', onClick);
 
-  return { normalizeView, isActive, topHtml, shelfTitleHtml, homeClass, mount, stop, afterRender, closeFeed };
+  return { normalizeView, isActive, topHtml, shelfTitleHtml, homeClass, mount, stop, afterRender, closeFeed, info };
 })();

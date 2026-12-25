@@ -1,0 +1,121 @@
+/* UStorE platforma: shisha ko'rinish. studio.css ustidan yuklanadi.
+   Qoida: blur faqat qimirlamaydigan sirtlarda (sarlavha, menyu, oyna) — kartalar
+   yarim shaffof, lekin blursiz: ro'yxat suringanda telefon qotmasin. */
+
+:root { --ug-accent: #2f7bff; }
+
+/* ---------- Orqa fon: shisha ko'rinishi uchun rangli nur ---------- */
+html { background: #e9efff; }
+html::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(70% 42% at 8% 4%, rgba(58, 205, 255, .5), transparent 70%),
+    radial-gradient(60% 40% at 96% 14%, rgba(110, 96, 255, .38), transparent 70%),
+    radial-gradient(70% 46% at 84% 80%, rgba(40, 216, 214, .34), transparent 70%),
+    radial-gradient(60% 40% at 12% 88%, rgba(92, 120, 255, .34), transparent 70%),
+    linear-gradient(168deg, #eef4ff, #e8ebff 52%, #e4f6fc);
+}
+
+/* ---------- Sirtlar ---------- */
+.card, .plat-shop-list-card, .plat-user-mode .plat-shop-list-card, .plat-shop-detail-hero, .plat-shop-detail-card,
+.plat-shop-detail-hero-pro, .plat-checkout-plan, .plat-credential-card, .plat-profile-hero, .plat-profile-list,
+.plat-guide-card, .plat-benefit-card, .plat-sub-card, .plat-admin-shop-card, .plat-admin-request-card, .plat-my-request-card,
+.plat-admin-kpi-card, .plat-admin-action-card, .plat-analytics-card, .plat-payment-card, .plat-service-card, .plat-tariff-card,
+.plat-user-mode .plat-pricing-card, .plat-faq-card, .plat-help-primary-card, .plat-admin-owner-card, .plat-admin-tariff-card,
+.plat-payment-method-card, .plat-notification-template-card, .plat-dashboard-shop-card {
+  border: 1px solid rgba(255, 255, 255, .85);
+  background-color: rgba(255, 255, 255, .56);
+  background-image: linear-gradient(158deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, .22) 62%, rgba(226, 238, 255, .4));
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(120, 140, 220, .14), 0 18px 40px rgba(38, 62, 140, .11);
+}
+.plat-user-mode .plat-pricing-card.is-recommended, .plat-user-mode .plat-pricing-card.selected, .plat-tariff-card.is-recommended, .plat-tariff-card.is-selected {
+  border: 1.5px solid rgba(47, 123, 255, .75);
+  background-image: linear-gradient(165deg, rgba(232, 242, 255, .95), rgba(255, 255, 255, .6) 68%);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 4px rgba(58, 205, 255, .2), 0 24px 46px rgba(29, 83, 230, .2);
+}
+.plat-shop-list-card:hover, .plat-admin-shop-card:hover, .plat-admin-request-card:hover, .plat-admin-kpi-card:hover,
+.plat-admin-action-card:hover, .plat-my-request-card:hover, .plat-admin-owner-card:hover {
+  border-color: #fff; box-shadow: inset 0 1px 0 #fff, 0 24px 46px rgba(29, 83, 230, .2);
+}
+.plat-admin-shop-table-wrap { border-color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .6); }
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea {
+  border-color: rgba(150, 170, 225, .35); background-color: rgba(255, 255, 255, .7);
+  box-shadow: inset 0 1px 3px rgba(38, 62, 140, .07);
+}
+.plat-upload-zone, .plat-category-icon-drop { background: rgba(255, 255, 255, .42); }
+:is(#app, body) button.secondary, :is(#app, body) a.secondary {
+  border: 1px solid rgba(255, 255, 255, .95);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .85), rgba(255, 255, 255, .5));
+  box-shadow: inset 0 1px 0 #fff, 0 6px 16px rgba(38, 62, 140, .12);
+}
+
+/* Asosiy tugmada yorug'lik bir-bir o'tib turadi (faqat bosishga chorlovchi katta tugmalar). */
+:is(#app) button.primary:not(.plat-small-btn):not(:disabled) { position: relative; overflow: hidden; isolation: isolate; }
+:is(#app) button.primary:not(.plat-small-btn):not(:disabled)::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 46px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+  transform: translateX(-90px) skewX(-18deg); animation: ugp-shine 5.5s ease-in-out infinite;
+}
+@keyframes ugp-shine { 0%, 62% { transform: translateX(-90px) skewX(-18deg); } 90%, 100% { transform: translateX(640px) skewX(-18deg); } }
+
+/* ---------- Sarlavha va pastki menyu ---------- */
+.plat-header, .plat-admin-mode .plat-header, .plat-page-header {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .72), rgba(255, 255, 255, .5));
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, .8), 0 10px 30px rgba(38, 62, 140, .1);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7); backdrop-filter: blur(20px) saturate(1.7);
+}
+.plat-header { gap: 10px; }
+.plat-header > .ug-burger { margin-right: 0; }
+.plat-header-title { flex: 1; min-width: 0; }
+@media (min-width: 1024px) { body.ustore-browser-mode .plat-header > .ug-burger { display: none; } }
+.plat-page {
+  background:
+    radial-gradient(70% 42% at 100% 0, rgba(58, 205, 255, .34), transparent 70%),
+    radial-gradient(60% 40% at 0 30%, rgba(110, 96, 255, .2), transparent 70%),
+    radial-gradient(70% 46% at 70% 100%, rgba(40, 216, 214, .24), transparent 70%),
+    #ebf1ff;
+}
+html .plat-bottom-nav.um-nav { --um-glass: rgba(255, 255, 255, .7); }
+.um-nav::before { -webkit-backdrop-filter: blur(20px) saturate(1.7); backdrop-filter: blur(20px) saturate(1.7); }
+.plat-role-popover, .plat-payment-modal, .plat-confirm-sheet {
+  border: 1px solid rgba(255, 255, 255, .9);
+  background: linear-gradient(160deg, rgba(255, 255, 255, .92), rgba(240, 245, 255, .82));
+  -webkit-backdrop-filter: blur(22px) saturate(1.6); backdrop-filter: blur(22px) saturate(1.6);
+}
+
+/* ---------- Keng ekrandagi yon menyu ---------- */
+body.ustore-browser-mode .st-side {
+  border: 1px solid rgba(255, 255, 255, .85);
+  background: linear-gradient(170deg, rgba(255, 255, 255, .72), rgba(236, 242, 255, .48));
+  box-shadow: inset 0 1px 0 #fff, 0 24px 60px rgba(38, 62, 140, .16);
+  -webkit-backdrop-filter: blur(24px) saturate(1.7); backdrop-filter: blur(24px) saturate(1.7);
+}
+.st-nv { position: relative; z-index: 1; }
+.st-nav > .ug-hl { border-radius: 16px; }
+.st-nav .st-nv:hover { background: transparent; }
+.st-nav .st-nv.active:hover { background: var(--vv); background-size: 300% 300%; }
+
+/* ---------- "To'lov yuborildi": nur halqasi (bir marta) ---------- */
+.plat-request-success, .plat-success-state { position: relative; isolation: isolate; }
+.plat-request-success::before, .plat-success-state::before {
+  content: ""; position: absolute; z-index: -1; left: 50%; top: 44px; width: 120px; height: 120px; margin: -60px 0 0 -60px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, #36e2ff, #2f7bff, #7b5cff, #22d3a6, #36e2ff);
+  -webkit-mask: radial-gradient(closest-side, transparent 56%, #000 70%, transparent 100%); mask: radial-gradient(closest-side, transparent 56%, #000 70%, transparent 100%);
+  opacity: 0; animation: ugp-ripple 1.7s .9s cubic-bezier(.2, .7, .3, 1) forwards;
+}
+@keyframes ugp-ripple { 0% { opacity: 0; transform: scale(.4) rotate(0); } 25% { opacity: .95; } 100% { opacity: 0; transform: scale(4.2) rotate(210deg); } }
+
+/* ---------- Boshqa mayda harakatlar ---------- */
+.plat-faq-card[open] > :not(summary), .plat-faq-answer { animation: ugp-drop .34s cubic-bezier(.2, .9, .3, 1); }
+@keyframes ugp-drop { from { opacity: 0; transform: translateY(-8px); } }
+.plat-confirm-sheet, .plat-payment-modal { animation: ugp-sheet .42s cubic-bezier(.2, 1.1, .3, 1); }
+@keyframes ugp-sheet { from { opacity: 0; transform: translateY(36px) scale(.96); } }
+
+html.ug-lite :is(.plat-header, .plat-page-header, .plat-role-popover, .plat-payment-modal, .plat-confirm-sheet) { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255, 255, 255, .95); }
+html.ug-lite body.ustore-browser-mode .st-side { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(255, 255, 255, .96); }
+html.ug-lite .st-aurora i { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .plat-request-success::before, .plat-success-state::before { display: none; }
+  .plat-faq-card[open] > :not(summary), .plat-faq-answer, .plat-confirm-sheet, .plat-payment-modal, :is(#app) button.primary::after { animation: none !important; }
+}

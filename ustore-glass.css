@@ -1,0 +1,123 @@
+/* UStorE Glass — shisha yon menyu va unga tegishli narsalar. */
+:root{--ug-accent:var(--ustore-primary,#2f7bff)}
+
+/* ---------- 3 chiziq tugmasi ---------- */
+.ug-burger{position:relative;display:inline-flex;flex:none;width:40px;height:40px;padding:0;border:1px solid rgba(255,255,255,.7);border-radius:14px;background:linear-gradient(160deg,rgba(255,255,255,.85),rgba(255,255,255,.55));box-shadow:inset 0 1px 0 #fff,0 6px 16px rgba(15,23,42,.1);cursor:pointer;transition:transform .2s}
+.ug-burger:active{transform:scale(.92)}
+.ug-burger i{position:absolute;left:11px;height:2.4px;border-radius:3px;background:#16233f;transition:top .28s,rotate .32s cubic-bezier(.3,1.6,.4,1),width .28s,opacity .2s}
+.ug-burger i:nth-child(1){top:13px;width:17px}
+.ug-burger i:nth-child(2){top:19px;width:12px}
+.ug-burger i:nth-child(3){top:25px;width:17px}
+.ug-burger:hover i:nth-child(2){width:17px}
+.ug-burger[aria-expanded="true"] i:nth-child(1),.ug-burger[aria-expanded="true"] i:nth-child(3){top:19px;rotate:45deg}
+.ug-burger[aria-expanded="true"] i:nth-child(3){rotate:-45deg}
+.ug-burger[aria-expanded="true"] i:nth-child(2){opacity:0;width:0}
+.ug-burger-badge{position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;border:2px solid #fff;background:#f0445c}
+
+/* ---------- Yon menyu ---------- */
+body.ug-open{overflow:hidden}
+.ug-drawer{position:fixed;inset:0;z-index:10060;font-family:inherit}
+.ug-scrim{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:rgba(8,14,34,.38);opacity:0;transition:opacity .32s;cursor:default}
+.ug-panel{position:absolute;top:8px;bottom:8px;left:8px;display:flex;flex-direction:column;width:min(304px,calc(100vw - 52px));padding:12px 10px 10px;overflow:hidden;isolation:isolate;border-radius:30px;border:1px solid rgba(255,255,255,.75);background:linear-gradient(165deg,rgba(255,255,255,.82),rgba(240,245,255,.66));color:#14213f;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 30px 70px rgba(8,14,34,.34);backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);translate:calc(-100% - 20px) 0;transition:translate .46s cubic-bezier(.22,1.12,.36,1);touch-action:pan-y}
+.ug-panel::before,.ug-panel::after{content:"";position:absolute;z-index:-1;width:260px;height:260px;border-radius:50%;pointer-events:none}
+.ug-panel::before{left:-110px;top:-90px;background:radial-gradient(closest-side,color-mix(in srgb,var(--ug-accent) 45%,transparent),transparent)}
+.ug-panel::after{right:-130px;bottom:-60px;background:radial-gradient(closest-side,rgba(110,90,240,.34),transparent)}
+.ug-drawer.is-open .ug-scrim{opacity:1}
+.ug-drawer.is-open .ug-panel{translate:0 0}
+
+/* Tutunli shisha */
+.ug-drawer.is-dark .ug-panel{border-color:rgba(255,255,255,.14);background:linear-gradient(165deg,rgba(30,38,68,.8),rgba(12,16,34,.72));color:#e9edff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 30px 70px rgba(2,6,23,.55)}
+
+.ug-head{display:flex;align-items:center;gap:11px;padding:4px 4px 12px}
+.ug-logo{display:flex;flex:none;align-items:center;justify-content:center;width:42px;height:42px;overflow:hidden;border-radius:15px;background:linear-gradient(135deg,color-mix(in srgb,var(--ug-accent) 70%,#22d3ee),var(--ug-accent));color:#fff;font-weight:900;font-size:19px;box-shadow:0 10px 22px color-mix(in srgb,var(--ug-accent) 45%,transparent)}
+.ug-logo img{width:100%;height:100%;object-fit:cover}
+.ug-head-text{display:flex;flex:1;min-width:0;flex-direction:column}
+.ug-head-text b{overflow:hidden;font-size:16px;font-weight:800;white-space:nowrap;text-overflow:ellipsis}
+.ug-head-text small{font-size:11.5px;opacity:.62}
+.ug-close{position:relative;flex:none;width:36px;height:36px;padding:0;border:0;border-radius:12px;background:rgba(127,140,180,.16);cursor:pointer}
+.ug-close i{position:absolute;left:11px;top:17px;width:14px;height:2.2px;border-radius:2px;background:currentColor;rotate:45deg}
+.ug-close i+i{rotate:-45deg}
+.ug-drawer .ug-close{color:inherit}
+
+.ug-scroll{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none}
+.ug-scroll::-webkit-scrollbar{display:none}
+.ug-items{position:relative;display:flex;flex-direction:column;gap:2px;padding-bottom:4px}
+.ug-group{position:relative;z-index:1;padding:12px 12px 5px;font-size:10.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;opacity:.46}
+.ug-drawer .ug-item{position:relative;z-index:1;display:flex;flex:none;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 12px;overflow:hidden;border:0;border-radius:15px;background:none;box-shadow:none;color:inherit;font:600 14px/1.25 inherit;font-family:inherit;text-align:left;cursor:pointer;transition:color .2s,translate .2s}
+.ug-drawer .ug-item:active{translate:2px 0}
+.ug-drawer .ug-item[aria-current="page"]{color:color-mix(in srgb,var(--ug-accent) 82%,#0b1540);font-weight:800}
+.ug-drawer.is-dark .ug-item[aria-current="page"]{color:#fff}
+.ug-icon{display:flex;flex:none;align-items:center;justify-content:center;width:22px;height:22px}
+.ug-icon svg{width:19px;height:19px}
+.ug-drawer .ug-item:is([aria-current="page"],:hover) .ug-icon svg{animation:ug-icon .5s cubic-bezier(.3,1.8,.4,1)}
+.ug-label{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ug-badge{flex:none;min-width:20px;padding:0 6px;border-radius:99px;background:linear-gradient(135deg,#ff6a7a,#e5334f);color:#fff;font-size:11px;font-style:normal;font-weight:800;line-height:20px;text-align:center;box-shadow:0 5px 12px rgba(229,51,79,.4)}
+.ug-chev{flex:none;width:7px;height:7px;margin-right:3px;border:solid currentColor;border-width:0 2px 2px 0;opacity:.55;rotate:-45deg;transition:rotate .3s cubic-bezier(.3,1.6,.4,1)}
+.ug-item[aria-expanded="true"] .ug-chev{rotate:45deg}
+
+/* Belgilagich */
+.ug-list{position:relative}
+.ug-hl{position:absolute;right:0;z-index:0;opacity:0;border-radius:15px;pointer-events:none;background:linear-gradient(115deg,color-mix(in srgb,var(--ug-accent) 20%,#fff),rgba(255,255,255,.96));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ug-accent) 26%,#fff),0 8px 20px color-mix(in srgb,var(--ug-accent) 22%,transparent)}
+.ug-drawer.is-dark .ug-hl{background:linear-gradient(115deg,color-mix(in srgb,var(--ug-accent) 46%,transparent),rgba(255,255,255,.1));box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.14),0 10px 24px color-mix(in srgb,var(--ug-accent) 30%,transparent)}
+
+/* Ichki menyu */
+.ug-sub{position:relative;z-index:1;display:grid;grid-template-rows:0fr;transition:grid-template-rows .36s cubic-bezier(.3,.9,.3,1)}
+.ug-sub.is-open{grid-template-rows:1fr}
+.ug-sub>div{display:flex;min-height:0;flex-direction:column;gap:2px;overflow:hidden;padding-left:30px;background:linear-gradient(currentColor,currentColor) 21px 4px/1.5px calc(100% - 22px) no-repeat;visibility:hidden;transition:visibility .36s}
+.ug-sub.is-open>div{visibility:visible}
+.ug-drawer .ug-sub .ug-item{min-height:38px;font-size:13.2px}
+.ug-sub .ug-icon{width:8px;height:8px;border-radius:50%;background:color-mix(in srgb,var(--ug-accent) 75%,#7dd3fc)}
+
+.ug-ripple{position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;background:color-mix(in srgb,var(--ug-accent) 45%,#fff);pointer-events:none;animation:ug-ripple .55s ease-out forwards}
+
+.ug-drawer.is-open :is(.ug-item,.ug-group,.ug-toggle,.ug-foot){animation:ug-in .5s cubic-bezier(.2,.9,.3,1) backwards;animation-delay:calc(var(--i,9) * 26ms + 90ms)}
+.ug-drawer.is-open .ug-sub .ug-item{animation-delay:calc(var(--i,0) * 40ms)}
+
+/* Kun/tun tugmasi */
+.ug-drawer .ug-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;padding:8px 12px;border:0;border-radius:15px;background:rgba(127,140,180,.13);color:inherit;font:700 13px/1 inherit;cursor:pointer;--i:10}
+.ug-switch{position:relative;width:58px;height:30px;border-radius:99px;background:linear-gradient(135deg,#ffd27a,#ffb545);transition:background .45s}
+.ug-knob{position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 3px 10px rgba(0,0,0,.25);transition:translate .45s cubic-bezier(.3,1.4,.4,1),background .45s}
+.ug-knob i{position:absolute;left:11px;top:11px;width:2px;height:2px;border-radius:50%;background:#e89314;translate:var(--sx) var(--sy);transition:translate .5s cubic-bezier(.3,1.3,.4,1) var(--d),background .4s}
+.ug-toggle[aria-checked="true"] .ug-switch{background:linear-gradient(135deg,#2a3670,#10163a)}
+.ug-toggle[aria-checked="true"] .ug-knob{translate:28px 0;background:#1b2450;box-shadow:0 0 12px rgba(150,170,255,.7)}
+.ug-toggle[aria-checked="true"] .ug-knob i{translate:var(--mx) var(--my);background:#dfe5ff}
+
+.ug-drawer .ug-foot{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px;border:1px solid rgba(127,140,180,.22);border-radius:18px;background:rgba(255,255,255,.14);color:inherit;text-align:left;cursor:pointer;--i:11}
+.ug-foot>i{display:flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;overflow:hidden;border-radius:50%;background:linear-gradient(135deg,#3ae1ff,#1f5ce6);color:#fff;font-style:normal;font-weight:800}
+.ug-foot img{width:100%;height:100%;object-fit:cover}
+.ug-foot span{display:flex;min-width:0;flex-direction:column}
+.ug-foot b{overflow:hidden;font-size:13px;white-space:nowrap;text-overflow:ellipsis}
+.ug-foot small{font-size:11px;opacity:.6}
+
+/* ---------- Kartadagi yorug'lik izi ---------- */
+.ug-spot{background-image:radial-gradient(220px circle at var(--ug-mx,50%) var(--ug-my,50%),color-mix(in srgb,var(--ug-accent) 13%,transparent),transparent 70%)!important}
+
+/* ---------- Kutish kataklari ---------- */
+.ug-loader{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px 0}
+.ug-loader small{font-size:12px;font-weight:700;opacity:.6}
+.ug-tiles{position:relative;display:block;width:52px;height:52px}
+.ug-tiles i{position:absolute;left:0;top:0;width:15px;height:15px;border-radius:5px;background:color-mix(in srgb,var(--ug-accent) 22%,#fff);box-shadow:0 2px 6px rgba(15,23,42,.14);animation:ug-tiles 3.2s cubic-bezier(.6,0,.3,1) infinite}
+.ug-tiles i:nth-child(2),.ug-tiles i:nth-child(6){background:var(--ug-accent)}
+.ug-tiles i:nth-child(4){background:#1b2442}
+/* 3x3 katakda bitta bo'sh joy aylanib yuradi: har bir tosh halqa bo'ylab suriladi. */
+.ug-tiles i:nth-child(1){animation-delay:0s}
+.ug-tiles i:nth-child(2){animation-delay:-.4s}
+.ug-tiles i:nth-child(3){animation-delay:-.8s}
+.ug-tiles i:nth-child(4){animation-delay:-1.2s}
+.ug-tiles i:nth-child(5){animation-delay:-1.6s}
+.ug-tiles i:nth-child(6){animation-delay:-2s}
+.ug-tiles i:nth-child(7){animation-delay:-2.4s}
+.ug-tiles i:nth-child(8){animation-delay:-2.8s}
+@keyframes ug-tiles{0%,8%{translate:0 0}12.5%,20.5%{translate:18.5px 0}25%,33%{translate:37px 0}37.5%,45.5%{translate:37px 18.5px}50%,58%{translate:37px 37px}62.5%,70.5%{translate:18.5px 37px}75%,83%{translate:0 37px}87.5%,95.5%{translate:0 18.5px}100%{translate:0 0}}
+
+@keyframes ug-in{from{opacity:0;translate:-22px 0}}
+@keyframes ug-icon{40%{scale:1.28;rotate:-9deg}}
+@keyframes ug-ripple{to{scale:26;opacity:0}}
+
+html.ug-lite .ug-panel{backdrop-filter:none;-webkit-backdrop-filter:none;background:#f7f9ff}
+html.ug-lite .ug-drawer.is-dark .ug-panel{background:#151b33}
+
+@media (prefers-reduced-motion:reduce){
+  .ug-panel,.ug-scrim,.ug-sub,.ug-knob,.ug-knob i,.ug-burger i{transition:none!important}
+  .ug-drawer :is(.ug-item,.ug-group,.ug-toggle,.ug-foot,.ug-icon svg),.ug-tiles i{animation:none!important}
+}

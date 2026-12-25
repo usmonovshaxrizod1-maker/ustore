@@ -847,9 +847,13 @@
   // Ma'lumot ketma-ket kelganda sahifa darhol yana chiziladi — ochilish uzilib qolmasin.
   const justRevealed = at => Date.now() - at < 700;
   function applyPlatformMotion() {
-    if (!window.UMotion) return;
     const app = document.getElementById('app');
     if (!app?.querySelector) return;
+    if (window.UGlass) {
+      window.UGlass.highlight(app.querySelector('.st-nav'), '.st-nv');
+      window.UGlass.spotlight('.card, .plat-admin-kpi-card, .plat-shop-list-card, .plat-admin-shop-card, .plat-admin-request-card, .plat-help-primary-card, .plat-guide-card, .plat-pricing-card, .plat-tariff-card, .plat-profile-list');
+    }
+    if (!window.UMotion) return;
     window.UMotion.nav(app.querySelector('.plat-bottom-nav'), app.querySelector('.plat-nav-btn.active'), 'drop', 'platform');
     const tiles = app.querySelector('.plat-admin-kpi-grid');
     const view = tiles ? `${currentTab}:${isAdminMode}` : '';
@@ -865,6 +869,7 @@
     }
     revealedStats = period;
   }
+  const platformLoader = (label = '') => window.UGlass ? window.UGlass.loader(label) : `<span class="spinner"></span>${label ? `<b>${label}</b>` : ''}`;
   const successIcon = (key, size) => window.UMotion ? window.UMotion.successMark(key) : `<span>${pIcon('check', size)}</span>`;
 
   function retryCurrentView() {
@@ -877,7 +882,7 @@
     return `
       ${browserBridge ? renderStudioSide() : ''}
       <div class="plat-header">
-        ${browserBridge ? `<button type="button" id="st-burger" class="st-burger" aria-label="Menyu" aria-controls="st-side" aria-expanded="${studioMenuOpen}" onclick="toggleStudioMenu()"><i></i><i></i><i></i></button>` : ''}
+        <button type="button" id="st-burger" class="ug-burger" aria-label="Menyu" aria-expanded="false" onclick="openPlatformMenu()"><i></i><i></i><i></i></button>
         <div class="plat-header-title">${browserBridge ? (activePage ? 'UStorE' : isAdminMode && currentTab === 'shops' ? 'Do‘konlar' : STUDIO_TITLES[currentTab] || 'UStorE') : isAdminMode ? 'UStorE Admin' : 'UStorE'}</div>
         <div class="plat-header-actions">
           ${!isAdminMode ? `<button class="plat-header-btn plat-header-notice-btn" onclick="openOwnerNotifications()" aria-label="Bildirishnomalar" title="Bildirishnomalar">${pIcon('bell',18)}${ownerNotifications.filter((n)=>!n.readAt).length ? `<em>${Math.min(9,ownerNotifications.filter((n)=>!n.readAt).length)}${ownerNotifications.filter((n)=>!n.readAt).length>9?'+':''}</em>` : ''}</button>` : ''}
@@ -946,6 +951,76 @@
         <button type="button" class="st-who" onclick="toggleStudioMenu(false);${isAdminMode ? "switchTab('settings')" : "switchTab('profile')"}"><i aria-hidden="true">${escapeHtml(name.trim().slice(0, 1).toUpperCase() || 'U')}</i><div><b>${escapeHtml(name)}</b><small>${isSuperAdmin ? 'Super admin' : 'Profil'}</small></div></button>
       </aside>
       <button type="button" class="st-scrim" aria-label="Menyuni yopish" onclick="toggleStudioMenu(false)"></button>`;
+  }
+
+  // 3 chiziqli shisha menyu (ustore-glass.js): telefonda ham, Telegramda ham.
+  const PLATFORM_MENU_THEME_KEY = 'ustore-platform:menu-light';
+  function platformMenuLight() { try { return localStorage.getItem(PLATFORM_MENU_THEME_KEY) === '1'; } catch (_) { return false; } }
+  function openPlatformMenu() {
+    if (!window.UGlass) { toggleStudioMenu(); return; }
+    const icon = (name) => pIcon(name, 19);
+    const tab = (id, name, label) => ({ label, icon: icon(name), active: !activePage && currentTab === id, onClick: () => switchTab(id) });
+    const page = (id, name, label) => ({ label, icon: icon(name), active: activePage === id, onClick: () => openPage(id) });
+    const guides = {
+      label: 'Qo‘llanmalar', icon: icon('book'),
+      children: [
+        { label: 'UStorE’dan foydalanish', onClick: () => openPage('GUIDE_USAGE') },
+        { label: 'To‘lov va obuna', onClick: () => openPage('GUIDE_SUBSCRIPTION') },
+        { label: 'Do‘kon sozlash', onClick: () => openPage('GUIDE_SHOP_SETUP') },
+      ],
+    };
+    const legal = {
+      label: 'UStorE haqida', icon: icon('info'),
+      children: [
+        { label: 'Biz haqimizda', onClick: () => openPage('ABOUT') },
+        { label: 'Maxfiylik', onClick: () => openPrivacyPage() },
+        { label: 'Shartlar', onClick: () => openTermsPage() },
+      ],
+    };
+    const unread = ownerNotifications.filter((n) => !n.readAt).length;
+    const roleSwitch = isSuperAdmin ? [{ label: isAdminMode ? 'Foydalanuvchi rejimi' : 'Admin rejimi', icon: icon(isAdminMode ? 'user' : 'lock'), onClick: () => toggleAdminRole() }] : [];
+    const sections = isAdminMode
+      ? [
+        { items: [tab('dashboard', 'dashboard', 'Ishlar'), tab('requests', 'inbox', 'Arizalar'), tab('shops', 'shop', 'Do‘konlar'), tab('support', 'headset', 'Yordam')] },
+        { title: 'Boshqaruv', items: [
+          { label: 'Sozlamalar', icon: icon('gear'), children: [
+            { label: 'Barcha sozlamalar', onClick: () => switchTab('settings') },
+            { label: 'Tariflar', onClick: () => openAdminTariffsPage() },
+            { label: 'Kategoriya ikonkalari', onClick: () => openAdminCategoryIconsPage() },
+          ] },
+          { label: 'Muddati tugaganlar', icon: icon('calendar'), active: activePage === 'EXPIRED_SHOPS', onClick: () => openPage('EXPIRED_SHOPS') },
+          ...roleSwitch,
+        ] },
+      ]
+      : [
+        { items: [tab('home', 'shop', 'Do‘konim'), tab('subscription', 'wallet', 'To‘lov'), tab('help', 'chat', 'Yordam')] },
+        { title: 'Ko‘proq', items: [
+          page('TARIFFS', 'diamond', 'Tariflar'),
+          { label: 'Bildirishnomalar', icon: icon('bell'), badge: unread || 0, active: activePage === 'OWNER_NOTIFICATIONS', onClick: () => openOwnerNotifications() },
+          guides,
+          page('BUG_REPORT', 'alert', 'Xato haqida xabar'),
+          legal,
+          ...roleSwitch,
+        ] },
+      ];
+    const name = browserPlatformActor?.displayName || tg?.initDataUnsafe?.user?.first_name || 'UStorE foydalanuvchi';
+    window.UGlass.drawer({
+      title: isAdminMode ? 'UStorE Admin' : 'UStorE',
+      subtitle: isAdminMode ? 'Platforma boshqaruvi' : 'Do‘koningiz shu yerda',
+      logo: '<img src="./ustore-mark.png" alt="">',
+      accent: '#2f7bff',
+      light: platformMenuLight(),
+      trigger: document.getElementById('st-burger'),
+      sections,
+      toggle: {
+        label: 'Tungi menyu', checked: !platformMenuLight(),
+        onChange: (dark) => {
+          try { localStorage.setItem(PLATFORM_MENU_THEME_KEY, dark ? '0' : '1'); } catch (_) {}
+          document.querySelector('.ug-drawer')?.classList.toggle('is-dark', dark);
+        },
+      },
+      footer: { name, sub: isSuperAdmin ? 'Super admin' : 'Profil', onClick: () => switchTab(isAdminMode ? 'settings' : 'profile') },
+    });
   }
 
   function renderTabBody() {
@@ -2204,7 +2279,7 @@
     if (!tariff && !isAddonService && flowKind !== 'NEW_SHOP') return `<div class="plat-empty-pro"><h2>Tarif topilmadi</h2><button class="primary" onclick="openPage('TARIFFS')">Tariflarni tanlash</button></div>`;
     if (!paymentInfo) {
       ensurePaymentInfoLoaded().then(() => { if (activePage === 'PAYMENT') rerenderActivePage(); });
-      return '<div class="plat-payment-loading"><span class="plat-boot-spinner"></span><b>To‘lov usullari yuklanmoqda...</b></div>';
+      return `<div class="plat-payment-loading">${platformLoader('To‘lov usullari yuklanmoqda...')}</div>`;
     }
     const isAnnual = tariffBillingPeriod === 'annual';
     const tariffPrice = tariff ? (isAnnual ? annualOfferPrice(tariff.price) : tariff.price) : 0;
@@ -2882,7 +2957,7 @@
       <div class="st-acts ${opts.hideHeading ? 'is-one' : ''}">${extend}${opts.hideHeading ? '' : openNew}</div>
       ${opts.hideHeading ? '' : renderPendingRequests()}
       <h2 class="plat-section-title">Tarix</h2>
-      ${rows === null ? `<div class="plat-admin-loading"><span class="spinner"></span></div>`
+      ${rows === null ? `<div class="plat-admin-loading">${platformLoader()}</div>`
         : !rows.length ? `<div class="plat-empty-pro"><span>${pIcon('wallet',26)}</span><h2>Hali to'lov yo'q</h2></div>`
         : `<div class="plat-payment-history-list">${rows.map((h) => `
           <button type="button" class="plat-payment-history-row ${expandedPaymentHistoryId === h.id ? 'is-expanded' : ''}" onclick="togglePaymentHistoryRow('${h.id}')">
@@ -3465,7 +3540,7 @@
   function toggleAdminStats() { adminStatsOpen = !adminStatsOpen; rerenderActivePage(); }
   function renderAdminDashboardTab() {
     const s = dashboardSummary;
-    if (!s) return `<div class="plat-admin-loading"><span class="spinner"></span><b>Yuklanmoqda</b></div>`;
+    if (!s) return `<div class="plat-admin-loading">${platformLoader("Yuklanmoqda")}</div>`;
     const tile = (tone, icon, label, value, note, onclick) => `
       <button type="button" class="plat-admin-kpi-card ${tone}" onclick="${onclick}">
         <span class="plat-admin-kpi-icon">${pIcon(icon, 20)}</span>
@@ -3957,7 +4032,7 @@
   function renderShopActivityBody() {
     const s = selectedShopDetails;
     if (!s) return '<p class="empty">Do\'kon topilmadi.</p>';
-    if (!shopActivityForShop || shopActivityForShop.shopId !== s.id) return `<div class="plat-admin-loading"><span class="spinner"></span></div>`;
+    if (!shopActivityForShop || shopActivityForShop.shopId !== s.id) return `<div class="plat-admin-loading">${platformLoader()}</div>`;
     const rows = shopActivityForShop.rows;
     if (!rows.length) return `<div class="plat-admin-empty"><span>${pIcon('clock',24)}</span><b>Hozircha faoliyat yo'q</b><small>Admin bu do'kon uchun amal bajarganda shu yerda ko'rinadi.</small></div>`;
     return `<div class="card">${rows.map((a) => `
@@ -4864,7 +4939,7 @@
         ${requestsFilter === 'NEW' ? `<select class="st-select" aria-label="To‘lov holati" onchange="setRequestsSubFilter(this.value)">${REQUESTS_SUB_FILTERS.map(([key,label])=>`<option value="${key}" ${requestsSubFilter===key?'selected':''}>${label}${key==='PENDING'?` (${pending})`:''}</option>`).join('')}</select>` : ''}
       </div>
       <div class="plat-admin-result-head"><b>${list.length} ta so'rov</b></div>
-      ${requestsLoading ? `<div class="plat-admin-loading"><span class="spinner"></span><b>So'rovlar yuklanmoqda</b></div>` : `<div class="plat-admin-request-list">${list.length ? list.map(renderRequestCard).join('') : renderAdminRequestsEmpty()}</div>`}
+      ${requestsLoading ? `<div class="plat-admin-loading">${platformLoader("So‘rovlar yuklanmoqda")}</div>` : `<div class="plat-admin-request-list">${list.length ? list.map(renderRequestCard).join('') : renderAdminRequestsEmpty()}</div>`}
     `;
   }
   function renderAdminRequestsEmpty() {
@@ -5613,6 +5688,7 @@
   window.adminLandingDelete = adminLandingDelete;
   window.adminLandingShift = adminLandingShift;
   window.openPage = openPage;
+  window.openPlatformMenu = openPlatformMenu;
   window.openOwnerNotifications = openOwnerNotifications;
   window.markOwnerNotificationRead = markOwnerNotificationRead;
   window.logoutPlatformWeb = logoutPlatformWeb;

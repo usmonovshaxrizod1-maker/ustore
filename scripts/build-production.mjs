@@ -38,7 +38,7 @@ ensureDir(dist);
 
 // Legacy Telegram Mini App remains the default root artifact. This mirrors the
 // old build copy-set but is deterministic and does not hand-edit dist.
-for (const name of ['index.html','ustore.css','shop-welcome.css','shop-welcome.js','shop-welcome-art.svg','shop-vitrina.js','shop-vitrina.css','ustore-motion.css','excel-import.js','config.public.js','config.public.example.js']) {
+for (const name of ['index.html','ustore.css','shop-welcome.css','shop-welcome.js','shop-welcome-art.svg','shop-vitrina.js','shop-vitrina.css','ustore-motion.css','ustore-glass.css','ustore-dashboards.css','ustore-zal.css','excel-import.js','config.public.js','config.public.example.js']) {
   const src = path.join(root, name); if (fs.existsSync(src)) copyFile(src, path.join(dist, name));
 }
 for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
@@ -79,7 +79,7 @@ const webBundle = await build({
   metafile: true,
 });
 // Lazy admin assets must also exist when dist/web is hosted as the origin root.
-for(const name of ['ustore-motion.js','ustore-motion.css','ustore-image-io.js','excel-import.js','shop-welcome.css','shop-welcome.js','shop-welcome-art.svg'])copyFile(path.join(root,name),path.join(webDist,name));
+for(const name of ['ustore-motion.js','ustore-motion.css','ustore-glass.js','ustore-glass.css','ustore-image-io.js','excel-import.js','shop-welcome.css','shop-welcome.js','shop-welcome-art.svg'])copyFile(path.join(root,name),path.join(webDist,name));
 copyTree(path.join(root,'vendor'),path.join(webDist,'vendor'));
 // Serve the PLATFORM UI from the same origin as the Web host to remove the
 // GitHub Pages /ustore/platform/ dependency from the login/dashboard path.

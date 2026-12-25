@@ -17,10 +17,13 @@
   <link rel="preconnect" href="https://telegram.org">
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="./ustore.css?v=334">
+  <link rel="stylesheet" href="./ustore.css?v=335">
   <link rel="stylesheet" href="./shop-welcome.css?v=20261009t1">
-  <link rel="stylesheet" href="./shop-vitrina.css?v=2">
-  <link rel="stylesheet" href="./ustore-motion.css?v=1">
+  <link rel="stylesheet" href="./shop-vitrina.css?v=3">
+  <link rel="stylesheet" href="./ustore-motion.css?v=2">
+  <link rel="stylesheet" href="./ustore-glass.css?v=1">
+  <link rel="stylesheet" href="./ustore-dashboards.css?v=1">
+  <link rel="stylesheet" href="./ustore-zal.css?v=1">
   <script src="./shop-welcome.js?v=20261009t1"></script>
   <script>
     // The web frame authenticates through its parent, never the Telegram SDK.
@@ -49,8 +52,11 @@
   <script defer src="./config.public.js?v=4"></script>
   <script defer src="./web/shared/miniapp-frame-bridge.js?v=5"></script>
   <script defer src="./ustore-motion.js?v=1"></script>
-  <script defer src="./shop-vitrina.js?v=2"></script>
-  <script defer src="./ustore-shop-app.js?v=339"></script>
+  <script defer src="./ustore-glass.js?v=1"></script>
+  <script defer src="./ustore-dashboards.js?v=1"></script>
+  <script defer src="./ustore-zal.js?v=1"></script>
+  <script defer src="./shop-vitrina.js?v=3"></script>
+  <script defer src="./ustore-shop-app.js?v=340"></script>
 </head>
 <body class="bg-gray-100 text-gray-800 pb-20 font-sans">
   <!-- First paint: same shared welcome as Web; dismissed after storefront readiness. -->
@@ -67,6 +73,7 @@
   <!-- HEADER -->
   <header class="ustore-topbar bg-white sticky top-0 z-40 px-4 py-3 flex items-center justify-between">
     <div class="flex items-center space-x-2 min-w-0">
+      <button type="button" id="header-menu-btn" class="ug-burger" aria-label="Menyu" aria-expanded="false" onclick="openShopMenu()"><i></i><i></i><i></i></button>
       <!-- Desktop/tablet: shop logo is also the shortest path back to Home. -->
       <button type="button" id="header-home-logo-btn" class="ustore-header-home-logo" onclick="switchTab('home')" aria-label="Bosh sahifa" title="Bosh sahifa">
         <img id="header-shop-logo" class="hidden ustore-header-logo" alt="">

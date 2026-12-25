@@ -4317,6 +4317,88 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     let webFrameReadyNotified = false;
     // Pastki menyu ko'rinishi va kod kataklari (ustore-motion.js) har chizishdan keyin.
+    // ---------- 3 chiziqli menyu (mijoz va admin uchun) ----------
+    const shopMenuNightKey = () => scopedKey('menu-night');
+    function shopMenuNight() { try { return localStorage.getItem(shopMenuNightKey()) === '1'; } catch (_) { return false; } }
+    function openShopMenu() {
+      if (!window.UGlass) return;
+      const admin = !!(isAdminMode && isUserAnAdmin);
+      const icon = (name) => `<i data-lucide="${name}"></i>`;
+      const tab = (id, name, label, badge) => ({ label, icon: icon(name), badge, active: !activePage && currentTab === id, onClick: () => switchTab(id) });
+      const item = (name, label, onClick) => ({ label, icon: icon(name), onClick });
+      const group = (name, label, children) => ({ label, icon: icon(name), children: children.filter(Boolean) });
+      const sub = (ok, label, onClick) => (ok ? { label, onClick } : null);
+      const cartCount = Object.values(cart).reduce((a, b) => a + (b.qty || 0), 0) + Object.values(bundleCart).reduce((a, b) => a + (b.qty || 0), 0);
+      const settings = hasPermission('shop.settings.manage');
+      const staff = staffRole === 'OWNER' || hasPermission('staff.manage') || hasPermission('staff.permissions.manage');
+      const adminSections = () => [
+        { items: [
+          item('layout-dashboard', tr('Boshqaruv markazi', 'Центр управления'), () => openAdminCommandCenter()),
+          tab('home', 'house', tr('Do‘kon sahifasi', 'Витрина')),
+          hasPermission('orders.view') ? tab('orders', 'package', tr('Buyurtmalar', 'Заказы')) : null,
+          hasPermission('stock.view') ? tab('warehouse', 'warehouse', tr('Ombor', 'Склад')) : null,
+          hasPermission('reports.view') ? item('bar-chart-3', tr('Hisobotlar', 'Отчёты'), () => openReportsPage()) : null,
+        ].filter(Boolean) },
+        { title: tr('Do‘kon', 'Магазин'), items: [
+          group('plus-circle', tr('Qo‘shish', 'Добавить'), [
+            sub(hasPermission('products.manage'), tr('Mahsulot', 'Товар'), () => adminQuickCreate('PRODUCT')),
+            sub(hasPermission('catalog.manage') || hasPermission('products.manage'), tr('Katalog', 'Каталог'), () => adminQuickCreate('CATEGORY')),
+            sub(hasPermission('marketing.manage'), tr('Banner', 'Баннер'), () => adminQuickCreate('BANNER')),
+            sub(hasPermission('marketing.manage'), tr('Promo-kod', 'Промокод'), () => adminQuickCreate('PROMO')),
+          ]),
+          group('megaphone', tr('Marketing', 'Маркетинг'), [
+            sub(hasPermission('marketing.manage'), tr('Aksiya va chegirmalar', 'Акции и скидки'), () => openMarketingHubPage()),
+            sub(hasPermission('marketing.manage'), tr('Tashlab ketilgan savatlar', 'Брошенные корзины'), () => openAbandonedCartsPage()),
+          ]),
+          group('settings-2', tr('Sozlamalar', 'Настройки'), [
+            sub(settings, tr('Do‘kon', 'Магазин'), () => openShopParams()),
+            sub(settings, tr('Yetkazib berish', 'Доставка'), () => openDeliverySettingsPage()),
+            sub(settings, tr('To‘lov', 'Оплата'), () => openPaymentSettingsPage()),
+            sub(settings, tr('Dizayn', 'Дизайн'), () => openDesignSettings()),
+            sub(canManageDomainsPage(), tr('Domen', 'Домен'), () => openDomainsSettingsPage()),
+            sub(true, tr('Web login va parol', 'Логин и пароль'), () => openShopWebCredentials()),
+          ]),
+          group('users-round', tr('Jamoa', 'Команда'), [
+            sub(staff, tr('Xodimlar', 'Сотрудники'), () => openStaffPage()),
+            sub(canViewAuditLog, tr('Amallar jurnali', 'Журнал действий'), () => openAuditLogPage()),
+          ]),
+          hasPermission('support.manage') ? item('messages-square', tr('Yordam', 'Помощь'), () => openAdminSupportOrUserSupport()) : null,
+          item('store', tr('Mijoz ko‘rinishi', 'Вид покупателя'), () => toggleAdminRole()),
+        ].filter(x => x && (!x.children || x.children.length)) },
+      ];
+      const customerSections = () => [
+        { items: [
+          tab('home', 'house', tr('Bosh sahifa', 'Главная')),
+          tab('categories', 'layout-grid', tr('Kataloglar', 'Каталоги')),
+          window.UZal && ShopVitrina.isActive() ? item('box', tr('3D zal', '3D зал'), () => { switchTab('home'); window.UZal.open(); }) : null,
+          tab('cart', 'shopping-bag', tr('Savatcha', 'Корзина'), cartCount || ''),
+          tab('orders', 'package', tr('Buyurtmalarim', 'Мои заказы')),
+          tab('profile', 'user', tr('Profil', 'Профиль')),
+        ].filter(Boolean) },
+        { title: tr('Men uchun', 'Для меня'), items: [
+          item('heart', tr('Sevimlilar', 'Избранное'), () => openPage('FAVORITES', 'nav-profile')),
+          item('history', tr('Yaqinda ko‘rilgan', 'Недавно смотрели'), () => openPage('RECENT', 'nav-profile')),
+          item('gift', tr('Aksiyalar', 'Акции'), () => openCampaignsPage()),
+          item('messages-square', tr('Yordam', 'Помощь'), () => openAdminSupportOrUserSupport()),
+          isUserAnAdmin ? item('shield-check', tr('Admin rejimi', 'Режим админа'), () => toggleAdminRole()) : null,
+        ].filter(Boolean) },
+      ];
+      window.UGlass.drawer({
+        title: shopDisplayName(),
+        subtitle: admin ? tr('Boshqaruv', 'Управление') : tr('Menyu', 'Меню'),
+        logo: shopLogoUrl ? `<img src="${escapeHtml(shopLogoUrl)}" alt="">` : '',
+        light: !shopMenuNight(),
+        closeLabel: tr('Yopish', 'Закрыть'),
+        trigger: document.getElementById('header-menu-btn'),
+        sections: admin ? adminSections() : customerSections(),
+        toggle: { label: tr('Tungi menyu', 'Тёмное меню'), checked: shopMenuNight(), onChange: (night) => {
+          try { localStorage.setItem(shopMenuNightKey(), night ? '1' : '0'); } catch (_) {}
+          document.querySelector('.ug-drawer')?.classList.toggle('is-dark', night);
+        } },
+      });
+      safeCreateIcons();
+    }
+
     function applyShopMotion() {
       if (typeof UMotion === 'undefined') return;
       UMotion.nav(document.querySelector('.ustore-bottom-nav'), document.getElementById(currentTab === 'warehouse' ? 'nav-warehouse-btn' : `nav-${currentTab}`), shopHomeView.nav, 'shop');
@@ -7169,7 +7251,9 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       for (let i=6;i>=0;i--) {
         const dt = new Date(base.getTime() - i*86400000);
         const key = new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit'}).format(dt);
-        const label = new Intl.DateTimeFormat(uiLang === 'ru' ? 'ru-RU' : 'uz-UZ',{timeZone:tz,weekday:'short'}).format(dt).replace('.','');
+        const label = uiLang === 'ru'
+          ? new Intl.DateTimeFormat('ru-RU',{timeZone:tz,weekday:'short'}).format(dt).replace('.','')
+          : ['Yak','Du','Se','Chor','Pay','Ju','Sha'][new Date(`${key}T12:00:00Z`).getUTCDay()];
         rows.push({ key, label, amount:0 });
       }
       const byKey = new Map(rows.map(x => [x.key,x]));
@@ -7204,6 +7288,21 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       return rows.slice(0,5);
     }
 
+    // Boshqaruv markazining ko'rinishi: har bir admin o'ziga qulayini tanlaydi.
+    function dashboardStyle() {
+      if (!window.UDashboards) return 'klassik';
+      let saved = '';
+      try { saved = localStorage.getItem(scopedKey('dashboard-style')) || ''; } catch (_) {}
+      return window.UDashboards.has(saved) ? saved : 'shisha';
+    }
+    function setDashboardStyle(id) {
+      if (!window.UDashboards?.has(id)) return;
+      try { localStorage.setItem(scopedKey('dashboard-style'), id); } catch (_) {}
+      const scroller = document.querySelector('#fc-admin-command-center-root .fc-command-scroll');
+      if (scroller) scroller.scrollTop = 0;
+      renderAdminCommandCenterOverlay();
+    }
+
     function renderAdminCommandCenterOverlay() {
       let root = document.getElementById('fc-admin-command-center-root');
       const wasAlreadyOpen = !!root;
@@ -7226,9 +7325,33 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const attention = adminAttentionRows();
       const orderBuckets = d?.orders || {};
       const loading = !d;
-      const nextMarkup = `<div class="fc-command-backdrop" onclick="if(event.target===this) closeAdminCommandCenter()"><section class="fc-command-panel" role="dialog" aria-modal="true" aria-label="${tr('Boshqaruv markazi','Центр управления')}" onclick="event.stopPropagation()">
-        <header class="fc-command-header"><div><span class="fc-command-shop">${escapeHtml(shopDisplayName())}</span><span class="fc-command-kicker">${tr('Boshqaruv markazi','Центр управления')}</span></div><div class="fc-command-view-actions"><button type="button" onclick="adminCommandCenterOpenAdminPanel()" class="fc-command-view-btn is-admin" title="${tr('Admin sifatida ko‘rish','Открыть как администратор')}"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>${tr('Admin sifatida','Как админ')}</span></button><button type="button" onclick="adminCommandCenterOpenStorefront()" class="fc-command-view-btn is-store" title="${tr('User sifatida ko‘rish','Открыть как пользователь')}"><i data-lucide="store" class="w-4 h-4"></i><span>${tr('User sifatida','Как пользователь')}</span></button></div></header>
-        <div class="fc-command-scroll">
+      const udStyle = dashboardStyle();
+      const udBody = udStyle === 'klassik' ? '' : window.UDashboards.render(udStyle, {
+        tr, money, loading, salesToday, ordersToday, avgOrder,
+        newCustomers: Number(d?.customers?.new30d || 0),
+        customers: Number(d?.customers?.total || 0),
+        repeat: Number(d?.customers?.repeat || 0),
+        week: Number(d?.sales?.week || 0),
+        series: ordersLoaded ? adminSevenDaySalesSeries() : (hasPermission('orders.view') ? null : []),
+        errorHtml: adminCommandCenterError ? `<div class="fc-command-inline-error"><i data-lucide="wifi-off" class="w-4 h-4"></i><span>${escapeHtml(adminCommandCenterError)}</span><button onclick="loadAdminCommandCenterData(true)">${tr('Qayta urinish','Повторить')}</button></div>` : '',
+        setup: adminOnboardingSteps().map(step => ({ title:step.title, done:step.done, onclick:`adminOnboardingAction('${step.action}')` })),
+        actions: actionCards.map(card => ({ count:Number(c[card.key]||0), label:card.label, icon:card.icon, onclick:`adminCommandCenterAction('${card.action}')` })),
+        buckets: orderBuckets,
+        attention: attention.map(row => ({ icon:row.icon, tone:row.tone, title:row.title, sub:row.sub, onclick:row.action })),
+        latest: latest.map(o => ({ title:`#${o.id} · ${o.user}`, sub:o.date, value:money(o.payableTotal??o.totalPrice), onclick:`closeAdminCommandCenter(); openOrderModal(${o.id})` })),
+        quick: [
+          { icon:'package-plus', label:tr('Mahsulot','Товар'), onclick:"adminQuickCreate('PRODUCT')" },
+          { icon:'folder-plus', label:tr('Katalog','Каталог'), onclick:"adminQuickCreate('CATEGORY')" },
+          { icon:'panels-top-left', label:tr('Banner','Баннер'), onclick:"adminQuickCreate('BANNER')" },
+          { icon:'ticket-percent', label:tr('Promo-kod','Промокод'), onclick:"adminQuickCreate('PROMO')" },
+        ],
+        best: (d?.products?.bestSellers || []).filter(p => Number(p.soldCount) > 0).map(p => ({ name:p.name, count:p.soldCount })),
+        stock: { low:Number(d?.products?.lowStock || 0), out:Number(d?.products?.outOfStock || 0), total:Number(d?.products?.total || 0) },
+        regions: (d?.regions || []).slice(0, 5),
+      });
+      const nextMarkup = `<div class="fc-command-backdrop" onclick="if(event.target===this) closeAdminCommandCenter()"><section class="fc-command-panel" role="dialog" aria-modal="true" aria-label="${tr('Boshqaruv markazi','Центр управления')}" data-ud="${udStyle}" onclick="event.stopPropagation()">
+        <header class="fc-command-header"><div><span class="fc-command-shop">${escapeHtml(shopDisplayName())}</span><span class="fc-command-kicker">${tr('Boshqaruv markazi','Центр управления')}</span></div>${window.UDashboards ? window.UDashboards.picker(udStyle, uiLang, tr) : ''}<div class="fc-command-view-actions"><button type="button" onclick="adminCommandCenterOpenAdminPanel()" class="fc-command-view-btn is-admin" title="${tr('Admin sifatida ko‘rish','Открыть как администратор')}"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>${tr('Admin sifatida','Как админ')}</span></button><button type="button" onclick="adminCommandCenterOpenStorefront()" class="fc-command-view-btn is-store" title="${tr('User sifatida ko‘rish','Открыть как пользователь')}"><i data-lucide="store" class="w-4 h-4"></i><span>${tr('User sifatida','Как пользователь')}</span></button></div></header>
+        <div class="fc-command-scroll">${udBody || `
           <div class="fc-command-intro"><h2>${tr('Xayrli kun','Добрый день')} ${ICON_SPARKLES}</h2><p>${tr("Bugungi do'kon holati va e'tiboringizni talab qiladigan ishlar.",'Состояние магазина и задачи, требующие вашего внимания сегодня.')}</p></div>
           ${adminCommandCenterError ? `<div class="fc-command-inline-error"><i data-lucide="wifi-off" class="w-4 h-4"></i><span>${escapeHtml(adminCommandCenterError)}</span><button onclick="loadAdminCommandCenterData(true)">${tr('Qayta urinish','Повторить')}</button></div>`:''}
           ${renderAdminOnboardingHtml()}
@@ -7237,7 +7360,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
           <div class="fc-command-two-col"><section class="fc-command-section"><div class="fc-command-section-head"><div><span class="fc-command-kicker">${tr('Savdo','Продажи')}</span><h3>${tr('Oxirgi 7 kun','Последние 7 дней')}</h3></div><b>${money(Number(d?.sales?.week||0))}</b></div>${renderAdminSevenDayChartHtml()}</section><section class="fc-command-section"><div class="fc-command-section-head"><div><span class="fc-command-kicker">${tr('Oqim','Поток')}</span><h3>${tr('Buyurtmalar holati','Статусы заказов')}</h3></div></div><div class="fc-command-order-breakdown">${[['NEW',tr('Yangi','Новые')],['PROCESSING',tr('Jarayonda','В обработке')],['DELIVERED',tr('Yakunlangan','Завершённые')],['CANCELLED',tr('Bekor qilingan','Отменённые')]].map(([key,label])=>`<button onclick="adminCommandCenterAction('ORDER_${key}')"><span>${label}</span><b>${Number(orderBuckets[key]||0)}</b></button>`).join('')}</div></section></div>
           <div class="fc-command-two-col"><section class="fc-command-section"><div class="fc-command-section-head"><div><span class="fc-command-kicker">${tr('Aniq vazifalar','Конкретные задачи')}</span><h3>${tr("Diqqat talab qiladi",'Требует внимания')}</h3></div>${attention.length?`<button onclick="adminCommandCenterAction('LOW_STOCK')" class="fc-command-text-link">${tr('Ombor','Склад')} →</button>`:''}</div>${attention.length?`<div class="fc-command-attention-list">${attention.map(row=>`<button type="button" onclick="${row.action}" class="fc-command-attention-row is-${row.tone}"><span><i data-lucide="${row.icon}" class="w-4 h-4"></i></span><div><b>${escapeHtml(row.title)}</b><small>${escapeHtml(row.sub)}</small></div><i data-lucide="chevron-right" class="w-4 h-4"></i></button>`).join('')}</div>`:`<div class="fc-command-empty"><i data-lucide="circle-check-big" class="w-6 h-6"></i><span>${tr("Hozircha muammo yo'q",'Сейчас всё в порядке')}</span></div>`}</section><section class="fc-command-section"><div class="fc-command-section-head"><div><span class="fc-command-kicker">${tr('Buyurtmalar','Заказы')}</span><h3>${tr('Oxirgi buyurtmalar','Последние заказы')}</h3></div><button onclick="adminCommandCenterAction('ORDERS_ALL')" class="fc-command-text-link">${tr('Barchasi','Все')} →</button></div>${latest.length?`<div class="fc-command-latest-list">${latest.map(o=>`<button type="button" onclick="closeAdminCommandCenter(); openOrderModal(${o.id})"><span><b>#${o.id} · ${escapeHtml(o.user)}</b><small>${escapeHtml(o.date)}</small></span><strong>${money(o.payableTotal??o.totalPrice)}</strong></button>`).join('')}</div>`:`<div class="fc-command-empty">${tr('Buyurtmalar hali yo‘q','Заказов пока нет')}</div>`}</section></div>
           <section class="fc-command-section"><div class="fc-command-section-head"><div><span class="fc-command-kicker">${tr('Tezkor','Быстро')}</span><h3>${tr('Yaratish','Создать')}</h3></div></div><div class="fc-command-quick-grid"><button onclick="adminQuickCreate('PRODUCT')"><i data-lucide="package-plus"></i><span>${tr('Mahsulot','Товар')}</span></button><button onclick="adminQuickCreate('CATEGORY')"><i data-lucide="folder-plus"></i><span>${tr('Katalog','Каталог')}</span></button><button onclick="adminQuickCreate('BANNER')"><i data-lucide="panels-top-left"></i><span>${tr('Banner','Баннер')}</span></button><button onclick="adminQuickCreate('PROMO')"><i data-lucide="ticket-percent"></i><span>${tr('Promo-kod','Промокод')}</span></button></div></section>
-        </div>
+        `}</div>
       </section></div>`;
       // Background ma'lumotlar kelganda mavjud panel elementining o'zini
       // saqlab qolamiz. Faqat ichki header/scroll kontenti yangilanadi; shu
@@ -7253,6 +7376,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         const nextHeader = nextPanel?.querySelector('.fc-command-header');
         const nextScroller = nextPanel?.querySelector('.fc-command-scroll');
         if (currentPanel && nextPanel && currentScroller && nextScroller) {
+          currentPanel.dataset.ud = udStyle;
           if (currentHeader && nextHeader) currentHeader.innerHTML = nextHeader.innerHTML;
           currentScroller.innerHTML = nextScroller.innerHTML;
           currentScroller.scrollTop = previousScrollTop;
@@ -7263,6 +7387,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         root.innerHTML = nextMarkup;
       }
       safeCreateIcons();
+      window.UDashboards?.mount(root, udStyle, !loading);
       requestAnimationFrame(()=>{
         applyVisibleTextScale(root);
         const scroller=root.querySelector('.fc-command-scroll'); if(scroller) scroller.scrollTop=previousScrollTop;
@@ -10028,7 +10153,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         return;
       }
       if (ordersLoading || !ordersLoaded) {
-        container.innerHTML = `<div class="py-16 text-center text-sm text-gray-500"><div class="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>${tr("Buyurtmalar yuklanmoqda...", "Заказы загружаются...")}</div>`;
+        container.innerHTML = window.UGlass ? `<div class="py-16 text-center text-sm text-gray-500">${window.UGlass.loader(tr("Buyurtmalar yuklanmoqda...", "Заказы загружаются..."))}</div>` : `<div class="py-16 text-center text-sm text-gray-500"><div class="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>${tr("Buyurtmalar yuklanmoqda...", "Заказы загружаются...")}</div>`;
         return;
       }
       if (isAdminMode && isUserAnAdmin) {
