@@ -124,8 +124,10 @@ test('banner form no longer offers a "Shablon asosida" (TEMPLATE) mode — every
 test('home page has no separate campaigns strip, while the banner carousel still renders for customer and admin modes', () => {
   assert.doesNotMatch(app, /function renderHomeBundlesSectionHtml\(\)/);
   const homeStart = app.indexOf('function renderHome(container)');
-  const homeBlock = app.slice(homeStart, homeStart + 2000);
+  const homeBlock = app.slice(homeStart, homeStart + 3000);
   assert.match(homeBlock, /renderBannerCarouselHtml\(\)/);
+  // Vitrina ko'rinishida (mijoz) bannerlar sahna slaydlari sifatida chiqadi.
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'shop-vitrina.js'), 'utf8'), /activeBanners\.slice\(0, 5\)/);
   assert.doesNotMatch(homeBlock, /renderHomeBundlesSectionHtml\(\)/);
   assert.doesNotMatch(homeBlock, /\(isAdminMode && isUserAnAdmin\) \? renderAdminActionCenterHtml\(\) : renderBannerCarouselHtml\(\)/, 'banner carousel must render unconditionally, not only in the non-admin branch');
 });

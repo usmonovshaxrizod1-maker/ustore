@@ -775,6 +775,11 @@ function sanitizeDesignColors(raw: any): Record<string, string> {
   return out;
 }
 
+// Bosh sahifa ko'rinishi: 'vitrina' (jonli) yoki 'classic' (oddiy) + "Lenta" rejimi.
+function readHomeView(row: any): { layout: "vitrina" | "classic"; feed: boolean } {
+  return { layout: row?.home_layout === "classic" ? "classic" : "vitrina", feed: row?.home_feed !== false };
+}
+
 
 // ---- ROUND14: shop-scoped legal documents ---------------------------------
 // These are GENERAL templates. A seller may enable them as-is, but the admin UI
@@ -1526,7 +1531,7 @@ async function publicWebBundles(db: any, shopId: string) {
 async function publicWebBoot(db: any, shopId: string) {
   const [shopR, designR, legalDocuments, activeBanners, clickConnR, paymeConnR, promoCodeR] = await Promise.all([
     db.from("shop_settings").select("name,logo_url,logo_type,logo_wordmark,address,address_ru,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,orders_paused,orders_paused_note,featured_category_ids,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle(),
-    db.from("design_settings").select("theme_id,colors").eq("shop_id", shopId).maybeSingle(),
+    db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle(),
     readShopLegalDocuments(db, shopId),
     activeBannersForClient(db, shopId),
     db.from("click_connections").select("status,verified").eq("shop_id", shopId).maybeSingle(),
@@ -1568,6 +1573,7 @@ async function publicWebBoot(db: any, shopId: string) {
     },
     fulfillmentConfig,
     designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors) },
+    homeView: readHomeView(designR.data),
     legalDocuments: legalDocuments.filter((d: any) => d.enabled),
   };
 }
@@ -3750,7 +3756,7 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
   set_orders_paused: 'shop.settings.manage', set_fulfillment_config: 'shop.settings.manage',
   set_guest_checkout_config: 'shop.settings.manage',
   set_order_policies: 'shop.settings.manage',
-  set_design_settings: 'shop.settings.manage', set_shop_logo: 'shop.settings.manage', set_start_message: 'shop.settings.manage',
+  set_design_settings: 'shop.settings.manage', set_home_view: 'shop.settings.manage', set_shop_logo: 'shop.settings.manage', set_start_message: 'shop.settings.manage',
   click_get_status: 'integrations.manage', click_connect: 'integrations.manage', click_disconnect: 'integrations.manage', click_start_test_payment: 'integrations.manage', click_test_progress: 'integrations.manage',
   payme_get_status: 'integrations.manage', payme_connect: 'integrations.manage', payme_disconnect: 'integrations.manage', payme_start_test_payment: 'integrations.manage', payme_test_progress: 'integrations.manage',
   uzum_get_status: 'integrations.manage', uzum_connect: 'integrations.manage', uzum_disconnect: 'integrations.manage',
@@ -4670,7 +4676,7 @@ Deno.serve(async (req: Request) => {
         await requirePermission('shop.settings.manage');
         const [shopR, designR] = await Promise.all([
           db.from("shop_settings").select("name,logo_url,logo_type,logo_wordmark,address,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,low_stock_threshold,orders_paused,orders_paused_note,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle(),
-          db.from("design_settings").select("theme_id,colors").eq("shop_id", shopId).maybeSingle(),
+          db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle(),
         ]);
         if (shopR.error) throw shopR.error;
         if (designR.error) throw designR.error;
@@ -4691,6 +4697,7 @@ Deno.serve(async (req: Request) => {
           },
           fulfillmentConfig: sanitizeFulfillmentConfig(row.fulfillment_config),
           designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors) },
+          homeView: readHomeView(designR.data),
           ordersPaused: row.orders_paused === true, ordersPausedNote: row.orders_paused_note || null,
           lowStockThreshold: resolveLowStockThreshold(row.low_stock_threshold),
           orderPolicies: {
@@ -4864,7 +4871,7 @@ Deno.serve(async (req: Request) => {
           username: ctx.username ?? null, last_seen_at: new Date().toISOString(),
         }, { onConflict: "shop_id,tg_id" }).select("is_blocked,block_reason,warned,warn_reason,profile_first_name,profile_last_name,phone").single();
         const shopPromise = db.from("shop_settings").select("name,logo_url,logo_type,logo_wordmark,address,address_ru,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,low_stock_threshold,orders_paused,orders_paused_note,featured_category_ids,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle();
-        const designPromise = db.from("design_settings").select("theme_id,colors").eq("shop_id", shopId).maybeSingle();
+        const designPromise = db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle();
         const legalPromise = readShopLegalDocuments(db, shopId);
         const subsPromise = db.from("stock_notifications").select("product_id,variant_sku").eq("shop_id", shopId).eq("tg_id", tgId).is("notified_at", null);
         const bannersPromise = activeBannersForClient(db, shopId);
@@ -4968,6 +4975,7 @@ Deno.serve(async (req: Request) => {
             themeId: designR.data?.theme_id || "minimal",
             colors: sanitizeDesignColors(designR.data?.colors),
           },
+          homeView: readHomeView(designR.data),
           legalDocuments: isAdmin ? legalDocuments : legalDocuments.filter((d: any) => d.enabled),
           legalConsentRequired,
           profile: selfRow?.phone ? {
@@ -5074,6 +5082,18 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         auditLater("DESIGN_SETTINGS_UPDATED", "design_settings", shopId, { themeId });
         return json({ ok: true, designSettings: { themeId: data.theme_id, colors: data.colors } });
+      }
+
+      case "set_home_view": {
+        await requirePermission('shop.settings.manage');
+        const view = readHomeView({ home_layout: payload.layout, home_feed: payload.feed });
+        const { data, error } = await db.from("design_settings").upsert({
+          shop_id: shopId, home_layout: view.layout, home_feed: view.feed,
+          updated_at: new Date().toISOString(), updated_by: tgId,
+        }, { onConflict: "shop_id" }).select().single();
+        if (error) throw error;
+        auditLater("HOME_VIEW_UPDATED", "design_settings", shopId, view);
+        return json({ ok: true, homeView: readHomeView(data) });
       }
 
       case "update_profile": {

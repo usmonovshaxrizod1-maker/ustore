@@ -1634,6 +1634,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     })();
     let selectedProductModal = null;
+    let productReturnScroll = 0; // mahsulot sahifasi yopilganda qaytiladigan joy
     let selectedOrderModal = null;
     let rejectReceiptOrderId = null; // 14-band: REJECT_RECEIPT modali qaysi buyurtma uchun ochilgani
     let selectedCategoryModal = null;
@@ -1709,6 +1710,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     // ---- Block 4: store design/theme ----
     let designSettings = { themeId: 'minimal', colors: {} };
+    // Bosh sahifa ko'rinishi: jonli "Vitrina" (shop-vitrina.js) yoki oddiy.
+    let shopHomeView = readStoredObject(scopedKey('homeView'), { layout: 'vitrina', feed: true });
     let designDraft = null;
     let designPreviewMode = 'HOME'; // HOME | PRODUCT | CART
     let designCustomEditorOpen = false;
@@ -3186,6 +3189,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       // yerda umumiy mudofaa sifatida yopiladi.
       activePopupModal = null;
       selectedProductModal = null;
+      if (typeof ShopVitrina !== 'undefined') ShopVitrina.closeFeed();
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('text-blue-600', 'font-bold'));
       const activeNav = document.getElementById(`nav-${tab}`);
       if (activeNav) activeNav.classList.add('text-blue-600', 'font-bold');
@@ -3250,6 +3254,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       if (!cart[key]) cart[key] = { productId:id, size:null, color:null, qty:1, addedAt:new Date().toLocaleString() };
       else cart[key].qty += 1;
       localStorage.setItem(scopedKey('cart'), JSON.stringify(cart));
+      if (typeof ShopVitrina !== 'undefined') ShopVitrina.fly(e);
       updateCartBadge(); render();
     }
 
@@ -4313,6 +4318,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     let webFrameReadyNotified = false;
     function render() {
+      if (typeof ShopVitrina !== 'undefined') ShopVitrina.stop();
       clearInterval(homeBannerAutoplayTimer);
       homeBannerAutoplayTimer = null;
       const decodedImageNodes = captureCatalogImageNodes();
@@ -4407,6 +4413,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       requestAnimationFrame(() => applyVisibleTextScale());
       lastRenderedUiKey = currentShopUiKey();
       if (preserveSnapshot && lastRenderedUiKey === uiKeyBeforeRender) restoreShopRenderState(preserveSnapshot);
+      if (typeof ShopVitrina !== 'undefined') ShopVitrina.afterRender();
       if (authReady) {
         const welcome = document.getElementById('ustore-shop-welcome');
         if (browserBridge) window.USTORE_SHOP_WELCOME?.dismiss?.(welcome, {immediate:true});
@@ -6186,6 +6193,29 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function renderDesignRootFooterHtml(issues) {
       return `<div class="fc-design-footer-v2 fc-icon-action-bar ${designDraftIsDirty() ? '' : 'hidden'}"><button onclick="cancelDesignDraftChanges()" class="fc-action-icon-btn is-cancel" aria-label="${tr('Bekor qilish','Отмена')}" title="${tr('Bekor qilish','Отмена')}"><i data-lucide="x" class="w-5 h-5"></i></button><button onclick="saveDesignSettings()" class="fc-action-icon-btn is-save" ${issues.length?'disabled':''} aria-label="${tr('Saqlash','Сохранить')}" title="${tr('Saqlash','Сохранить')}"><i data-lucide="check" class="w-5 h-5"></i></button></div>`;
     }
+    function renderHomeViewSectionHtml() {
+      const option = (layout, title, note) => `<button type="button" onclick="saveShopHomeView({ layout: '${layout}' })" class="sv-view ${shopHomeView.layout === layout ? 'is-selected' : ''}" aria-pressed="${shopHomeView.layout === layout}"><b>${title}</b><small>${note}</small></button>`;
+      return `<section class="fc-design-section-v2"><div class="fc-design-section-title-v2"><div><b>${tr('Bosh sahifa', 'Главная')}</b><small>${tr('Ko‘rish uchun User rejimiga o‘ting.', 'Чтобы посмотреть, перейдите в режим User.')}</small></div></div>
+        <div class="sv-view-picker">${option('vitrina', tr('Vitrina', 'Витрина'), tr('Jonli, yangi', 'Живая, новая'))}${option('classic', tr('Oddiy', 'Обычная'), tr('Avvalgidek', 'Как раньше'))}</div>
+        ${shopHomeView.layout === 'vitrina' ? `<label class="sv-view-feed"><span>${tr('Lenta rejimi', 'Режим ленты')}</span><input type="checkbox" ${shopHomeView.feed ? 'checked' : ''} onchange="saveShopHomeView({ feed: this.checked })"></label>` : ''}
+      </section>`;
+    }
+    async function saveShopHomeView(change) {
+      const previous = shopHomeView;
+      shopHomeView = { ...previous, ...change };
+      render();
+      try {
+        const result = await callApi('set_home_view', shopHomeView);
+        shopHomeView = result?.homeView || shopHomeView;
+        localStorage.setItem(scopedKey('homeView'), JSON.stringify(shopHomeView));
+        showActionToast(tr('Saqlandi', 'Сохранено'), 'success', 1200);
+      } catch (e) {
+        console.error(e);
+        shopHomeView = previous;
+        showActionToast(tr('Saqlanmadi', 'Не сохранено'), 'error', 1800);
+      }
+      render();
+    }
     function renderDesignSettingsPage(container) {
       const draft = designDraft || { themeId: designSettings.themeId || 'minimal', colors: designSettings.colors || {} };
       const activeColors = designColorsWithDefaults(draft.colors, draft.themeId);
@@ -6196,6 +6226,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const presetOrder = ['minimal','bright','sport','elegant','dark'];
       const body = `<div class="fc-design-page-v2 is-root">
         ${renderDesignPreviewHtml(activeColors)}
+        ${renderHomeViewSectionHtml()}
         <section class="fc-design-section-v2"><div class="fc-design-section-title-v2"><div><b>${tr('Tayyor dizaynlar','Готовые дизайны')}</b><small>${tr("Tayyor uslubni tanlang yoki o'zingiz yarating.", 'Выберите готовый стиль или создайте свой.')}</small></div></div><div class="fc-theme-grid-v2">
           ${presetOrder.map(id=>{const theme=DESIGN_THEMES[id]; return `<button type="button" onclick="pickDesignTheme('${id}')" class="fc-theme-card-v2 ${draft.themeId===id?'is-selected':''}" style="--theme-primary:${theme.colors.primary};--theme-page:${theme.colors.pageBg};--theme-card:${theme.colors.cardBg};--theme-text:${theme.colors.text};--theme-button:${theme.colors.button}"><div class="fc-theme-mini"><div></div><span></span><article><i></i><b></b><em></em></article></div><div class="fc-theme-meta-v2"><b>${theme.label}</b><small>${descriptions[id]}</small></div>${draft.themeId===id?'<span class="fc-theme-selected-v2"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>':''}</button>`}).join('')}
           <button type="button" onclick="startCustomDesign()" class="fc-theme-card-v2 is-custom ${draft.themeId==='custom'?'is-selected':''}" style="--theme-primary:${activeColors.primary};--theme-page:#f3f8ff;--theme-card:#fff;--theme-text:#172033;--theme-button:${activeColors.button}"><div class="fc-theme-custom-icon"><i data-lucide="palette" class="w-7 h-7"></i></div><div class="fc-theme-meta-v2"><b>${tr("O'zim yarataman",'Создать самому')}</b><small>${draft.themeId==='custom'?tr('Mavjud custom dizaynni tahrirlash','Редактировать текущий дизайн'):tr("Ranglar va elementlarni alohida oynada sozlang.", 'Настройте цвета и элементы в отдельном редакторе.')}</small></div>${draft.themeId==='custom'?'<span class="fc-theme-selected-v2"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>':''}</button>
@@ -7444,8 +7475,9 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
     function renderHome(container) {
       const homeFilterActive = isCategoryFilterActive();
+      const vitrina = typeof ShopVitrina !== 'undefined' && ShopVitrina.isActive();
       container.innerHTML = `
-        <div class="space-y-4">
+        <div class="space-y-4 ${vitrina ? ShopVitrina.homeClass() : ''}">
           <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="fc-scroll-top-btn" aria-label="${escapeHtml(tr('Tepaga', 'Наверх'))}" title="${escapeHtml(tr('Tepaga', 'Наверх'))}"><i data-lucide="arrow-up" class="w-4 h-4"></i></button>
           ${(isAdminMode && isUserAnAdmin) ? `<div class="fc-admin-home-launcher"><div><span>${tr('Admin rejimi','Режим администратора')}</span><b>${tr('Boshqaruv markazi','Центр управления')}</b></div><button type="button" onclick="openAdminCommandCenter()"><i data-lucide="layout-dashboard" class="w-4 h-4"></i>${tr('Ochish','Открыть')}</button></div>` : ''}
           <div class="fc-home-sticky-bar space-y-2">
@@ -7460,23 +7492,34 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
               </button>
             </div>
             ${renderActiveFilterChipsHtml()}
-            ${renderFeaturedCategoriesRowHtml()}
+            ${vitrina ? '' : renderFeaturedCategoriesRowHtml()}
           </div>
 
-          ${renderBannerCarouselHtml()}
+          ${vitrina ? ShopVitrina.topHtml() : renderBannerCarouselHtml()}
+          ${vitrina ? ShopVitrina.shelfTitleHtml() : ''}
           <div id="products-grid" class="grid grid-cols-2 gap-3" aria-live="polite"></div>
           ${renderFeaturedCategoryBlocksHtml()}
           ${storefrontFooterHtml()}
         </div>
       `;
-      if (activeBanners.length) initBannerCarousel();
+      if (!vitrina && activeBanners.length) initBannerCarousel();
       handleSearch();
+      if (vitrina) ShopVitrina.mount();
     }
     // Qidiruvni har harfda emas, 300ms kutib bir marta ishlatish (tezlik uchun)
     let searchDebounceTimer = null;
     function handleSearchDebounced() {
       clearTimeout(searchDebounceTimer);
       searchDebounceTimer = setTimeout(handleSearch, 300);
+    }
+
+    // Bosh sahifa javoni: tavsiya etilganlar. Vitrina'da tavsiya yo'q bo'lsa
+    // (yangi do'kon) bo'sh qolmasin — hamma tovardan birinchi 30 tasi.
+    function homeShelfProducts(list) {
+      const featured = list.filter(p => p.isFeatured === true);
+      if (featured.length || typeof ShopVitrina === 'undefined' || !ShopVitrina.isActive()) return applyCategoryFilter(featured);
+      const all = applyCategoryFilter(list);
+      return isCategoryFilterActive() ? all : all.slice(0, 30);
     }
 
     function handleSearch() {
@@ -7487,10 +7530,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       homeSearchQuery = q;
       let filtered = searchProducts(q);
 
-      if (currentTab === 'home' && !q.trim()) {
-        filtered = filtered.filter(p => p.isFeatured === true);
-      }
-      if (currentTab === 'home') filtered = applyCategoryFilter(filtered);
+      if (currentTab === 'home') filtered = q.trim() ? applyCategoryFilter(filtered) : homeShelfProducts(filtered);
 
       currentVisibleProductIds = filtered.map(p => p.id);
 
@@ -8024,9 +8064,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     function categoryFilterResultCount() {
       if (currentTab === 'home') {
-        let base = searchProducts(homeSearchQuery || '');
-        if (!(homeSearchQuery || '').trim()) base = base.filter(p => p.isFeatured === true);
-        return applyCategoryFilter(base).length;
+        const base = searchProducts(homeSearchQuery || '');
+        return ((homeSearchQuery || '').trim() ? applyCategoryFilter(base) : homeShelfProducts(base)).length;
       }
       return applyCategoryFilter(products.filter(p => p.categoryId === adminCatParentId && productVisibleInCurrentMode(p))).length;
     }
@@ -19682,6 +19721,8 @@ if (activePopupModal === 'LOGO_CROP') {
       container.innerHTML = '';
       } finally {
         safeCreateIcons();
+        // Mahsulot sahifasi yoki oyna ochilsa suzuvchi savat/Lenta yashirinadi.
+        if (typeof ShopVitrina !== 'undefined') ShopVitrina.afterRender();
       }
     }
 
@@ -19936,7 +19977,11 @@ if (activePopupModal === 'LOGO_CROP') {
         activeColorName = initial.color;
         activeSizeName = initial.size;
       }
+      // Mijozda mahsulot alohida sahifa: tepadan ochiladi, yopilganda joyiga qaytadi.
+      const asPage = !(isAdminMode && isUserAnAdmin) && !!selectedProductModal;
+      if (asPage && !document.querySelector('.fc-product-detail-page')) productReturnScroll = window.scrollY;
       renderModalContainer();
+      if (asPage) window.scrollTo(0, 0);
       if (browserBridge && !applyingWebRoute && selectedProductModal) browserBridge.navigate(`/product/${encodeURIComponent(id)}`);
       if (activeColorName !== null) requestAnimationFrame(() => scrollProductGalleryToColor(activeColorName));
       // 18-band: faqat mijoz ko'rinishida (admin tahrirlash klikini "ko'rish"
@@ -19944,8 +19989,10 @@ if (activePopupModal === 'LOGO_CROP') {
       if (!(isAdminMode && isUserAnAdmin) && selectedProductModal) recordProductView(id);
     }
     function closeProductDetailPage() {
+      const wasPage = !!document.querySelector('.fc-product-detail-page');
       selectedProductModal = null;
       render();
+      if (wasPage) window.scrollTo(0, productReturnScroll);
       if (browserBridge && !applyingWebRoute) browserBridge.navigate(currentTab === 'categories' ? '/catalog' : '/');
     }
 
@@ -22184,6 +22231,10 @@ if (activePopupModal === 'LOGO_CROP') {
         customCategoryIconMap = new Map((Array.isArray(bootData.customCategoryIcons) ? bootData.customCategoryIcons : []).map((icon) => [String(icon.id || ''), icon]).filter(([id]) => /^[a-z][a-z0-9_]{1,63}$/.test(id)));
         fulfillmentConfig = commerce.normalizeConfig(bootData.fulfillmentConfig, TOP_LEVEL_REGION_IDS);
         designSettings = bootData.designSettings || { themeId: 'minimal', colors: {} };
+        if (bootData.homeView && typeof ShopVitrina !== 'undefined') {
+          shopHomeView = ShopVitrina.normalizeView(bootData.homeView);
+          localStorage.setItem(scopedKey('homeView'), JSON.stringify(shopHomeView));
+        }
         legalDocuments = Array.isArray(bootData.legalDocuments) ? bootData.legalDocuments : [];
         legalConsentRequired = bootData.legalConsentRequired === true;
         applyDesignColors(designSettings.colors, designSettings.themeId);

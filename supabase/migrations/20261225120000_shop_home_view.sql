@@ -1,0 +1,10 @@
+-- Do'kon bosh sahifasi ko'rinishi: jonli "Vitrina" yoki oddiy ko'rinish,
+-- hamda mijoz uchun "Lenta" (bittadan tovar) rejimi.
+alter table public.design_settings
+  add column if not exists home_layout text not null default 'vitrina',
+  add column if not exists home_feed boolean not null default true;
+
+alter table public.design_settings
+  drop constraint if exists design_settings_home_layout_check;
+alter table public.design_settings
+  add constraint design_settings_home_layout_check check (home_layout in ('vitrina', 'classic'));

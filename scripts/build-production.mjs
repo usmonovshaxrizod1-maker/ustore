@@ -38,7 +38,7 @@ ensureDir(dist);
 
 // Legacy Telegram Mini App remains the default root artifact. This mirrors the
 // old build copy-set but is deterministic and does not hand-edit dist.
-for (const name of ['index.html','ustore.css','shop-welcome.css','shop-welcome.js','shop-welcome-art.svg','excel-import.js','config.public.js','config.public.example.js']) {
+for (const name of ['index.html','ustore.css','shop-welcome.css','shop-welcome.js','shop-welcome-art.svg','shop-vitrina.js','shop-vitrina.css','excel-import.js','config.public.js','config.public.example.js']) {
   const src = path.join(root, name); if (fs.existsSync(src)) copyFile(src, path.join(dist, name));
 }
 for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
