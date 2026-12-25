@@ -10,7 +10,7 @@ const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 test('siqilgan Mini App fayllari manbadan eskirib qolmagan (node scripts/build-mini.mjs)', async () => {
   const { MINI_FILES, minifySource } = await import('../scripts/build-mini.mjs');
   for (const [from, to, loader] of MINI_FILES) {
-    assert.equal(read(to), minifySource(read(from), loader), `${to} eskirgan`);
+    assert.equal(read(to).replace(/\r\n/g, '\n'), minifySource(read(from), loader), `${to} eskirgan`);
     assert.match(read('index.html'), new RegExp(`\\./${to.replace(/\./g, '\\.')}\\?v=\\d+`), `${to} sahifaga ulanmagan`);
   }
 });
