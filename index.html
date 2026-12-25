@@ -17,13 +17,15 @@
   <link rel="preconnect" href="https://telegram.org">
   <link rel="preconnect" href="https://unpkg.com">
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <link rel="stylesheet" href="./ustore.css?v=335">
+  <link rel="stylesheet" href="./ustore.min.css?v=341">
   <link rel="stylesheet" href="./shop-welcome.css?v=20261009t1">
-  <link rel="stylesheet" href="./shop-vitrina.css?v=3">
+  <link rel="stylesheet" href="./shop-vitrina.css?v=4">
   <link rel="stylesheet" href="./ustore-motion.css?v=2">
   <link rel="stylesheet" href="./ustore-glass.css?v=1">
   <link rel="stylesheet" href="./ustore-dashboards.css?v=1">
-  <link rel="stylesheet" href="./ustore-zal.css?v=1">
+  <link rel="stylesheet" href="./ustore-zal.css?v=2">
+  <link rel="stylesheet" href="./ustore-premium.css?v=1">
+  <link rel="stylesheet" href="./ustore-admin.css?v=1">
   <script src="./shop-welcome.js?v=20261009t1"></script>
   <script>
     // The web frame authenticates through its parent, never the Telegram SDK.
@@ -33,8 +35,9 @@
       document.write('<script defer src="https://telegram.org/js/telegram-web-app.js"><\/script>');
     }
   </script>
-  <script async src="https://unpkg.com/lucide@latest" onload="window.safeCreateIcons?.()"></script>
-  <script id="ustore-storage-sdk" async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="this.dataset.failed='true'"></script>
+  <!-- Aniq versiya: "@latest" har ochilishda qo'shimcha yo'naltirish (~1 s) qilardi.
+       Supabase SDK faqat rasm/chek yuklashda kerak — sbClient() o'sha payt o'zi yuklaydi. -->
+  <script async src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js" onload="window.safeCreateIcons?.()"></script>
   <!-- PERFORMANCE ROUND 1 (2026-09-03): Leaflet CSS/JS bu yerdan olib
        tashlandi — u faqat admin "Do'kon haqide -> Koordinata -> Xaritadan
        tanlash" tugmasini bosganda kerak, lekin oldin HAR safar ilova
@@ -54,9 +57,12 @@
   <script defer src="./ustore-motion.js?v=1"></script>
   <script defer src="./ustore-glass.js?v=1"></script>
   <script defer src="./ustore-dashboards.js?v=1"></script>
-  <script defer src="./ustore-zal.js?v=1"></script>
-  <script defer src="./shop-vitrina.js?v=5"></script>
-  <script defer src="./ustore-shop-app.js?v=340"></script>
+  <script defer src="./ustore-zal.js?v=2"></script>
+  <script defer src="./shop-vitrina.js?v=6"></script>
+  <script defer src="./ustore-premium.js?v=1"></script>
+  <script defer src="./ustore-admin.js?v=1"></script>
+  <script defer src="./ustore-cutout.js?v=1"></script>
+  <script defer src="./ustore-shop-app.min.js?v=341"></script>
 </head>
 <body class="bg-gray-100 text-gray-800 pb-20 font-sans">
   <!-- First paint: same shared welcome as Web; dismissed after storefront readiness. -->
@@ -187,7 +193,7 @@
         window.USTORE_FRAME_BRIDGE?.appReady?.();
       };
       window.addEventListener('error', (event) => {
-        if (event.target?.id === 'ustore-storage-sdk' || String(event.target?.src || '').includes('unpkg.com/lucide')) return;
+        if (String(event.target?.src || '').includes('supabase-js') || String(event.target?.src || '').includes('unpkg.com/lucide')) return;
         setTimeout(showBootFailure, 0);
       });
       window.addEventListener('unhandledrejection', () => setTimeout(showBootFailure, 0));

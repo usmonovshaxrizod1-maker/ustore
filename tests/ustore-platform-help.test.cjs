@@ -123,12 +123,12 @@ test('storeSupportAttachment mirrors storeSubscriptionReceipt\'s exact validatio
 // Frontend wiring
 // ---------------------------------------------------------------------------
 
-test('4.4 user flow: "Support bilan yozish" always calls loadMySupportTickets() on open (openSupportPage), and starting a new message goes through platform_create_support_ticket with type SUPPORT explicitly (never left to default so a future default change can\'t silently misfile it as a bug report)', () => {
-  assert.match(platformApp, /function openSupportPage\(view = 'new'\) \{[\s\S]*?openPage\('SUPPORT'\);[\s\S]*?loadMySupportTickets\(\);[\s\S]*?\}/);
-  const start = platformApp.indexOf('async function submitNewSupportMessage');
-  const end = platformApp.indexOf('function supportThreadTitle');
-  const block = platformApp.slice(start, end);
-  assert.match(block, /type: 'SUPPORT', message/);
+test('4.4 user flow: "Support bilan yozish" opens one chat window that loads the user\'s own tickets, and a first message creates a ticket with type SUPPORT explicitly (never left to default so a future default change can\'t silently misfile it as a bug report)', () => {
+  assert.match(platformApp, /async function openSupportPage\(view\) \{[\s\S]*?openSupportChat\(\{ showHistory: view === 'history' \}\);/);
+  const start = platformApp.indexOf('function openSupportChat(');
+  const block = platformApp.slice(start, platformApp.indexOf('async function openSupportPage', start));
+  assert.match(block, /await loadMySupportTickets\(\);/);
+  assert.match(block, /callPlatformApi\('platform_create_support_ticket', \{ type: 'SUPPORT', message: text \|\| 'Rasm', attachmentUpload \}\)/);
 });
 
 test('4.5 bug report requires both a title and a description before submitting, and the confirmation screen replaces the form (not stacked on top of it) after a successful send', () => {
@@ -154,10 +154,10 @@ test('Support is now its own ADMIN root tab (Platform 2.0 Bosqich 2 — no longe
   assert.match(block, /callPlatformApi\('platform_admin_list_support_tickets', payload\)/);
 });
 
-test('the admin thread view offers a "close" action only while the ticket is still open (never on an already-CLOSED ticket), and admin replies reuse the exact same send/render functions as the user side — no separate, divergent admin chat implementation', () => {
-  const start = platformApp.indexOf('function renderAdminSupportThreadBody');
-  const end = platformApp.indexOf('async function closeAdminSupportThread');
-  const block = platformApp.slice(start, end);
-  assert.match(block, /ticket && ticket\.status !== 'CLOSED'/);
-  assert.match(block, /\$\{renderSupportThreadBody\(\)\}/, 'must reuse renderSupportThreadBody(), not a parallel admin-only render path');
+test('the admin thread offers a "close" action only while the ticket is still open (never on an already-CLOSED ticket), and admin replies use the same chat window as the user side — no separate, divergent admin chat implementation', () => {
+  assert.match(platformApp, /const actions = asAdmin\n?\r?\s*\? \(closed \? \[\] : \[\{ label: 'Murojaatni yopish'/);
+  const start = platformApp.indexOf('async function openAdminSupportThread(');
+  const block = platformApp.slice(start, platformApp.indexOf('\n  }', start) + 4);
+  assert.match(block, /openSupportChat\(\{/);
+  assert.match(block, /asAdmin: true, closed: ticket\?\.status === 'CLOSED'/);
 });

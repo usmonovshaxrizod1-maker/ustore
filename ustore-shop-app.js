@@ -360,26 +360,19 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     // ishga tushishiga umuman aloqasi yo'q. Endi CDN yiqilsa ham ilova
     // to'liq ishlaydi, faqat o'sha ikki yuklash amali xato beradi (ikkalasi ham
     // allaqachon try/catch bilan o'ralgan va o'z zaxira yo'liga ega).
+    const SUPABASE_SDK_URL = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js';
     let _sbClient = null;
     let sbClientPromise = null;
     async function sbClient() {
       if (_sbClient) return _sbClient;
       if (!window.supabase?.createClient) {
-        if (!sbClientPromise) sbClientPromise = new Promise((resolve, reject) => {
-          const script = document.getElementById('ustore-storage-sdk');
-          if (!script || script.dataset.failed === 'true') { reject(new Error('supabase_sdk_unavailable')); return; }
-          const finish = (error) => {
-            clearTimeout(timer);
-            script.removeEventListener('load', loaded);
-            script.removeEventListener('error', failed);
-            error ? reject(error) : resolve();
-          };
-          const loaded = () => finish(window.supabase?.createClient ? null : new Error('supabase_sdk_unavailable'));
-          const failed = () => finish(new Error('supabase_sdk_unavailable'));
-          const timer = setTimeout(failed, 15000);
-          script.addEventListener('load', loaded, { once: true });
-          script.addEventListener('error', failed, { once: true });
-        }).catch(error => { sbClientPromise = null; throw error; });
+        if (!sbClientPromise) sbClientPromise = ensureScript(SUPABASE_SDK_URL).then(() => {
+          if (!window.supabase?.createClient) throw new Error('supabase_sdk_unavailable');
+        }).catch(error => {
+          sbClientPromise = null;
+          document.querySelector(`script[data-src="${SUPABASE_SDK_URL}"]`)?.remove();
+          throw new Error('supabase_sdk_unavailable', { cause: error });
+        });
         await sbClientPromise;
       }
       _sbClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
@@ -1641,6 +1634,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     let selectedUserModal = null;
     let usersSummary = [];
     let shopLogoUrl = null;
+    let shopLogoSquareUrl = null; // kichik joylar uchun kvadrat logo
     // POLISH ROUND (task 2, wordmark): 'IMAGE' (mavjud xulq, shopLogoUrl
     // ishlatiladi) yoki 'WORDMARK' (shopLogoWordmark={presetId,text}dan
     // CSS orqali LIVE render qilinadi, rasterizatsiya YO'Q).
@@ -1712,6 +1706,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     let designSettings = { themeId: 'minimal', colors: {} };
     // Bosh sahifa ko'rinishi: jonli "Vitrina" (shop-vitrina.js) yoki oddiy.
     let shopHomeView = readStoredObject(scopedKey('homeView'), { layout: 'vitrina', feed: true, nav: 'wave' });
+    let shopStyle = readStoredObject(scopedKey('shopStyle'), { preset: 'general', card: 'classic', category: 'mosaic', motion: 'full' });
     let designDraft = null;
     let designPreviewMode = 'HOME'; // HOME | PRODUCT | CART
     let designCustomEditorOpen = false;
@@ -3094,14 +3089,21 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
               ${m.attachment?.url ? `<button type="button" class="fc-chat-image" onclick="openSupportImageViewer('${escapeHtml(m.attachment.url)}')"><img src="${escapeHtml(m.attachment.url)}" alt="${escapeHtml(m.attachment.name||tr('Biriktirilgan rasm','Прикреплённое изображение'))}" loading="lazy" referrerpolicy="no-referrer"></button>` : ''}
               ${m.body ? `<div class="fc-chat-text">${escapeHtml(m.body)}</div>` : ''}
               <div class="fc-chat-meta">
-                <span class="fc-chat-time">${isPending ? `<span class="fc-chat-pending-dot" aria-label="${tr('Yuborilmoqda','Отправка')}"></span>` : isFailed ? `<span class="fc-chat-error"><i data-lucide="circle-alert" class="w-3.5 h-3.5"></i>${tr('Yuborilmadi', 'Не отправлено')}</span>` : new Date(m.createdAt).toLocaleString()}</span>
+                <span class="fc-chat-time">${isPending ? `<span class="fc-chat-pending-dot" aria-label="${tr('Yuborilmoqda','Отправка')}"></span>` : isFailed ? `<span class="fc-chat-error"><i data-lucide="circle-alert" class="w-3.5 h-3.5"></i>${tr('Yuborilmadi', 'Не отправлено')}</span>` : supportTimeLabel(m.createdAt)}</span>
                 ${mine && !isPending && !isFailed ? `<span class="fc-chat-ticks ${m.readAt ? 'is-read' : ''}">${ICON_CHECK}${m.readAt ? ICON_CHECK : ''}</span>` : ''}
               </div>
               ${isFailed ? `<button type="button" class="fc-chat-retry-btn" onclick="retrySupportMessage('${m.id}')"><i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>${tr('Qayta yuborish', 'Отправить снова')}</button>` : ''}
-              ${(!isPending && !isFailed) ? `<span class="fc-chat-reply-btn" onclick="setSupportReplyTarget(${m.id})">↩ ${tr('Javob','Ответ')}</span>` : ''}
+              ${(!isPending && !isFailed) ? `<span class="fc-chat-reply-btn" role="button" title="${tr('Javob','Ответ')}" aria-label="${tr('Javob','Ответ')}" onclick="setSupportReplyTarget(${m.id})"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8 5 13l5 5"/><path d="M5 13h9a5 5 0 0 0 5-5V6"/></svg></span>` : ''}
             </div>
           </div>`;
       }).join('');
+    }
+    // Bugungi xabarda faqat soat, eskisida kun va soat.
+    function supportTimeLabel(value) {
+      const date = new Date(value);
+      const pad = (n) => String(n).padStart(2, '0');
+      const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      return date.toDateString() === new Date().toDateString() ? time : `${pad(date.getDate())}.${pad(date.getMonth() + 1)} ${time}`;
     }
     function renderSupportReplyBarHtml() {
       if (!supportReplyTarget) return '';
@@ -4502,6 +4504,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       lastRenderedUiKey = currentShopUiKey();
       if (preserveSnapshot && lastRenderedUiKey === uiKeyBeforeRender) restoreShopRenderState(preserveSnapshot);
       if (typeof ShopVitrina !== 'undefined') ShopVitrina.afterRender();
+      window.UAdmin?.sync();
+      window.UPremium?.afterRender();
       applyShopMotion();
       if (authReady) {
         const welcome = document.getElementById('ustore-shop-welcome');
@@ -5804,7 +5808,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
           ${openTicket ? `
             <div class="flex items-center justify-between border-b pb-2">
               <h3 class="font-bold text-sm text-gray-900">${openTicket.orderId ? `#${openTicket.orderId}` : tr('Murojaat', 'Обращение')}</h3>
-              <span class="fc-badge ${openTicket.status === 'CLOSED' ? 'fc-badge-muted' : (openTicket.status === 'OPEN' ? 'fc-badge-warning' : 'fc-badge-success')}">${openTicket.status === 'CLOSED' ? tr('Tugallangan', 'Завершено') : (openTicket.status === 'OPEN' ? tr('Yangi', 'Новое') : tr('Javob berilgan', 'Отвечено'))}</span>
+              <span class="uc-chat-side"><span class="fc-badge ${openTicket.status === 'CLOSED' ? 'fc-badge-muted' : (openTicket.status === 'OPEN' ? 'fc-badge-warning' : 'fc-badge-success')}">${openTicket.status === 'CLOSED' ? tr('Tugallangan', 'Завершено') : (openTicket.status === 'OPEN' ? tr('Yangi', 'Новое') : tr('Javob berilgan', 'Отвечено'))}</span>${openTicket.status !== 'CLOSED' ? `<button type="button" onclick="closeSupportTicket(${openTicket.id})" class="uc-chat-end">${tr('Tugatish', 'Завершить')}</button>` : ''}</span>
             </div>
             <div class="fc-chat-thread-wrap">
               <div id="support-thread-list" class="fc-chat-thread-list">
@@ -5815,14 +5819,13 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
             ${openTicket.status !== 'CLOSED' ? `
               ${renderSupportReplyBarHtml()}
               ${supportComposerHtml('sup-chat-message',tr('Xabar yozing...', 'Напишите сообщение...'),'submitSupportComposer')}
-              <button onclick="closeSupportTicket(${openTicket.id})" class="fc-btn fc-btn-secondary w-full">${tr('Tugatish', 'Завершить')}</button>
             ` : `<p class="text-center text-gray-400 py-2">${tr('Bu murojaat tugallangan.', 'Это обращение завершено.')}</p>`}
           ` : `
             ${supportTicketOrderId ? `<p class="text-[10px] text-gray-500">${tr('Buyurtma', 'Заказ')} #${supportTicketOrderId} ${tr('bo‘yicha murojaat', 'по этому заказу')}</p>` : ''}
             <div>
               <label class="font-bold text-gray-600">${tr('Murojaatingiz', 'Ваше обращение')}</label>
               ${supportPendingFirstMessage ? `<div id="support-thread-list" class="fc-chat-thread-list fc-support-first-message">${renderSupportThreadHtml([supportPendingFirstMessage], false)}</div>` : ''}
-              ${supportComposerHtml('sup-message',tr('Savolingiz yoki muammoingizni yozing...', 'Опишите ваш вопрос или проблему...'),'submitSupportComposer')}
+              ${supportComposerHtml('sup-message',tr('Savolingizni yozing...', 'Напишите вопрос...'),'submitSupportComposer')}
             </div>
             ${supportTicketsLoading ? `<p class="text-center text-gray-400 py-2">${tr('Yuklanmoqda...', 'Загрузка...')}</p>` : ''}
             ${(!supportTicketsLoading && !supportTickets.length && !supportPendingFirstMessage) ? `
@@ -6152,7 +6155,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function renderSettingsPage(container) {
       const rows = [
         { icon:'store', title:tr("Do'kon ma'lumotlari",'Информация о магазине'), subtitle:tr('Nomi, manzil, xarita va aloqa ma’lumotlari','Название, адрес, карта и контакты'), onclick:'openShopInfoModal()' },
-        { icon:'pause-circle', title:tr('Buyurtmalarni qabul qilish','Приём заказов'), subtitle:tr('Vaqtincha to‘xtatish va mijozga izoh','Пауза и комментарий для клиента'), status:ordersPaused?tr('To‘xtatilgan','Пауза'):tr('Faol','Активно'), onclick:'openOrderPauseSettingsPage()' },
+        { icon:'pause-circle', title:tr('Buyurtmalarni qabul qilish','Приём заказов'), subtitle:tr('Vaqtincha to‘xtatish va mijozga izoh','Пауза и комментарий для клиента'), status:ordersPaused?`<span data-off>${tr('To‘xtatilgan','Пауза')}</span>`:tr('Faol','Активно'), onclick:'openOrderPauseSettingsPage()' },
         { icon:'truck', title:tr('Yetkazib berish parametrlari','Параметры доставки'), subtitle:tr('Bepul, aniq narx, taksi va pochta','Бесплатно, фиксированно, такси и почта'), onclick:'openDeliverySettingsPage()' },
         { icon:'credit-card', title:tr("To'lov parametrlari",'Параметры оплаты'), subtitle:tr('Naqd, karta, ekvayring va QR','Наличные, карта, эквайринг и QR'), onclick:'openPaymentSettingsPage()' },
         { icon:'rotate-ccw', title:tr('Qaytarish va bekor qilish','Возврат и отмена'), subtitle:tr('Bekor qilish va qaytarish qoidalari','Правила отмены и возврата'), onclick:'openOrderPolicySettingsPage()' },
@@ -6283,20 +6286,79 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       return `<div class="fc-design-footer-v2 fc-icon-action-bar ${designDraftIsDirty() ? '' : 'hidden'}"><button onclick="cancelDesignDraftChanges()" class="fc-action-icon-btn is-cancel" aria-label="${tr('Bekor qilish','Отмена')}" title="${tr('Bekor qilish','Отмена')}"><i data-lucide="x" class="w-5 h-5"></i></button><button onclick="saveDesignSettings()" class="fc-action-icon-btn is-save" ${issues.length?'disabled':''} aria-label="${tr('Saqlash','Сохранить')}" title="${tr('Saqlash','Сохранить')}"><i data-lucide="check" class="w-5 h-5"></i></button></div>`;
     }
     function renderHomeViewSectionHtml() {
-      const option = (layout, title, note) => `<button type="button" onclick="saveShopHomeView({ layout: '${layout}' })" class="sv-view ${shopHomeView.layout === layout ? 'is-selected' : ''}" aria-pressed="${shopHomeView.layout === layout}"><b>${title}</b><small>${note}</small></button>`;
+      const view = window.UAdmin?.designState().homeView || shopHomeView;
+      const option = (layout, title, note) => `<button type="button" onclick="saveShopHomeView({ layout: '${layout}' })" class="sv-view ${view.layout === layout ? 'is-selected' : ''}" aria-pressed="${view.layout === layout}"><b>${title}</b><small>${note}</small></button>`;
       return `<section class="fc-design-section-v2"><div class="fc-design-section-title-v2"><div><b>${tr('Bosh sahifa', 'Главная')}</b><small>${tr('Ko‘rish uchun User rejimiga o‘ting.', 'Чтобы посмотреть, перейдите в режим User.')}</small></div></div>
         <div class="sv-view-picker">${option('vitrina', tr('Vitrina', 'Витрина'), tr('Jonli, yangi', 'Живая, новая'))}${option('classic', tr('Oddiy', 'Обычная'), tr('Avvalgidek', 'Как раньше'))}</div>
-        ${shopHomeView.layout === 'vitrina' ? `<label class="sv-view-feed"><span>${tr('Lenta rejimi', 'Режим ленты')}</span><input type="checkbox" ${shopHomeView.feed ? 'checked' : ''} onchange="saveShopHomeView({ feed: this.checked })"></label>` : ''}
+        ${view.layout === 'vitrina' ? `<label class="sv-view-feed"><span>${tr('Lenta rejimi', 'Режим ленты')}</span><input type="checkbox" ${view.feed ? 'checked' : ''} onchange="saveShopHomeView({ feed: this.checked })"></label>` : ''}
       </section>${renderNavStyleSectionHtml()}`;
     }
+    // Ko'rinish variantlari: do'kon turi, tovar kartasi, kataloglar, harakat.
+    function renderShopStyleSectionsHtml() {
+      const current = window.UAdmin?.designState().style || shopStyle;
+      const section = (key, icon, title, options) => `<section class="fc-design-section uc-pick">
+        <div class="fc-design-section-head"><div><p class="fc-design-kicker">${title}</p></div></div>
+        <div class="uc-pick-row">${options.map(([value, label, art]) => {
+          const on = (current[key] || options[0][0]) === value;
+          return `<button type="button" onclick="setShopStyle('${key}','${value}')" aria-pressed="${on}" class="uc-pick-item${on ? ' is-on' : ''}"><span class="uc-pick-art is-${key}-${value}">${art}</span><b>${label}</b></button>`;
+        }).join('')}</div>
+      </section>`;
+      const img = (name) => `<img src="./assets/art/${name}.webp" alt="" loading="lazy">`;
+      const blocks = (count) => '<i></i>'.repeat(count);
+      return [
+        section('preset', 'store', tr("Do'kon turi", 'Тип магазина'), [
+          ['general', tr('Umumiy', 'Общий'), img('store')],
+          ['sport', tr('Sport', 'Спорт'), img('prop-dumbbell')],
+          ['fashion', tr('Kiyim', 'Одежда'), img('prop-tshirt')],
+          ['flowers', tr('Gullar', 'Цветы'), img('prop-bouquet')],
+          ['kids', tr('Bolalar', 'Детский'), img('prop-teddy')],
+        ]),
+        section('card', 'square', tr('Tovar kartasi', 'Карточка товара'), [
+          ['classic', tr('Oddiy', 'Классика'), blocks(3)],
+          ['glass', tr('Shisha', 'Стекло'), blocks(3)],
+          ['minimal', tr('Yengil', 'Лёгкая'), blocks(3)],
+        ]),
+        section('category', 'layout-grid', tr('Kataloglar', 'Категории'), [
+          ['mosaic', tr('Plitka', 'Плитка'), blocks(5)],
+          ['circles', tr('Doira', 'Круги'), blocks(4)],
+          ['list', tr("Ro'yxat", 'Список'), blocks(3)],
+        ]),
+        section('motion', 'sparkles', tr('Animatsiya', 'Анимация'), [
+          ['full', tr('Jonli', 'Живая'), img('gift')],
+          ['calm', tr('Sokin', 'Спокойная'), img('check')],
+        ]),
+      ].join('');
+    }
+
+    async function setShopStyle(key, value) {
+      try {
+        if (window.UAdmin) await window.UAdmin.saveDraft({ style: { [key]: value } });
+        else shopStyle = { ...shopStyle, [key]: value };
+      } catch (e) {
+        console.error(e);
+        showActionToast(tr('Saqlanmadi', 'Не сохранено'), 'error', 1800);
+      }
+      render();
+    }
+
     function renderNavStyleSectionHtml() {
-      const current = shopHomeView.nav || 'wave';
+      const current = (window.UAdmin?.designState().homeView || shopHomeView).nav || 'wave';
       const names = { wave: tr('To‘lqin', 'Волна'), lamp: tr('Nur', 'Луч'), notch: tr('Chuqurcha', 'Выемка'), drop: tr('Tomchi', 'Капля'), classic: tr('Oddiy', 'Обычное') };
       return `<section class="fc-design-section-v2"><div class="fc-design-section-title-v2"><div><b>${tr('Pastki menyu', 'Нижнее меню')}</b><small>${tr('Bosing — pastda darhol ko‘rinadi.', 'Нажмите — сразу видно внизу.')}</small></div></div>
         <div class="sv-nav-picker">${Object.entries(names).map(([style, name]) => `<button type="button" onclick="saveShopHomeView({ nav: '${style}' })" class="sv-navstyle is-${style} ${current === style ? 'is-selected' : ''}" aria-pressed="${current === style}"><span aria-hidden="true"><i></i><i></i><i></i></span><b>${name}</b></button>`).join('')}</div>
       </section>`;
     }
     async function saveShopHomeView(change) {
+      if (window.UAdmin) {
+        try {
+          await window.UAdmin.saveDraft({ homeView: change });
+        } catch (e) {
+          console.error(e);
+          showActionToast(tr('Saqlanmadi', 'Не сохранено'), 'error', 1800);
+        }
+        render();
+        return;
+      }
       const previous = shopHomeView;
       shopHomeView = { ...previous, ...change };
       render();
@@ -6321,8 +6383,10 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       };
       const presetOrder = ['minimal','bright','sport','elegant','dark'];
       const body = `<div class="fc-design-page-v2 is-root">
+        ${window.UAdmin?.draftBarHtml() || ''}
         ${renderDesignPreviewHtml(activeColors)}
         ${renderHomeViewSectionHtml()}
+        ${renderShopStyleSectionsHtml()}
         <section class="fc-design-section-v2"><div class="fc-design-section-title-v2"><div><b>${tr('Tayyor dizaynlar','Готовые дизайны')}</b><small>${tr("Tayyor uslubni tanlang yoki o'zingiz yarating.", 'Выберите готовый стиль или создайте свой.')}</small></div></div><div class="fc-theme-grid-v2">
           ${presetOrder.map(id=>{const theme=DESIGN_THEMES[id]; return `<button type="button" onclick="pickDesignTheme('${id}')" class="fc-theme-card-v2 ${draft.themeId===id?'is-selected':''}" style="--theme-primary:${theme.colors.primary};--theme-page:${theme.colors.pageBg};--theme-card:${theme.colors.cardBg};--theme-text:${theme.colors.text};--theme-button:${theme.colors.button}"><div class="fc-theme-mini"><div></div><span></span><article><i></i><b></b><em></em></article></div><div class="fc-theme-meta-v2"><b>${theme.label}</b><small>${descriptions[id]}</small></div>${draft.themeId===id?'<span class="fc-theme-selected-v2"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>':''}</button>`}).join('')}
           <button type="button" onclick="startCustomDesign()" class="fc-theme-card-v2 is-custom ${draft.themeId==='custom'?'is-selected':''}" style="--theme-primary:${activeColors.primary};--theme-page:#f3f8ff;--theme-card:#fff;--theme-text:#172033;--theme-button:${activeColors.button}"><div class="fc-theme-custom-icon"><i data-lucide="palette" class="w-7 h-7"></i></div><div class="fc-theme-meta-v2"><b>${tr("O'zim yarataman",'Создать самому')}</b><small>${draft.themeId==='custom'?tr('Mavjud custom dizaynni tahrirlash','Редактировать текущий дизайн'):tr("Ranglar va elementlarni alohida oynada sozlang.", 'Настройте цвета и элементы в отдельном редакторе.')}</small></div>${draft.themeId==='custom'?'<span class="fc-theme-selected-v2"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>':''}</button>
@@ -7305,9 +7369,10 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     function renderAdminCommandCenterOverlay() {
       let root = document.getElementById('fc-admin-command-center-root');
-      const wasAlreadyOpen = !!root;
+      const inline = !!root?.classList.contains('uc-dash-inline');
+      const wasAlreadyOpen = !!root && root.childElementCount > 0;
       const previousScrollTop = root?.querySelector('.fc-command-scroll')?.scrollTop || 0;
-      if (!adminCommandCenterOpen || !(isAdminMode && isUserAnAdmin)) { if (root) root.remove(); return; }
+      if ((!inline && !adminCommandCenterOpen) || !(isAdminMode && isUserAnAdmin)) { if (root) root.remove(); return; }
       if (!root) { root = document.createElement('div'); root.id='fc-admin-command-center-root'; document.body.appendChild(root); }
       root.toggleAttribute('data-refreshing', wasAlreadyOpen);
       const c = adminActionCenter || {};
@@ -7423,13 +7488,15 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
     function openAdminCommandCenter(auto=false) {
       if (!(isAdminMode && isUserAnAdmin)) return;
+      // Yangi admin ish joyida boshqaruv markazi bosh sahifaning o'zi.
+      if (window.UAdmin) { if (!auto && (currentTab !== 'home' || activePage)) switchTab('home'); return; }
       if (auto && adminCommandCenterWasAutoShownToday()) return;
       if (auto) markAdminCommandCenterAutoShownToday();
       adminCommandCenterOpen=true;
       renderAdminCommandCenterOverlay();
       void loadAdminCommandCenterData(false);
     }
-    function closeAdminCommandCenter() { adminCommandCenterOpen=false; const root=document.getElementById('fc-admin-command-center-root'); if(root) root.remove(); }
+    function closeAdminCommandCenter() { adminCommandCenterOpen=false; const root=document.getElementById('fc-admin-command-center-root'); if(root && !root.classList.contains('uc-dash-inline')) root.remove(); }
     function adminCommandCenterOpenAdminPanel() { closeAdminCommandCenter(); }
     function adminCommandCenterOpenStorefront() { closeAdminCommandCenter(); if (isAdminMode) toggleAdminRole(); }
     document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && adminCommandCenterOpen) closeAdminCommandCenter(); });
@@ -7613,6 +7680,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();safeCreateIcons();
     }
     function renderHome(container) {
+      if (window.UAdmin?.isOn()) return window.UAdmin.renderHome(container);
       const homeFilterActive = isCategoryFilterActive();
       const vitrina = typeof ShopVitrina !== 'undefined' && ShopVitrina.isActive();
       container.innerHTML = `
@@ -8051,14 +8119,14 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
           </div>
 
           <!-- SUBCATEGORIES LIST -->
-          <div class="space-y-2 fc-category-responsive-grid" data-count-band="${subCats.length<=4?'few':subCats.length<=8?'medium':'many'}" data-catalog-drag-list="category">
+          <div class="space-y-2 fc-category-responsive-grid${isAdminMode && isUserAnAdmin ? '' : ' uc-cat-cards'}" data-count-band="${subCats.length<=4?'few':subCats.length<=8?'medium':'many'}" data-catalog-drag-list="category">
             ${subCats.map((sub, subIdx) => `
               <div data-category-row-id="${sub.id}" onclick="handleCategoryRowClick('${sub.id}', event)" onpointerdown="startCategoryLongPress('${sub.id}', event)" onpointerup="cancelCatalogLongPress()" onpointercancel="cancelCatalogLongPress()" onpointerleave="cancelCatalogLongPress()" class="ustore-cat-row fc-image-card p-3.5 rounded-2xl border ${bulkCategorySelectMode && bulkSelectedCategoryIds.has(String(sub.id)) ? 'ustore-selected-card border-blue-500' : 'border-gray-100'} flex items-center justify-between shadow-sm cursor-pointer">
                 <div class="flex items-center space-x-3">
                   <span class="fc-category-icon-frame${categoryVisualShellClass(sub)}">${categoryIconMarkup(sub)}</span>
                   <div>
                     <h5 class="font-bold text-sm text-gray-800">${escapeHtml(categoryName(sub))}</h5>
-                    <p class="text-[10px] text-gray-400">${categories.filter(c => c.parentId === sub.id).length} ${tr('katalog','кат.')} | ${recursiveProductCounts.get(String(sub.id)) || 0} ${tr('tovar','тов.')}</p>
+                    <p class="text-[10px] text-gray-400">${[categories.filter(c => c.parentId === sub.id).length ? `${categories.filter(c => c.parentId === sub.id).length} ${tr('katalog','кат.')}` : '', `${recursiveProductCounts.get(String(sub.id)) || 0} ${tr('tovar','тов.')}`].filter(Boolean).join(' · ')}</p>
                   </div>
                 </div>
                 <div class="flex items-center space-x-1">
@@ -8371,7 +8439,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const bundleRowsHtml = bundleItems.length ? `
         <div class="bg-white rounded-2xl p-4 shadow-sm divide-y">
           ${bundleItems.map(b => `
-            <div class="py-3 flex items-center justify-between gap-2">
+            <div class="py-3 flex items-center justify-between gap-2 uc-cart-row" data-bundle-key="${escapeHtml(b.bundleId)}">
               <div class="flex items-center gap-2.5 min-w-0">
                 ${b.coverImageUrl ? `<img src="${escapeHtml(b.coverImageUrl)}" class="w-12 h-12 object-contain bg-gray-50 rounded-lg flex-shrink-0 p-0.5" loading="lazy">` : `<div class="w-12 h-12 rounded-lg bg-gray-50 flex items-center justify-center flex-shrink-0"><i data-lucide="package" class="w-5 h-5 text-gray-300"></i></div>`}
                 <div class="min-w-0">
@@ -8391,8 +8459,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
       if (items.length === 0 && bundleItems.length === 0) {
         container.innerHTML = `
-          <div class="text-center py-12 bg-white rounded-2xl p-6 shadow-sm">
-            <i data-lucide="shopping-bag" class="w-12 h-12 text-gray-300 mx-auto mb-3"></i>
+          <div class="text-center py-12 bg-white rounded-2xl p-6 shadow-sm uc-empty">
+            <img class="uc-empty-art" src="./assets/art/bag.webp" alt="" width="132" height="132">
             <h3 class="font-bold text-gray-700">${t('cart_empty')}</h3>
             <button onclick="switchTab('home')" class="mt-4 bg-blue-600 text-white text-xs font-bold px-5 py-2.5 rounded-xl">${t('shop_now')}</button>
           </div>
@@ -8400,15 +8468,26 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         return;
       }
 
+      // Bepul yetkazishgacha qolgan summa — yuk mashinasi yo'li.
+      const freeDelivery = fulfillmentConfig?.delivery?.free;
+      const freeMin = freeDelivery?.enabled !== false && freeDelivery?.minimumEnabled ? Number(freeDelivery.minimumSubtotal) || 0 : 0;
+      const freeLeft = Math.max(0, freeMin - payableTotal);
+      const truckHtml = freeMin > 0 ? `<div class="uc-truck${payableTotal > freeMin ? ' is-done' : ''}" data-percent="${Math.min(100, (payableTotal / freeMin) * 100).toFixed(1)}">
+          <p>${payableTotal > freeMin ? tr('Yetkazib berish bepul!','Доставка бесплатная!') : `${tr('Bepul yetkazishgacha','До бесплатной доставки')}: ${money(freeLeft)}`}</p>
+          <div class="uc-truck-road"><span class="uc-truck-fill"></span><img class="uc-truck-car" src="./assets/art/truck.webp" alt=""></div>
+        </div>` : '';
+
       container.innerHTML = `
-        <div class="space-y-4 pb-64">
+        <div class="uc-cart">
+        <div class="space-y-4 pb-64 uc-cart-main">
           <div class="fc-cart-title-row"><h2 class="text-lg font-bold">${t('cart_title')}</h2><button type="button" onclick="clearCartWithConfirm()" class="fc-cart-clear-btn"><i data-lucide="trash-2" class="w-4 h-4"></i><span>${tr('Savatchani tozalash','Очистить корзину')}</span></button></div>
+          ${truckHtml}
           ${bundleRowsHtml}
           ${items.length ? `<div class="bg-white rounded-2xl p-4 shadow-sm divide-y">
             ${items.map(item => {
               const available = productVariants(item).length ? variantQty(item, item.size, item.color) : item.stock;
               return `
-              <div class="py-3 flex items-center justify-between gap-2">
+              <div class="py-3 flex items-center justify-between gap-2 uc-cart-row" data-cart-key="${escapeHtml(item.key)}">
                 <div class="flex items-center gap-2.5 min-w-0">
                   <img referrerpolicy="no-referrer" src="${escapeHtml(item.img || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-12 h-12 object-contain bg-gray-50 rounded-lg flex-shrink-0 p-0.5" loading="lazy">
                   <div class="min-w-0">
@@ -8441,7 +8520,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
           ${renderPromoSectionHtml()}
         </div>
 
-        <div class="fixed left-0 right-0 z-30 px-4" style="bottom:calc(4.25rem + env(safe-area-inset-bottom))">
+        <div class="fixed left-0 right-0 z-30 px-4 uc-cart-side" style="bottom:calc(4.25rem + env(safe-area-inset-bottom))">
           <div class="bg-white rounded-2xl p-4 shadow-xl border space-y-3 max-w-md mx-auto">
             ${cartDiscountLoadingKey ? `<div class="fc-cart-discount-loading"><i></i>${tr('Chegirmalar hisoblanmoqda…', 'Рассчитываем скидки…')}</div>` : ''}
             ${allTiers.length ? `<div class="fc-cart-tier-progress">
@@ -8463,6 +8542,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
               ${ICON_CHECK} ${t('place_order')}
             </button>
           </div>
+        </div>
         </div>
       `;
       loadCartDiscountPreview();
@@ -9707,6 +9787,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         localStorage.setItem(scopedKey('guestTrackingCode'), guestTrackingCode);
       }
       selectedProductModal = null; activePopupModal = 'ORDER_SUCCESS';
+      window.UPremium?.orderPlaced(orderSuccessState.order);
       renderModalContainer();
       requestAnimationFrame(() => document.querySelector('.fc-checkout-dialog button')?.focus());
     }
@@ -11643,12 +11724,14 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function designDraftIsDirty() {
       if (!designDraft) return false;
       const a = designDraftNormalized();
-      const b = { themeId: designSettings.themeId || 'minimal', colors: designColorsWithDefaults(designSettings.colors, designSettings.themeId) };
+      const saved = window.UAdmin?.designState() || designSettings;
+      const b = { themeId: saved.themeId || 'minimal', colors: designColorsWithDefaults(saved.colors, saved.themeId) };
       return JSON.stringify(a) !== JSON.stringify(b);
     }
     function openDesignSettings() {
       if (!isUserAnAdmin || !isAdminMode) return;
-      designDraft = { themeId: designSettings.themeId, colors: { ...designSettings.colors } };
+      const saved = window.UAdmin?.designState() || designSettings;
+      designDraft = { themeId: saved.themeId, colors: { ...saved.colors } };
       designPreviewMode = 'HOME'; designAdvancedOpen = false; designHighlightKey = ''; designCustomEditorOpen = false;
       openPage('DESIGN_SETTINGS');
     }
@@ -11733,6 +11816,12 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         return;
       }
       try {
+        if (window.UAdmin) {
+          await window.UAdmin.saveDraft({ themeId: designDraft.themeId, colors: designColorsWithDefaults(designDraft.colors, designDraft.themeId) });
+          render();
+          showActionToast(tr('Qoralama saqlandi — tayyor bo‘lsa do‘konga yuboring', 'Черновик сохранён — опубликуйте, когда будет готово'), 'success', 2000);
+          return;
+        }
         const result = await callApi('set_design_settings', { themeId: designDraft.themeId, colors: designColorsWithDefaults(designDraft.colors, designDraft.themeId) });
         const savedTheme = result?.designSettings || { themeId: designDraft.themeId, colors: designDraft.colors };
         designSettings = { themeId: savedTheme.themeId || designDraft.themeId || 'custom', colors: designColorsWithDefaults(savedTheme.colors || designDraft.colors, savedTheme.themeId || designDraft.themeId) };
@@ -16512,7 +16601,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       if (browserBridge && !browserBridge.authenticated) {
         const telegramTarget = `/signin?${new URLSearchParams({ next: guestAuthReturnTo, method: 'telegram' })}`;
         const passwordTarget = `/signin?${new URLSearchParams({ next: guestAuthReturnTo, method: 'password' })}`;
-        container.innerHTML = `<div class="fc-guest-profile-shell space-y-4"><section class="fc-profile-card fc-guest-profile-card"><div class="fc-profile-avatar"><i data-lucide="user-round" class="w-7 h-7"></i></div><div class="fc-profile-copy"><div class="fc-profile-eyebrow">${tr('Profil','Профиль')}</div><h2>${tr('Profilga kirish','Войти в профиль')}</h2><p class="fc-profile-phone">${tr('Buyurtmalar, sevimlilar va shaxsiy ma’lumotlaringiz uchun tizimga kiring.','Войдите, чтобы открыть заказы, избранное и личные данные.')}</p></div></section><section class="fc-profile-menu fc-guest-auth-actions"><button type="button" onclick="browserBridge.navigate('${escapeHtml(telegramTarget)}')" class="fc-profile-menu-row"><span class="fc-profile-menu-icon"><i data-lucide="send"></i></span><span class="fc-profile-menu-copy"><span class="fc-profile-menu-title">${tr('Telegram orqali kirish','Войти через Telegram')}</span></span><i data-lucide="chevron-right" class="fc-profile-menu-chevron"></i></button><button type="button" onclick="browserBridge.navigate('${escapeHtml(passwordTarget)}')" class="fc-profile-menu-row"><span class="fc-profile-menu-icon"><i data-lucide="key-round"></i></span><span class="fc-profile-menu-copy"><span class="fc-profile-menu-title">${tr('Login va parol bilan kirish','Войти по логину и паролю')}</span></span><i data-lucide="chevron-right" class="fc-profile-menu-chevron"></i></button></section></div>`;
+        const googleTarget = `/signin?${new URLSearchParams({ next: guestAuthReturnTo, method: 'google' })}`;
+        container.innerHTML = `<div class="fc-guest-profile-shell space-y-4"><section class="fc-profile-card fc-guest-profile-card"><div class="fc-profile-avatar"><i data-lucide="user-round" class="w-7 h-7"></i></div><div class="fc-profile-copy"><div class="fc-profile-eyebrow">${tr('Profil','Профиль')}</div><h2>${tr('Profilga kirish','Войти в профиль')}</h2><p class="fc-profile-phone">${tr('Buyurtmalar, sevimlilar va shaxsiy ma’lumotlaringiz uchun tizimga kiring.','Войдите, чтобы открыть заказы, избранное и личные данные.')}</p></div></section><section class="fc-profile-menu fc-guest-auth-actions"><button type="button" onclick="browserBridge.navigate('${escapeHtml(googleTarget)}')" class="fc-profile-menu-row"><span class="fc-profile-menu-icon"><svg viewBox="0 0 24 24" class="w-4 h-4" aria-hidden="true"><path fill="#4285F4" d="M22.5 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.5c2.1-1.9 3.3-4.7 3.3-8z"/><path fill="#34A853" d="M12 23c3 0 5.4-1 7.2-2.7l-3.5-2.7c-1 .7-2.2 1-3.7 1-2.8 0-5.2-1.9-6.1-4.5H2.3v2.8C4.1 20.5 7.8 23 12 23z"/><path fill="#FBBC05" d="M5.9 14.1a6.6 6.6 0 0 1 0-4.2V7.1H2.3a11 11 0 0 0 0 9.8l3.6-2.8z"/><path fill="#EA4335" d="M12 5.4c1.6 0 3 .6 4.2 1.6l3.1-3.1C17.4 2.1 15 1 12 1 7.8 1 4.1 3.5 2.3 7.1l3.6 2.8c.9-2.6 3.3-4.5 6.1-4.5z"/></svg></span><span class="fc-profile-menu-copy"><span class="fc-profile-menu-title">${tr('Google orqali kirish','Войти через Google')}</span></span><i data-lucide="chevron-right" class="fc-profile-menu-chevron"></i></button><button type="button" onclick="browserBridge.navigate('${escapeHtml(telegramTarget)}')" class="fc-profile-menu-row"><span class="fc-profile-menu-icon"><i data-lucide="send"></i></span><span class="fc-profile-menu-copy"><span class="fc-profile-menu-title">${tr('Telegram orqali kirish','Войти через Telegram')}</span></span><i data-lucide="chevron-right" class="fc-profile-menu-chevron"></i></button><button type="button" onclick="browserBridge.navigate('${escapeHtml(passwordTarget)}')" class="fc-profile-menu-row"><span class="fc-profile-menu-icon"><i data-lucide="key-round"></i></span><span class="fc-profile-menu-copy"><span class="fc-profile-menu-title">${tr('Login va parol bilan kirish','Войти по логину и паролю')}</span></span><i data-lucide="chevron-right" class="fc-profile-menu-chevron"></i></button></section></div>`;
         return;
       }
       const phones = [shopContact.phone, shopContact.phone2, shopContact.phone3].filter(Boolean);
@@ -16523,6 +16613,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const mapsUrl = coords ? `https://www.google.com/maps?q=${encodeURIComponent(coords)}` : null;
       const locationAvailable = !!(coords || address);
       const supportBadge = profileSupportNeedsBadge() ? '•' : '';
+
+      if (window.UAdmin?.isOn()) return window.UAdmin.renderMore(container);
 
       const adminMenu = (isAdminMode && isUserAnAdmin) ? `
         <div class="fc-profile-admin-sections">
@@ -18437,6 +18529,7 @@ function renderModalContainer() {
                       </div>
                     </div>
                   </div>
+                  ${window.UAdmin ? window.UAdmin.squareLogoHtml() : ''}
 
                   <div class="fc-shop-field">
                     <label for="sc-name">${tr("Do'kon nomi", "Название магазина")}</label>
@@ -19557,6 +19650,7 @@ if (activePopupModal === 'LOGO_CROP') {
                     <span class="inline-flex items-center gap-1">${ICON_EDIT} ${tr("Rasmni o'zgartirish", "Изменить фото")}</span>
                   </button>
                 ` : ''}
+                ${!isAdminMode ? `<button type="button" onclick="toggleFavorite('${p.id}', event)" class="fc-product-detail-favorite uc-fav-float${favoriteProductIds.has(p.id) ? ' is-on' : ''}" data-fav-id="${p.id}" aria-pressed="${favoriteProductIds.has(p.id) ? 'true' : 'false'}" aria-label="${favoriteProductIds.has(p.id) ? tr('Sevimlilarda', 'В избранном') : tr('Sevimlilarga qo‘shish', 'Добавить в избранное')}"><svg viewBox="0 0 24 24" fill="${favoriteProductIds.has(p.id) ? '#ef4444' : 'none'}" stroke="${favoriteProductIds.has(p.id) ? '#ef4444' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg></button>` : ''}
               </div>
 
               <div class="space-y-1 fc-product-detail-info-head">
@@ -19633,6 +19727,7 @@ if (activePopupModal === 'LOGO_CROP') {
                   ${p.stock > 0 ? tr('Omborda bor', 'В наличии') : tr('Mahsulot tugagan', 'Товара нет в наличии')}
                 </div>
 
+                <div class="uc-buy-row${productVariants(p).length ? ' has-variants' : ''}">
                 <div>
                   ${productVariants(p).length > 0 ? (() => {
                     const colorGroups = colorGroupsForProduct(p);
@@ -19646,9 +19741,10 @@ if (activePopupModal === 'LOGO_CROP') {
                     </div>`;
                   })() : (p.stock > 0 ? (inCart ? `<div class="fc-inline-stepper fc-product-detail-stepper"><button onclick="changeCartQty('${p.id}', -1, event); openProductDetailModal('${p.id}');" class="w-10 h-10 bg-white font-bold rounded-xl shadow text-base text-blue-600">-</button><span class="font-bold text-base text-blue-800">${inCart.qty} ${tr('ta savatda','шт. в корзине')}</span><button onclick="changeCartQty('${p.id}', 1, event); openProductDetailModal('${p.id}');" class="w-10 h-10 bg-blue-600 font-bold rounded-xl text-base text-white">+</button></div>` : `<button onclick="addToCart('${p.id}', event); openProductDetailModal('${p.id}');" class="fc-product-detail-add w-full bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1"><i data-lucide="plus" class="w-4 h-4"></i><span>${t('add_to_cart_short')}</span></button>`) : `<div class="fc-variant-restock"><span class="fc-stock-out-badge"><i data-lucide="package-x" class="w-3.5 h-3.5"></i>${tr('Mahsulot tugagan','Товара нет в наличии')}</span>${renderStockSubscribeButtonHtml(p)}</div>`)}
                 </div>
+                ${p.stock > 0 ? `<button type="button" class="fc-product-buy-now" onclick="buyProductNow('${p.id}')">${tr('Hozir sotib olish','Купить сейчас')}</button>` : ''}
+                </div>
 
                 ${storefrontDeliverySignalsHtml()}
-                ${p.stock > 0 ? `<button type="button" class="fc-product-buy-now" onclick="buyProductNow('${p.id}')">${tr('Hozir sotib olish','Купить сейчас')}</button>` : ''}
 
                 ${productDesc(p) ? `
                   <div class="fc-product-detail-section bg-gray-50 p-3 rounded-2xl border text-xs space-y-1">
@@ -19657,11 +19753,6 @@ if (activePopupModal === 'LOGO_CROP') {
                   </div>
                 ` : ''}
                 ${(p.sku || categories.some(c => c.id === p.categoryId)) ? `<div class="fc-product-detail-section bg-gray-50 p-3 rounded-2xl border text-xs space-y-1"><h4 class="font-bold text-gray-700 fc-product-section-heading"><span class="fc-product-desktop-svg"><i data-lucide="list-checks" class="w-4 h-4"></i></span><span>${tr('Xususiyatlar','Характеристики')}</span></h4>${p.sku ? `<p>${tr('Mahsulot kodi','Код товара')}: ${escapeHtml(p.sku)}</p>` : ''}${categories.some(c => c.id === p.categoryId) ? `<p>${tr('Katalog','Каталог')}: ${escapeHtml(categoryName(categories.find(c => c.id === p.categoryId)))}</p>` : ''}</div>` : ''}
-
-                <button onclick="toggleFavorite('${p.id}', event)" class="fc-product-detail-favorite w-full flex items-center justify-center gap-2 py-2.5 rounded-2xl border font-bold text-xs ${favoriteProductIds.has(p.id) ? 'fc-bg-danger-soft fc-border-danger fc-text-danger' : 'bg-white border-gray-200 text-gray-600'}">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="${favoriteProductIds.has(p.id) ? '#ef4444' : 'none'}" stroke="${favoriteProductIds.has(p.id) ? '#ef4444' : 'currentColor'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.8 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg>
-                  ${favoriteProductIds.has(p.id) ? tr('Sevimlilarda', 'В избранном') : tr('Sevimlilarga qo‘shish', 'Добавить в избранное')}
-                </button>
 
                 ${renderSimilarProductsBlockHtml(p)}
               ` : ''}
@@ -19875,6 +19966,7 @@ if (activePopupModal === 'LOGO_CROP') {
         safeCreateIcons();
         // Mahsulot sahifasi yoki oyna ochilsa suzuvchi savat/Lenta yashirinadi.
         if (typeof ShopVitrina !== 'undefined') ShopVitrina.afterRender();
+      window.UPremium?.afterRender();
         if (typeof UMotion !== 'undefined') UMotion.codeBoxes(document.getElementById('guest-tracking-code'), 10);
       }
     }
@@ -22356,12 +22448,13 @@ if (activePopupModal === 'LOGO_CROP') {
           isWarned: !!bootData.isWarned, warnReason: bootData.warnReason || null,
         };
         shopLogoUrl = bootData.logoUrl || null;
+        shopLogoSquareUrl = bootData.logoSquareUrl || null;
         shopLogoType = bootData.logoType === 'WORDMARK' ? 'WORDMARK' : 'IMAGE';
         shopLogoWordmark = bootData.logoWordmark || null;
         botUsername = bootData.botUsername || null;
         shopContact = bootData.shopContact || { name: null, address: null, addressRu: null, coordinates: null, phone: null, phone2: null, phone3: null, instagram: null, telegram: null, facebook: null, about: null, email: null, youtube: null, tiktok: null, sellerLegalName: null, sellerTaxId: null, sellerRegistrationNumber: null, sellerLegalAddress: null, sellerBankDetails: null, startMessage: null, startImageUrl: null, workHours: null };
-        try { localStorage.setItem(BOOT_BRAND_CACHE_KEY, JSON.stringify({ name: shopContact.name || cachedShopName, logoUrl: bootData.logoUrl || null, logoType: shopLogoType, logoWordmark: shopLogoWordmark, theme:bootData.designSettings || null })); } catch (_) {}
-        window.USTORE_SHOP_WELCOME?.update?.(document.getElementById('ustore-shop-welcome'), { name:shopContact.name || cachedShopName,logoUrl:bootData.logoUrl || null,theme:bootData.designSettings || null,locale:uiLang });
+        try { localStorage.setItem(BOOT_BRAND_CACHE_KEY, JSON.stringify({ name: shopContact.name || cachedShopName, logoUrl: bootData.logoSquareUrl || bootData.logoUrl || null, logoType: shopLogoType, logoWordmark: shopLogoWordmark, theme:bootData.designSettings || null })); } catch (_) {}
+        window.USTORE_SHOP_WELCOME?.update?.(document.getElementById('ustore-shop-welcome'), { name:shopContact.name || cachedShopName,logoUrl:bootData.logoSquareUrl || bootData.logoUrl || null,theme:bootData.designSettings || null,locale:uiLang });
         shopLowStockThreshold = Number.isFinite(Number(bootData.lowStockThreshold)) ? Number(bootData.lowStockThreshold) : 5;
         billzAccessGranted = bootData.billzAccessGranted === true;
         clickAccessGranted = bootData.clickAccessGranted === true;
@@ -22384,6 +22477,10 @@ if (activePopupModal === 'LOGO_CROP') {
         customCategoryIconMap = new Map((Array.isArray(bootData.customCategoryIcons) ? bootData.customCategoryIcons : []).map((icon) => [String(icon.id || ''), icon]).filter(([id]) => /^[a-z][a-z0-9_]{1,63}$/.test(id)));
         fulfillmentConfig = commerce.normalizeConfig(bootData.fulfillmentConfig, TOP_LEVEL_REGION_IDS);
         designSettings = bootData.designSettings || { themeId: 'minimal', colors: {} };
+        if (bootData.shopStyle) {
+          shopStyle = { ...shopStyle, ...bootData.shopStyle };
+          localStorage.setItem(scopedKey('shopStyle'), JSON.stringify(shopStyle));
+        }
         if (bootData.homeView && typeof ShopVitrina !== 'undefined') {
           shopHomeView = ShopVitrina.normalizeView(bootData.homeView);
           localStorage.setItem(scopedKey('homeView'), JSON.stringify(shopHomeView));
@@ -22481,6 +22578,7 @@ if (activePopupModal === 'LOGO_CROP') {
       if (!browserBridge || !authReady) return;
       const path = String(route || '/').split('?')[0];
       currentWebRoute = path || '/';
+      if (path === '/favorites' || path === '/support') guestAuthReturnTo = path;
       if (path === '/profile') {
         const requested = new URLSearchParams(String(route || '').split('?')[1] || '').get('next') || '/profile';
         guestAuthReturnTo = requested.startsWith('/') && !requested.startsWith('//') && !requested.includes('\\') && !requested.startsWith('/auth') && !requested.startsWith('/platform') ? requested : '/profile';
@@ -22511,8 +22609,8 @@ if (activePopupModal === 'LOGO_CROP') {
           }
         }
         else if (path === '/profile') switchTab('profile');
-        else if (path === '/favorites') { switchTab('profile'); openPage('FAVORITES'); }
-        else if (path === '/support') { switchTab('profile'); openPage('SUPPORT'); }
+        else if (path === '/favorites') { switchTab('profile'); if (browserBridge.authenticated) openPage('FAVORITES'); }
+        else if (path === '/support') { switchTab('profile'); if (browserBridge.authenticated) openPage('SUPPORT'); }
         else if (path.startsWith('/admin')) {
           if (!isUserAnAdmin) return;
           isAdminMode = true;

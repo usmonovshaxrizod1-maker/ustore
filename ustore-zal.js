@@ -4,7 +4,8 @@
 window.UZal = (() => {
   'use strict';
 
-  const PER_WALL = 9;
+  // Devorda 3 javon ko'rinadi; qolgani pastdan aylanib chiqadi.
+  const PER_WALL = 60;
   let root = null;
   let walls = [];
   let current = 0;
@@ -18,8 +19,8 @@ window.UZal = (() => {
   function buildWalls() {
     const list = inStock().sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
     const out = [];
-    const add = (title, items) => { if (items.length) out.push({ title, items: items.slice(0, PER_WALL) }); };
-    add(tr('Saralangan', 'Избранное'), [...list.filter((p) => p.isFeatured), ...list.filter((p) => !p.isFeatured)]);
+    const add = (title, items, limit = PER_WALL) => { if (items.length) out.push({ title, items: items.slice(0, limit) }); };
+    add(tr('Saralangan', 'Избранное'), [...list.filter((p) => p.isFeatured), ...list.filter((p) => !p.isFeatured)], 18);
     add(tr('Chegirmada', 'Скидки'), list.filter((p) => ShopVitrina.info(p).off > 0));
     const childrenOf = (id) => categories.filter((c) => c.parentId === id).flatMap((c) => [c.id, ...childrenOf(c.id)]);
     categories.filter((c) => !c.parentId)
@@ -28,26 +29,53 @@ window.UZal = (() => {
         const ids = new Set([c.id, ...childrenOf(c.id)]);
         add(categoryName(c), list.filter((p) => ids.has(p.categoryId)));
       });
-    return out.slice(0, 8);
+    return out.slice(0, 12);
   }
 
   function itemHtml(p, order) {
     const d = ShopVitrina.info(p);
     return `<button type="button" class="zl-item" data-zl="zoom" data-id="${esc(p.id)}" style="--i:${order}" aria-label="${esc(productName(p))}, ${esc(money(d.price))}">
-      <span class="zl-obj"><img src="${esc(d.img)}" alt="" referrerpolicy="no-referrer" draggable="false">${d.off ? `<em>-${d.off}%</em>` : ''}</span>
+      <span class="zl-obj"><img src="${esc(d.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false">${d.off ? `<em>-${d.off}%</em>` : ''}</span>
       <span class="zl-tag">${esc(money(d.price))}</span>
     </button>`;
   }
 
-  function wallHtml(wall, index) {
+  function wallHtml(wall, index, all) {
     const shelves = [];
-    for (let row = 0; row < 3; row += 1) {
+    for (let row = 0; row * 3 < wall.items.length; row += 1) {
       const items = wall.items.slice(row * 3, row * 3 + 3);
-      if (!items.length) break;
-      shelves.push(`<div class="zl-shelf">${items.map((p, i) => itemHtml(p, row * 3 + i)).join('')}<i class="zl-plank" aria-hidden="true"></i></div>`);
+      shelves.push(`<div class="zl-shelf">${items.map((p, i) => itemHtml(p, Math.min(row * 3 + i, 9))).join('')}<i class="zl-plank" aria-hidden="true"></i></div>`);
     }
-    return `<section class="zl-wall" data-wall="${index}" aria-label="${esc(wall.title)}"><h3 class="zl-sign">${esc(wall.title)}</h3>${shelves.join('')}</section>`;
+    const next = all[index + 1];
+    const onward = shelves.length > 3 && next ? `<button type="button" class="zl-onward" data-zl="next">${esc(next.title)} ›</button>` : '';
+    return `<section class="zl-wall" data-wall="${index}" aria-label="${esc(wall.title)}"><h3 class="zl-sign">${esc(wall.title)}</h3>
+      <div class="zl-scroll${shelves.length < 3 ? ' is-short' : ''}">${shelves.join('')}${onward}</div>
+      ${shelves.length > 3 ? '<button type="button" class="zl-more" data-zl="down" aria-label="↓"><i data-lucide="chevrons-down"></i></button>' : ''}</section>`;
   }
+
+  // Tepaga chiqayotgan javon orqaga egilib yo'qoladi, pastdan kelayotgani ko'tariladi.
+  function tilt(scroller) {
+    const height = scroller.clientHeight;
+    const top = scroller.scrollTop;
+    scroller.querySelectorAll('.zl-shelf').forEach((shelf) => {
+      const size = shelf.offsetHeight || 1;
+      const middle = shelf.offsetTop - top + size / 2;
+      let k = 0;
+      if (middle < size / 2 - 4) k = Math.max(-1, (middle - size / 2) / size);
+      else if (middle > height - size / 2 + 4) k = Math.min(1, (middle - (height - size / 2)) / size);
+      if (still()) k = 0;
+      shelf.style.transform = k ? `perspective(700px) rotateX(${-k * 55}deg) scale(${1 - Math.abs(k) * 0.16})` : '';
+      shelf.style.transformOrigin = k < 0 ? '50% 100%' : '50% 0';
+      shelf.style.opacity = k ? String(Math.max(0, 1 - Math.abs(k) * 1.1)) : '';
+    });
+    const more = scroller.parentElement.querySelector('.zl-more');
+    if (more) more.classList.toggle('is-end', top + height >= scroller.scrollHeight - 8);
+  }
+  const activeScroller = () => root?.querySelector(`.zl-wall[data-wall="${current}"] .zl-scroll`);
+  const stepDown = (direction = 1) => {
+    const scroller = activeScroller();
+    scroller?.scrollBy({ top: direction * (scroller.querySelector('.zl-shelf')?.offsetHeight || 160), behavior: still() ? 'auto' : 'smooth' });
+  };
 
   // Har bir devor joriy devorga nisbatan qayerda turishi: kub aylanayotgandek.
   function place(drag = 0) {
@@ -136,6 +164,7 @@ window.UZal = (() => {
     if (zl === 'close') close();
     else if (zl === 'prev') go(current - 1);
     else if (zl === 'next') go(current + 1);
+    else if (zl === 'down') stepDown();
     else if (zl === 'wall') go(Number(el.dataset.i));
     else if (zl === 'cart') { close(); switchTab('cart'); }
     else if (zl === 'zoom') zoom(el);
@@ -172,6 +201,8 @@ window.UZal = (() => {
     if (event.key === 'Escape') { if (root.querySelector('.zl-zoom')) closeZoom(); else close(); }
     else if (event.key === 'ArrowLeft') go(current - 1);
     else if (event.key === 'ArrowRight') go(current + 1);
+    else if (event.key === 'ArrowDown') stepDown(1);
+    else if (event.key === 'ArrowUp') stepDown(-1);
   }
 
   function open() {
@@ -203,6 +234,13 @@ window.UZal = (() => {
     document.addEventListener('keydown', onKey);
     document.body.appendChild(root);
     document.body.classList.add('zl-open');
+    root.querySelectorAll('.zl-scroll').forEach((scroller) => {
+      let frame = 0;
+      scroller.addEventListener('scroll', () => {
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; tilt(scroller); });
+      }, { passive: true });
+      tilt(scroller);
+    });
     go(0);
     sync();
     window.safeCreateIcons?.();

@@ -17,13 +17,20 @@ body.zl-open{overflow:hidden}
 .zl-stage{position:relative;flex:1;min-height:0;perspective:1100px}
 .zl-floor{position:absolute;left:-40%;right:-40%;bottom:0;height:34%;transform:rotateX(64deg);transform-origin:bottom;pointer-events:none;background:repeating-linear-gradient(90deg,rgba(255,255,255,.09) 0 1px,transparent 1px 54px),repeating-linear-gradient(0deg,rgba(255,255,255,.09) 0 1px,transparent 1px 54px),linear-gradient(transparent,color-mix(in srgb,var(--zl-a) 40%,transparent));-webkit-mask:linear-gradient(transparent,#000 70%);mask:linear-gradient(transparent,#000 70%)}
 .zl-room{position:absolute;inset:0;transform-style:preserve-3d}
-.zl-wall{position:absolute;inset:0 auto 0 50%;display:flex;width:min(100%,460px);margin-left:max(-50%,-230px);flex-direction:column;justify-content:space-evenly;padding:0 14px 8px;backface-visibility:hidden;transition:transform .62s cubic-bezier(.2,.9,.2,1),opacity .45s,visibility .62s}
+.zl-wall{position:absolute;inset:0 auto 0 50%;display:flex;width:min(100%,460px);margin-left:max(-50%,-230px);flex-direction:column;padding:0 14px 20px;backface-visibility:hidden;transition:transform .62s cubic-bezier(.2,.9,.2,1),opacity .45s,visibility .62s}
 .zl.is-dragging .zl-wall{transition:none}
 .zl-sign{margin:0;font-size:20px;font-weight:900;letter-spacing:.06em;text-align:center;text-transform:uppercase;text-shadow:0 0 8px #fff,0 0 22px var(--zl-a),0 0 44px var(--zl-a)}
-.zl-shelf{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:10px;padding:0 8px 27px}
+.zl-scroll{position:relative;display:flex;flex:1;min-height:0;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;scrollbar-width:none}
+.zl-scroll::-webkit-scrollbar{display:none}
+.zl-scroll.is-short{justify-content:center}
+.zl-shelf{position:relative;display:grid;flex:0 0 33.333%;min-height:0;grid-template-columns:repeat(3,minmax(0,1fr));align-content:end;align-items:end;gap:10px;padding:6px 8px 27px;scroll-snap-align:start;will-change:transform,opacity}
+.zl .zl-onward{flex:none;align-self:center;margin:14px 0 20px;min-height:44px;padding:0 22px;border:1px solid rgba(255,255,255,.3);border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font-size:13px;font-weight:800;scroll-snap-align:end}
+.zl .zl-more{position:absolute;left:50%;bottom:-3px;z-index:2;display:grid;place-items:center;width:44px;height:26px;margin-left:-22px;border:0;border-radius:99px;background:rgba(255,255,255,.16);color:#fff;animation:zl-bob 1.6s ease-in-out infinite;transition:opacity .25s}
+.zl .zl-more svg{width:18px;height:18px}
+.zl .zl-more.is-end{opacity:0;pointer-events:none}
 .zl-plank{position:absolute;left:0;right:0;bottom:20px;height:9px;border-radius:4px;background:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.2) 45%,rgba(255,255,255,.08));box-shadow:0 14px 22px rgba(0,0,0,.45),0 0 18px color-mix(in srgb,var(--zl-a) 55%,transparent)}
 .zl .zl-item{position:relative;display:flex;min-width:0;flex-direction:column;align-items:center;padding:0;border:0;background:none;color:#fff;animation:zl-drop .55s calc(var(--i) * 55ms + .15s) cubic-bezier(.3,1.5,.5,1) backwards}
-.zl-obj{position:relative;display:block;width:100%;max-width:104px;aspect-ratio:1;max-height:15vh;z-index:1;transition:translate .25s cubic-bezier(.3,1.6,.4,1)}
+.zl-obj{position:relative;display:block;width:100%;max-width:104px;aspect-ratio:1;max-height:14vh;z-index:1;transition:translate .25s cubic-bezier(.3,1.6,.4,1)}
 .zl-obj img{width:100%;height:100%;border-radius:16px;background:#fff;object-fit:cover;box-shadow:0 10px 18px rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.5)}
 .zl-obj em{position:absolute;right:-4px;top:-6px;padding:2px 6px;border-radius:8px;background:#f0445c;font-size:10px;font-style:normal;font-weight:900}
 .zl-item:is(:hover,:focus-visible) .zl-obj{translate:0 -8px}
@@ -62,5 +69,6 @@ body.zl-open{overflow:hidden}
 @keyframes zl-in{from{opacity:0;scale:1.08}}
 @keyframes zl-drop{from{opacity:0;translate:0 -34px}}
 @keyframes zl-fade{from{opacity:0}}
+@keyframes zl-bob{50%{translate:0 4px}}
 html.ug-lite .zl .zl-dim{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(5,8,22,.85)}
 @media(prefers-reduced-motion:reduce){.zl,.zl *{animation:none!important;transition:none!important}}

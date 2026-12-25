@@ -1919,12 +1919,21 @@ Deno.serve(async (req: Request) => {
         if (!ticket) return json({ error: "ticket_not_found" }, 404);
         if (!isPlatformSuperAdmin && ticket.requester_telegram_id !== String(tgId)) return json({ error: "forbidden" }, 403);
         if (ticket.status === "CLOSED") return json({ error: "ticket_closed" }, 400);
-        const sender = isPlatformSuperAdmin ? "ADMIN" : "USER";
+        // Super admin o'z murojaatida oddiy foydalanuvchi: "ADMIN" faqat boshqa
+        // odamga javob berganda yoki admin panelidan yozganda.
+        const isOwnTicket = ticket.requester_telegram_id === String(tgId);
+        const sender = isPlatformSuperAdmin && (!isOwnTicket || payload.asAdmin === true) ? "ADMIN" : "USER";
         const { data: msg, error: msgError } = await db.from("platform_support_ticket_messages").insert({
           ticket_id: ticketId, sender, sender_tg_id: String(tgId), body,
         }).select("*").single();
         if (msgError) throw msgError;
         let updatedTicket = ticket;
+        // Javobdan keyin foydalanuvchi yana yozsa, murojaat yana "kutyapti".
+        if (sender === "USER" && ticket.status === "ANSWERED") {
+          const { data: reopened, error: reopenError } = await db.from("platform_support_tickets").update({ status: "OPEN" }).eq("id", ticketId).select("*").single();
+          if (reopenError) throw reopenError;
+          updatedTicket = reopened;
+        }
         if (sender === "ADMIN" && ticket.status === "OPEN") {
           const { data: statusUpdated, error: statusError } = await db.from("platform_support_tickets").update({
             status: "ANSWERED", answered_at: new Date().toISOString(), answered_by: String(tgId),
@@ -1934,7 +1943,7 @@ Deno.serve(async (req: Request) => {
         }
         if (sender === "ADMIN") notifyPlatformSupportReply(PLATFORM_BOT_TOKEN, updatedTicket, body);
         else notifyPlatformSupportAdmin(PLATFORM_BOT_TOKEN, SUPER_ADMIN_ID, updatedTicket, body);
-        return json({ status: updatedTicket.status });
+        return json({ status: updatedTicket.status, message: { id: msg.id, sender: msg.sender, body: msg.body, own: true, createdAt: msg.created_at, readAt: null } });
       }
 
       case "platform_close_support_ticket": {
@@ -1962,20 +1971,28 @@ Deno.serve(async (req: Request) => {
       case "platform_get_support_messages": {
         const ticketId = Number(payload.ticketId);
         if (!Number.isInteger(ticketId) || ticketId <= 0) return json({ error: "invalid_ticket" }, 400);
-        const { data: ticket } = await db.from("platform_support_tickets").select("id,requester_telegram_id").eq("id", ticketId).maybeSingle();
+        const { data: ticket } = await db.from("platform_support_tickets").select("id,requester_telegram_id,status").eq("id", ticketId).maybeSingle();
         if (!ticket) return json({ error: "ticket_not_found" }, 404);
         if (!isPlatformSuperAdmin && ticket.requester_telegram_id !== String(tgId)) return json({ error: "forbidden" }, 403);
         const { data, error } = await db.from("platform_support_ticket_messages").select("*").eq("ticket_id", ticketId).order("created_at", { ascending: true }).limit(500);
         if (error) throw error;
+        // Kim qaysi tomonda: admin paneli javob beruvchi tomon, qolganda murojaat egasi.
+        const asAdmin = isPlatformSuperAdmin && (payload.asAdmin === true || ticket.requester_telegram_id !== String(tgId));
+        const isOwn = (m: any) => asAdmin ? m.sender === "ADMIN" : m.sender_tg_id === String(tgId) || m.sender === "USER";
+        const unread = (data || []).filter((m: any) => !isOwn(m) && !m.read_at).map((m: any) => m.id);
+        if (unread.length) {
+          const { error: readError } = await db.from("platform_support_ticket_messages").update({ read_at: new Date().toISOString() }).in("id", unread);
+          if (readError) console.error("platform support read receipt", readError);
+        }
         const withUrls = await Promise.all((data || []).map(async (m: any) => {
           let attachmentUrl: string | null = null;
           if (m.attachment_path) {
             const { data: signed } = await db.storage.from("payment-receipts").createSignedUrl(m.attachment_path, 300);
             attachmentUrl = signed?.signedUrl || null;
           }
-          return { id: m.id, sender: m.sender, body: m.body, attachmentUrl, createdAt: m.created_at };
+          return { id: m.id, sender: m.sender, body: m.body, attachmentUrl, createdAt: m.created_at, own: isOwn(m), readAt: m.read_at || null };
         }));
-        return json({ messages: withUrls });
+        return json({ messages: withUrls, status: ticket.status });
       }
 
       case "platform_admin_list_support_tickets": {

@@ -135,7 +135,7 @@ async function cleanupUnreferencedProductImages(db: any, shopId: string, imageUr
 async function managedImageUrlStillReferenced(db: any, shopId: string, rawUrl: string): Promise<boolean> {
   const scalarChecks: Array<[string, string]> = [
     ["products", "img"], ["products", "thumb_img"], ["categories", "img"],
-    ["banners", "image_url"], ["bundles", "cover_image_url"], ["shop_settings", "logo_url"],
+    ["banners", "image_url"], ["bundles", "cover_image_url"], ["shop_settings", "logo_url"], ["shop_settings", "logo_square_url"],
   ];
   for (const [table, column] of scalarChecks) {
     const { data, error } = await db.from(table).select("shop_id").eq("shop_id", shopId).eq(column, rawUrl).limit(1);
@@ -782,6 +782,41 @@ function readHomeView(row: any): { layout: "vitrina" | "classic"; feed: boolean;
     layout: row?.home_layout === "classic" ? "classic" : "vitrina",
     feed: row?.home_feed !== false,
     nav: NAV_STYLES.includes(row?.nav_style) ? row.nav_style : "wave",
+  };
+}
+
+// Qo'shimcha ko'rinish variantlari: do'kon turi, tovar kartasi, kataloglar, harakat.
+const STYLE_OPTIONS = {
+  preset: ["general", "sport", "fashion", "flowers", "kids"],
+  card: ["classic", "glass", "minimal"],
+  category: ["mosaic", "circles", "list"],
+  motion: ["full", "calm"],
+} as const;
+function readShopStyle(raw: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [key, values] of Object.entries(STYLE_OPTIONS)) {
+    const value = raw?.[key];
+    out[key] = (values as readonly string[]).includes(value) ? value : (values as readonly string[])[0];
+  }
+  return out;
+}
+// Qoralama faqat egaga ko'rinadi; jonli sozlama "Do'konga yuborish"gacha o'zgarmaydi.
+function designSnapshot(row: any) {
+  return {
+    themeId: row?.theme_id || "minimal",
+    colors: sanitizeDesignColors(row?.colors),
+    homeView: readHomeView(row),
+    style: readShopStyle(row?.style),
+  };
+}
+function readDesignDraft(row: any) {
+  const draft = row?.draft;
+  if (!draft || typeof draft !== "object") return null;
+  return {
+    themeId: DESIGN_THEME_IDS.includes(draft.themeId) ? draft.themeId : "custom",
+    colors: sanitizeDesignColors(draft.colors),
+    homeView: readHomeView({ home_layout: draft.homeView?.layout, home_feed: draft.homeView?.feed, nav_style: draft.homeView?.nav }),
+    style: readShopStyle(draft.style),
   };
 }
 
@@ -1535,7 +1570,7 @@ async function publicWebBundles(db: any, shopId: string) {
 
 async function publicWebBoot(db: any, shopId: string) {
   const [shopR, designR, legalDocuments, activeBanners, clickConnR, paymeConnR, promoCodeR] = await Promise.all([
-    db.from("shop_settings").select("name,logo_url,logo_type,logo_wordmark,address,address_ru,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,orders_paused,orders_paused_note,featured_category_ids,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle(),
+    db.from("shop_settings").select("name,logo_url,logo_square_url,logo_type,logo_wordmark,address,address_ru,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,orders_paused,orders_paused_note,featured_category_ids,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle(),
     db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle(),
     readShopLegalDocuments(db, shopId),
     activeBannersForClient(db, shopId),
@@ -1559,7 +1594,7 @@ async function publicWebBoot(db: any, shopId: string) {
   };
   return {
     public: true,
-    logoUrl: shop.logo_url || null, logoType: shop.logo_type || "IMAGE", logoWordmark: shop.logo_wordmark || null,
+    logoUrl: shop.logo_url || null, logoSquareUrl: shop.logo_square_url || null, logoType: shop.logo_type || "IMAGE", logoWordmark: shop.logo_wordmark || null,
     ordersPaused: shop.orders_paused === true, ordersPausedNote: shop.orders_paused_note || null,
     activeBanners,
     featuredCategories: Array.isArray(shop.featured_category_ids)
@@ -1578,7 +1613,7 @@ async function publicWebBoot(db: any, shopId: string) {
     },
     fulfillmentConfig,
     designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors) },
-    homeView: readHomeView(designR.data),
+    homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
     legalDocuments: legalDocuments.filter((d: any) => d.enabled),
   };
 }
@@ -3762,6 +3797,7 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
   set_guest_checkout_config: 'shop.settings.manage',
   set_order_policies: 'shop.settings.manage',
   set_design_settings: 'shop.settings.manage', set_home_view: 'shop.settings.manage', set_shop_logo: 'shop.settings.manage', set_start_message: 'shop.settings.manage',
+  get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
   click_get_status: 'integrations.manage', click_connect: 'integrations.manage', click_disconnect: 'integrations.manage', click_start_test_payment: 'integrations.manage', click_test_progress: 'integrations.manage',
   payme_get_status: 'integrations.manage', payme_connect: 'integrations.manage', payme_disconnect: 'integrations.manage', payme_start_test_payment: 'integrations.manage', payme_test_progress: 'integrations.manage',
   uzum_get_status: 'integrations.manage', uzum_connect: 'integrations.manage', uzum_disconnect: 'integrations.manage',
@@ -4680,7 +4716,7 @@ Deno.serve(async (req: Request) => {
       case "get_admin_settings": {
         await requirePermission('shop.settings.manage');
         const [shopR, designR] = await Promise.all([
-          db.from("shop_settings").select("name,logo_url,logo_type,logo_wordmark,address,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,low_stock_threshold,orders_paused,orders_paused_note,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle(),
+          db.from("shop_settings").select("name,logo_url,logo_square_url,logo_type,logo_wordmark,address,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,low_stock_threshold,orders_paused,orders_paused_note,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle(),
           db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle(),
         ]);
         if (shopR.error) throw shopR.error;
@@ -4697,12 +4733,12 @@ Deno.serve(async (req: Request) => {
             workHours: row.work_hours || null,
           },
           branding: {
-            logoUrl: row.logo_url || null, logoType: row.logo_type || "IMAGE", logoWordmark: row.logo_wordmark || null,
+            logoUrl: row.logo_url || null, logoSquareUrl: row.logo_square_url || null, logoType: row.logo_type || "IMAGE", logoWordmark: row.logo_wordmark || null,
             startMessage: row.start_message || null, startImageUrl: row.start_image_url || null,
           },
           fulfillmentConfig: sanitizeFulfillmentConfig(row.fulfillment_config),
           designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors) },
-          homeView: readHomeView(designR.data),
+          homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
           ordersPaused: row.orders_paused === true, ordersPausedNote: row.orders_paused_note || null,
           lowStockThreshold: resolveLowStockThreshold(row.low_stock_threshold),
           orderPolicies: {
@@ -4875,7 +4911,7 @@ Deno.serve(async (req: Request) => {
           shop_id: shopId, tg_id: tgId, first_name: ctx.firstName ?? null, last_name: ctx.lastName ?? null,
           username: ctx.username ?? null, last_seen_at: new Date().toISOString(),
         }, { onConflict: "shop_id,tg_id" }).select("is_blocked,block_reason,warned,warn_reason,profile_first_name,profile_last_name,phone").single();
-        const shopPromise = db.from("shop_settings").select("name,logo_url,logo_type,logo_wordmark,address,address_ru,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,low_stock_threshold,orders_paused,orders_paused_note,featured_category_ids,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle();
+        const shopPromise = db.from("shop_settings").select("name,logo_url,logo_square_url,logo_type,logo_wordmark,address,address_ru,coordinates,phone,phone_2,phone_3,instagram,telegram,facebook,about,email,youtube,tiktok,seller_legal_name,seller_tax_id,seller_registration_number,seller_legal_address,seller_bank_details,start_message,start_image_url,fulfillment_config,work_hours,low_stock_threshold,orders_paused,orders_paused_note,featured_category_ids,customer_cancel_cutoff,customer_cancellation_enabled,return_requests_enabled,return_window_days,return_policy_text,allow_discount_combining,max_combined_discount_percent").eq("shop_id", shopId).maybeSingle();
         const designPromise = db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle();
         const legalPromise = readShopLegalDocuments(db, shopId);
         const subsPromise = db.from("stock_notifications").select("product_id,variant_sku").eq("shop_id", shopId).eq("tg_id", tgId).is("notified_at", null);
@@ -4932,6 +4968,7 @@ Deno.serve(async (req: Request) => {
           isBlocked: !!selfRow?.is_blocked, blockReason: selfRow?.block_reason || null,
           isWarned: !!selfRow?.warned, warnReason: selfRow?.warn_reason || null,
           logoUrl: shopRow?.logo_url || null,
+          logoSquareUrl: shopRow?.logo_square_url || null,
           // POLISH ROUND (task 2, wordmark): 'IMAGE' (default, mavjud xulq)
           // yoki 'WORDMARK' — WORDMARK bo'lsa frontend logo_url'ni umuman
           // ishlatmaydi, buning o'rniga logoWordmark konfiguratsiyasidan
@@ -4980,7 +5017,7 @@ Deno.serve(async (req: Request) => {
             themeId: designR.data?.theme_id || "minimal",
             colors: sanitizeDesignColors(designR.data?.colors),
           },
-          homeView: readHomeView(designR.data),
+          homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
           legalDocuments: isAdmin ? legalDocuments : legalDocuments.filter((d: any) => d.enabled),
           legalConsentRequired,
           profile: selfRow?.phone ? {
@@ -5087,6 +5124,74 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         auditLater("DESIGN_SETTINGS_UPDATED", "design_settings", shopId, { themeId });
         return json({ ok: true, designSettings: { themeId: data.theme_id, colors: data.colors } });
+      }
+
+      case "get_design_draft": {
+        await requirePermission('shop.settings.manage');
+        const { data, error } = await db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle();
+        if (error) throw error;
+        return json({ ok: true, live: designSnapshot(data), designDraft: readDesignDraft(data) });
+      }
+
+      case "set_design_draft": {
+        await requirePermission('shop.settings.manage');
+        const { data: row, error: readError } = await db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle();
+        if (readError) throw readError;
+        const base = readDesignDraft(row) || designSnapshot(row);
+        const view = payload.homeView || {};
+        const draft = {
+          themeId: payload.themeId !== undefined ? (DESIGN_THEME_IDS.includes(payload.themeId) ? payload.themeId : "custom") : base.themeId,
+          colors: payload.colors !== undefined ? sanitizeDesignColors(payload.colors) : base.colors,
+          homeView: readHomeView({
+            home_layout: view.layout ?? base.homeView.layout,
+            home_feed: view.feed ?? base.homeView.feed,
+            nav_style: view.nav ?? base.homeView.nav,
+          }),
+          style: readShopStyle({ ...base.style, ...(payload.style || {}) }),
+        };
+        const { error } = await db.from("design_settings").upsert({
+          shop_id: shopId, draft, draft_updated_at: new Date().toISOString(), updated_by: tgId,
+        }, { onConflict: "shop_id" });
+        if (error) throw error;
+        return json({ ok: true, designDraft: draft });
+      }
+
+      case "discard_design_draft": {
+        await requirePermission('shop.settings.manage');
+        const { error } = await db.from("design_settings").update({ draft: null, draft_updated_at: null }).eq("shop_id", shopId);
+        if (error) throw error;
+        return json({ ok: true, designDraft: null });
+      }
+
+      case "publish_design": {
+        await requirePermission('shop.settings.manage');
+        const { data: row, error: readError } = await db.from("design_settings").select("*").eq("shop_id", shopId).maybeSingle();
+        if (readError) throw readError;
+        const draft = readDesignDraft(row);
+        if (!draft) return json({ error: "no_design_draft" }, 400);
+        const { data, error } = await db.from("design_settings").upsert({
+          shop_id: shopId, theme_id: draft.themeId, colors: draft.colors,
+          home_layout: draft.homeView.layout, home_feed: draft.homeView.feed, nav_style: draft.homeView.nav,
+          style: draft.style, draft: null, draft_updated_at: null,
+          updated_at: new Date().toISOString(), updated_by: tgId,
+        }, { onConflict: "shop_id" }).select().single();
+        if (error) throw error;
+        auditLater("DESIGN_PUBLISHED", "design_settings", shopId, { themeId: draft.themeId });
+        return json({ ok: true, live: designSnapshot(data), designDraft: null });
+      }
+
+      case "set_shop_logo_square": {
+        await requirePermission('shop.settings.manage');
+        const nextUrl = payload.logoUrl ? String(payload.logoUrl) : null;
+        if (nextUrl && !productStoragePathFromUrl(nextUrl, SUPABASE_URL, shopId, "images")) return json({ error: "invalid_logo_source" }, 400);
+        const { data: previous, error: previousError } = await db.from("shop_settings").select("logo_square_url").eq("shop_id", shopId).maybeSingle();
+        if (previousError) throw previousError;
+        const { error } = await db.from("shop_settings").update({ logo_square_url: nextUrl }).eq("shop_id", shopId);
+        if (error) throw error;
+        const oldUrl = previous?.logo_square_url || null;
+        if (oldUrl && oldUrl !== nextUrl) EdgeRuntime.waitUntil(cleanupManagedImageIfUnreferenced(db, shopId, oldUrl, SUPABASE_URL, "old-square-logo"));
+        auditLater("SHOP_LOGO_UPDATED", "shop_settings", shopId, { logoType: "SQUARE" });
+        return json({ ok: true, logoSquareUrl: nextUrl });
       }
 
       case "set_home_view": {

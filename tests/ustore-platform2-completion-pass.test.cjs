@@ -35,10 +35,8 @@ test('native alert()/confirm() are fully gone from live code (comments mentionin
   assert.match(platformCss, /@media \(min-width: 640px\) \{\s*\n\s*\.plat-confirm-backdrop \{ align-items: center; \}/);
 });
 
-test('two real call sites (closeAdminSupportThread, approveRequest) were migrated from native confirm() to the new awaited showConfirm()', () => {
-  const closeStart = platformApp.indexOf('async function closeAdminSupportThread()');
-  const closeBlock = platformApp.slice(closeStart, platformApp.indexOf('\n  }', closeStart) + 4);
-  assert.match(closeBlock, /if \(!\(await showConfirm\("Bu murojaatni yopmoqchimisiz\?"\)\)\) return;/);
+test('two real call sites (closing a support ticket, approveRequest) use the awaited showConfirm() instead of native confirm()', () => {
+  assert.match(platformApp, /!\(await showConfirm\('Bu murojaatni yopmoqchimisiz\?'\)\)\) return;/);
   const approveStart = platformApp.indexOf('async function approveRequest(requestId)');
   const approveBlock = platformApp.slice(approveStart, platformApp.indexOf('\n  }', approveStart) + 4);
   assert.match(approveBlock, /if \(!\(await showConfirm\("So'rovni tasdiqlaysizmi\?"\)\)\) return;/);

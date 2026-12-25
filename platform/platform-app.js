@@ -131,6 +131,7 @@
     layers: '<path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="M3 13l9 5 9-5"/>',
     chevronDown: '<path d="M6 9l6 6 6-6"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    checkDouble: '<path d="M2 13l4.5 4.5L16 8"/><path d="m12 17 .5.5L22 8"/>',
     checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
     crown: '<path d="m3 7 4.5 4L12 5l4.5 6L21 7l-2 11H5L3 7z"/><path d="M6 18h12"/>',
     building: '<path d="M4 21V5l8-3 8 3v16"/><path d="M9 21v-4h6v4M8 7h.01M12 7h.01M16 7h.01M8 11h.01M12 11h.01M16 11h.01"/>',
@@ -465,10 +466,6 @@
   // 4.4/4.5-band: Yordam bo'limi — Support / Muammo haqida xabar (foydalanuvchi tomoni)
   let mySupportTickets = [];
   let mySupportTicketsLoading = false;
-  let activeSupportTicketId = null;
-  let activeSupportMessages = [];
-  let activeSupportLoading = false;
-  let sendingSupportMessage = false;
   let bugReportAttachmentFile = null;
   let bugReportAttachmentPreviewUrl = null;
   let submittingBugReport = false;
@@ -1079,8 +1076,6 @@
     if (p === 'GUIDE_USAGE') return pageShell("UStorE'dan foydalanish", renderGuideUsageBody(), { onBack: "openPage('GUIDES')" });
     if (p === 'GUIDE_SUBSCRIPTION') return pageShell("To'lov va obuna", renderGuideSubscriptionBody(), { onBack: "openPage('GUIDES')" });
     if (p === 'GUIDE_SHOP_SETUP') return pageShell("Do'kon sozlash", renderGuideShopSetupBody(), { onBack: "openPage('GUIDES')" });
-    if (p === 'SUPPORT') return pageShell('Support bilan yozish', renderSupportBody(), { onBack: "switchTab('help')" });
-    if (p === 'SUPPORT_THREAD') return pageShell(supportThreadTitle(), renderSupportThreadBody(), { onBack: "openPage('SUPPORT')" });
     if (p === 'BUG_REPORT') return pageShell('Muammo haqida xabar berish', renderBugReportBody(), { onBack: "switchTab('help')" });
     if (p === 'FAQ_FULL') return pageShell('Ko‘p beriladigan savollar', renderFaqFullBody(), { onBack: "switchTab('help')" });
     if (p === 'EXPIRED_SHOPS') return pageShell("Muddati tugagan do'konlar", renderExpiredShopsBody(), { onBack: "switchTab('dashboard')" });
@@ -1088,7 +1083,6 @@
     // Platform 2.0, Bosqich 2: Support endi root tab — standalone 'ADMIN_SUPPORT'
     // sahifasi olib tashlandi, thread'dan orqaga qaytish endi to'g'ridan-to'g'ri
     // shu tabga.
-    if (p === 'ADMIN_SUPPORT_THREAD') return pageShell(supportThreadTitle(), renderAdminSupportThreadBody(), { onBack: "switchTab('support')" });
     if (p === 'ADMIN_TARIFFS') return pageShell('Tariflar', renderAdminTariffsTab(), { onBack: "switchTab('settings')" });
     if (p === 'ADMIN_CATEGORY_ICONS') return pageShell('Kategoriya SVG ikonlari', renderAdminCategoryIconsBody(), { onBack: "switchTab('settings')" });
     return '';
@@ -3036,7 +3030,7 @@
   function renderHelpTab() {
     return `
       ${browserBridge ? '' : '<h1>Yordam</h1>'}
-      <section class="plat-support-compose st-ask"><h3>Savol yozing</h3><textarea id="plat-support-new-msg" rows="3" maxlength="5000" placeholder="Masalan: obunani qanday uzaytiraman?"></textarea><button type="button" class="primary" onclick="submitNewSupportMessage()">${pIcon('send',16)} Yuborish</button></section>
+      <section class="plat-support-compose st-ask"><h3>Savol yozing</h3><textarea id="plat-support-new-msg" rows="3" maxlength="2000" placeholder="Masalan: obunani qanday uzaytiraman?"></textarea><button type="button" class="primary" onclick="submitNewSupportMessage()">${pIcon('send',16)} Yuborish</button></section>
       ${mySupportTickets.length ? `<button type="button" class="plat-my-tickets-link" onclick="openSupportPage('history')">${pIcon('inbox',17)}<span><b>Murojaatlarim</b><small>${mySupportTickets.length} ta</small></span><em>${pIcon('arrowRight',16)}</em></button>` : ''}
       <h2 class="plat-section-title">Savol-javob</h2>
       <div class="card plat-faq-card">${FAQ_ITEMS.map(([q, a]) => `<div class="plat-faq-item"><button type="button" class="plat-faq-q" onclick="toggleFaq(this)"><span>${q}</span><span class="plat-faq-chevron">${pIcon('chevronDown', 16)}</span></button><div class="plat-faq-a"><div class="plat-faq-a-inner">${a}</div></div></div>`).join('')}</div>
@@ -3110,100 +3104,91 @@
       <button class="secondary" onclick="openSupportPage()">${pIcon('headset',16)} Do'kon sozlash bo'yicha yordam</button>
     `;
   }
-  // New message and ticket history are two distinct user journeys.
-  // They share the same existing support API, without duplicating tickets.
-  let supportUserView = 'new';
-  function openSupportPage(view = 'new') {
-    supportUserView = view === 'history' ? 'history' : 'new';
-    openPage('SUPPORT');
-    loadMySupportTickets();
-  }
-  function switchSupportUserView(view) {
-    supportUserView = view === 'history' ? 'history' : 'new';
-    rerenderActivePage();
-  }
+  // ======================================================================
+  // Yordam chati: bitta oyna (ustore-chat.js). Xabar darhol chiqadi, sahifa
+  // qayta chizilmaydi; eski murojaatlar "Tarix" tugmasida.
+  // ======================================================================
   async function loadMySupportTickets() {
-    mySupportTicketsLoading = true; render();
+    mySupportTicketsLoading = true;
     try { mySupportTickets = (await callPlatformApi('platform_get_my_support_tickets', { type: 'SUPPORT' })).tickets || []; }
     catch (e) { console.error(e); mySupportTickets = []; }
     finally {
       mySupportTicketsLoading = false;
-      // Support sahifasining o'zida HAM, endi bo'sh (activePage=null) Bosh
-      // sahifa dashboard'ida ham (u ham mySupportTickets'dan "yangi
-      // xabarlar" statistikasini ko'rsatadi) qayta chizish kerak.
-      if (activePage === 'SUPPORT' || (!activePage && !isAdminMode && (currentTab === 'home' || currentTab === 'help'))) render();
+      // Bosh sahifa va Yordam tabidagi hisoblagichlar yangilanadi.
+      if (!activePage && !isAdminMode && (currentTab === 'home' || currentTab === 'help')) render();
     }
   }
-  function renderSupportBody() {
-    const viewHistory = supportUserView === 'history';
-    const ticketsHtml = mySupportTicketsLoading
-      ? `<div class="plat-support-loading" role="status">Murojaatlar yuklanmoqda...</div>`
-      : mySupportTickets.length ? `<div class="plat-ticket-list">${mySupportTickets.map((t) => `<button type="button" onclick="openSupportThread(${t.id})"><span class="plat-ticket-icon">${pIcon('chat',16)}</span><span class="plat-ticket-copy"><b>${t.subject ? escapeHtml(t.subject) : `Murojaat #${escapeHtml(String(t.id))}`}</b><small>#${escapeHtml(String(t.id))} · ${formatDate(t.createdAt)}</small></span><span class="status-pill status-${t.status==='ANSWERED'?'ACTIVE':t.status==='CLOSED'?'DISABLED':'PROVISIONING'}">${supportStatusLabel(t.status)}</span>${pIcon('arrowRight',15)}</button>`).join('')}</div>`
-      : `<div class="plat-empty-inline">${pIcon('inbox',22)}<p>Hozircha murojaatingiz yo‘q.</p><button type="button" class="secondary" onclick="switchSupportUserView('new')">Birinchi savolni yuborish</button></div>`;
-    return `
-      <div class="plat-support-view-tabs" role="group" aria-label="Murojaat turi">
-        <button type="button" class="${!viewHistory ? 'active' : ''}" aria-pressed="${!viewHistory}" onclick="switchSupportUserView('new')">${pIcon('chat',16)} Yangi murojaat</button>
-        <button type="button" class="${viewHistory ? 'active' : ''}" aria-pressed="${viewHistory}" onclick="switchSupportUserView('history')">${pIcon('inbox',16)} Murojaatlarim${mySupportTickets.length ? ` (${mySupportTickets.length})` : ''}</button>
-      </div>
-      ${!viewHistory ? `<div class="plat-support-compose"><label for="plat-support-new-msg">Xabaringiz</label><textarea id="plat-support-new-msg" rows="4" maxlength="5000" placeholder="Masalan: do‘konim obunasini qanday yangilayman?"></textarea><button class="primary" onclick="submitNewSupportMessage()">${pIcon('chat',16)} Xabarni yuborish</button></div>` : `
-      <div class="plat-support-history-title"><div><h3>Oldingi murojaatlar</h3><p>Holat va javoblarni ko‘rish uchun murojaatni tanlang.</p></div></div>
-      ${ticketsHtml}`}
-    `;
+  const supportTicketNote = (t) => `${supportStatusLabel(t.status)} · ${formatDate(t.createdAt)}`;
+  const supportTicketName = (t) => t.subject || `Murojaat #${t.id}`;
+  async function sendSupportChatFile(file) {
+    if (file.size > 6 * 1024 * 1024) { showToast("Rasm hajmi 6MB dan katta bo'lmasin.", 'warning'); throw new Error('too_large'); }
+    return { base64: await fileToBase64(file), mimeType: file.type };
   }
-  async function submitNewSupportMessage() {
+  // asAdmin: super admin paneli javob beradigan tomon.
+  function openSupportChat({ ticketId = null, asAdmin = false, title = 'UStorE Support', subtitle = 'Odatda tez javob beramiz', closed = false, showHistory = false } = {}) {
+    let id = ticketId ? Number(ticketId) : null;
+    const actions = asAdmin
+      ? (closed ? [] : [{ label: 'Murojaatni yopish', icon: 'check', run: async (chat) => {
+          if (!id || !(await showConfirm('Bu murojaatni yopmoqchimisiz?'))) return;
+          try {
+            await callPlatformApi('platform_close_support_ticket', { ticketId: id });
+            chat.setClosed(true);
+          } catch (e) { showToast(e.message || String(e), 'error'); }
+        } }])
+      : [{ label: 'Tarix', icon: 'history', run: (chat) => chat.showList(
+          mySupportTickets.map((t) => ({ id: t.id, closed: t.status === 'CLOSED', title: supportTicketName(t), note: supportTicketNote(t) })),
+          (item) => openSupportChat({ ticketId: item.id, closed: item.closed, subtitle: item.title }),
+        ) }];
+    const chat = window.UChat.open({
+      key: `platform-${asAdmin ? 'admin' : 'user'}-${id || 'current'}`,
+      title, subtitle, closed, attach: true, actions,
+      load: async () => {
+        if (!id) {
+          await loadMySupportTickets();
+          id = mySupportTickets.find((t) => t.status !== 'CLOSED')?.id || null;
+          if (!id) return [];
+        }
+        const data = await callPlatformApi('platform_get_support_messages', { ticketId: id, asAdmin });
+        if (data.status) chat.setClosed(data.status === 'CLOSED');
+        return (data.messages || []).map((m) => ({ ...m, own: m.own ?? (asAdmin ? m.sender === 'ADMIN' : m.sender === 'USER') }));
+      },
+      send: async (text, file) => {
+        const attachmentUpload = file ? await sendSupportChatFile(file) : undefined;
+        if (!id) {
+          const result = await callPlatformApi('platform_create_support_ticket', { type: 'SUPPORT', message: text || 'Rasm', attachmentUpload });
+          id = result.ticketId;
+          void loadMySupportTickets();
+          return null;
+        }
+        const result = await callPlatformApi('platform_send_support_message', { ticketId: id, body: text, asAdmin, attachmentUpload });
+        return result.message || null;
+      },
+      onClose: () => {
+        if (asAdmin) void loadAdminSupportTickets();
+        else void loadMySupportTickets();
+      },
+    });
+    if (showHistory) actions[0]?.run(chat);
+    return chat;
+  }
+  // Yordam tabidagi savol maydoni: chat ochiladi va xabar o'sha zahoti ketadi.
+  function submitNewSupportMessage() {
     if (blockedUntilTelegram()) return;
-    const el = document.getElementById('plat-support-new-msg');
-    const message = el?.value.trim();
-    if (!message) return showToast('Xabar matnini yozing.', 'warning');
-    el.disabled = true;
-    try {
-      const result = await callPlatformApi('platform_create_support_ticket', { type: 'SUPPORT', message });
-      el.value = '';
-      await loadMySupportTickets();
-      supportUserView = 'history';
-      openSupportThread(result.ticketId);
-    } catch (e) {
-      showToast("Yuborilmadi: " + (e.message || e), 'error');
-    } finally {
-      if (el) el.disabled = false;
-    }
+    const field = document.getElementById('plat-support-new-msg');
+    const text = (field?.value || '').trim();
+    if (!text) { showToast('Savolingizni yozing.', 'warning'); return; }
+    field.value = '';
+    openSupportChat().send(text);
   }
-  function supportThreadTitle() { return activeSupportTicketId ? `Murojaat #${activeSupportTicketId}` : 'Murojaat'; }
-  async function openSupportThread(ticketId) {
-    activeSupportTicketId = ticketId;
-    activeSupportMessages = [];
-    openPage('SUPPORT_THREAD');
-    await loadSupportThreadMessages();
+  async function openSupportPage(view) {
+    if (blockedUntilTelegram()) return;
+    if (view === 'history' && !mySupportTickets.length) await loadMySupportTickets();
+    openSupportChat({ showHistory: view === 'history' });
   }
-  async function loadSupportThreadMessages() {
-    activeSupportLoading = true; render();
-    try { activeSupportMessages = (await callPlatformApi('platform_get_support_messages', { ticketId: activeSupportTicketId })).messages || []; }
-    catch (e) { console.error(e); }
-    finally { activeSupportLoading = false; if (activePage === 'SUPPORT_THREAD' || activePage === 'ADMIN_SUPPORT_THREAD') render(); }
-  }
-  function renderSupportThreadBody() {
-    return `
-      <div class="plat-chat-shell">
-        <div class="plat-chat-info"><span>${pIcon('headset',24)}</span><div><b>UStorE Support</b><small>Murojaat #${escapeHtml(String(activeSupportTicketId || ''))}</small></div></div>
-        <div class="plat-chat-messages">${activeSupportLoading ? `<p class="muted">Yuklanmoqda...</p>` : activeSupportMessages.length ? activeSupportMessages.map((m)=>`<div class="plat-chat-msg ${m.sender==='ADMIN'?'support':'mine'}"><div>${m.sender==='ADMIN'?'<b>UStorE Support</b>':''}<p>${escapeHtml(m.body)}</p>${m.attachmentUrl?`<img src="${escapeHtml(m.attachmentUrl)}" alt="Biriktirma">`:''}<small>${formatDate(m.createdAt)}</small></div></div>`).join('') : `<div class="plat-chat-empty">Suhbat shu yerda boshlanadi.</div>`}</div>
-        <div class="plat-chat-compose"><textarea id="plat-support-reply-msg" rows="2" placeholder="Xabaringizni yozing..."></textarea><button class="primary" ${sendingSupportMessage?'disabled':''} onclick="sendSupportReply()">${pIcon('chat',15)} ${sendingSupportMessage?'Yuborilmoqda...':'Yuborish'}</button></div>
-      </div>
-    `;
-  }
-  async function sendSupportReply() {
-    const el = document.getElementById('plat-support-reply-msg');
-    const body = el?.value.trim();
-    if (!body) return showToast('Xabar matnini yozing.', 'warning');
-    sendingSupportMessage = true; render();
-    try {
-      await callPlatformApi('platform_send_support_message', { ticketId: activeSupportTicketId, body });
-      await loadSupportThreadMessages();
-      if (isAdminMode) await loadAdminSupportTickets();
-    } catch (e) {
-      showToast("Yuborilmadi: " + (e.message || e), 'error');
-    } finally {
-      sendingSupportMessage = false; render();
-    }
+  function openSupportThread(ticketId) {
+    if (blockedUntilTelegram()) return;
+    const ticket = mySupportTickets.find((t) => t.id === Number(ticketId));
+    openSupportChat({ ticketId, closed: ticket?.status === 'CLOSED', subtitle: ticket ? supportTicketName(ticket) : `Murojaat #${ticketId}` });
   }
 
   // ======================================================================
@@ -3302,25 +3287,14 @@
     return `<div class="plat-tab-head">${browserBridge ? '' : '<h1>Yordam</h1>'}</div>${renderAdminSupportBody()}`;
   }
   async function openAdminSupportThread(ticketId) {
-    activeSupportTicketId = ticketId;
-    activeSupportMessages = [];
-    openPage('ADMIN_SUPPORT_THREAD');
-    await loadSupportThreadMessages();
-  }
-  function renderAdminSupportThreadBody() {
-    const ticket = adminSupportTickets.find((t) => t.id === activeSupportTicketId);
-    return `
-      ${ticket && ticket.status !== 'CLOSED' ? `<button class="secondary" onclick="closeAdminSupportThread()">Murojaatni yopish</button>` : ''}
-      ${renderSupportThreadBody()}
-    `;
-  }
-  async function closeAdminSupportThread() {
-    if (!(await showConfirm("Bu murojaatni yopmoqchimisiz?"))) return;
-    try {
-      await callPlatformApi('platform_close_support_ticket', { ticketId: activeSupportTicketId });
-      await loadAdminSupportTickets();
-      switchTab('support');
-    } catch (e) { showToast(e.message || String(e), 'error'); }
+    const id = Number(ticketId);
+    if (!adminSupportTickets.some((t) => t.id === id)) await loadAdminSupportTickets();
+    const ticket = adminSupportTickets.find((t) => t.id === id);
+    const who = ticket ? (ticket.requesterUsername ? `@${ticket.requesterUsername}` : (ticket.requesterFirstName || 'Foydalanuvchi')) : `Murojaat #${id}`;
+    openSupportChat({
+      ticketId: id, asAdmin: true, closed: ticket?.status === 'CLOSED', title: who,
+      subtitle: [`#${id}`, ticket?.type === 'BUG_REPORT' ? 'Xato haqida' : 'Savol', ticket?.pageContext].filter(Boolean).join(' · '),
+    });
   }
 
   // Google akkaunt qatori: server yoqilganini yoki ulanganini aytmaguncha chiqmaydi.
@@ -4801,13 +4775,17 @@
     return `<div class="plat-owner-inbox st-inbox" role="list">${ownerNotifications.map((n)=>{
       const title = n.kind === 'TERMINATED' ? "Do'kon o'chirildi" : n.kind === 'FROZEN' ? "Do'kon muzlatildi" : "Do'kon yoqildi";
       const unread = !n.readAt;
+      const contact = escapeHtml(platformLifecycleSettings.supportLabel || "Admin bilan bog'lanish");
+      const actions = [
+        n.kind !== 'REACTIVATED' ? `<button type="button" class="is-main" onclick="openLifecycleSupport()" aria-label="${contact}" title="${contact}">${pIcon('headset',19)}</button>` : '',
+        unread ? `<button type="button" onclick="markOwnerNotificationRead('${n.id}')" aria-label="O‘qildi deb belgilash" title="O‘qildi deb belgilash">${pIcon('checkDouble',19)}</button>` : '',
+        n.kind === 'FROZEN' ? `<button type="button" class="is-word" onclick="switchTab('subscription')">To'lov</button>` : '',
+      ].join('');
       return `<article class="plat-owner-inbox-item ${unread?'is-unread':''}" role="listitem">
         <div class="plat-owner-inbox-icon">${pIcon(n.kind==='FROZEN'?'lock':n.kind==='TERMINATED'?'info':'checkCircle',20)}</div>
         <div class="plat-owner-inbox-copy"><h3>${title}</h3><p><b>${escapeHtml(n.shopName || "Do'kon")}</b> · ${escapeHtml(formatDateTime(n.happenedAt))}</p>
-        ${n.reason?`<p>Sabab: ${escapeHtml(n.reason)}</p>`:''}
-        <div class="plat-owner-inbox-actions">${n.kind !== 'REACTIVATED' ? `<button class="primary" onclick="openLifecycleSupport()">${escapeHtml(platformLifecycleSettings.supportLabel || "Admin bilan bog'lanish")}</button>` : ''}
-        ${n.kind === 'FROZEN' ? `<button class="secondary" onclick="switchTab('subscription')">To'lov</button>` : ''}
-        ${unread?`<button class="secondary" onclick="markOwnerNotificationRead('${n.id}')">O‘qildi</button>`:''}</div></div>
+        ${n.reason?`<p>Sabab: ${escapeHtml(n.reason)}</p>`:''}</div>
+        ${actions ? `<div class="st-inbox-actions">${actions}</div>` : ''}
       </article>`;
     }).join('')}</div>`;
   }
@@ -5815,10 +5793,8 @@
   window.toggleUzumAccess = toggleUzumAccess;
   // 4.4/4.5-band: Yordam bo'limi
   window.openSupportPage = openSupportPage;
-  window.switchSupportUserView = switchSupportUserView;
   window.submitNewSupportMessage = submitNewSupportMessage;
   window.openSupportThread = openSupportThread;
-  window.sendSupportReply = sendSupportReply;
   window.onBugReportAttachmentPicked = onBugReportAttachmentPicked;
   window.submitBugReport = submitBugReport;
   window.openAdminTariffsPage = openAdminTariffsPage;
@@ -5829,7 +5805,6 @@
   window.setAdminSupportFilter = setAdminSupportFilter;
   window.setAdminSupportTypeFilter = setAdminSupportTypeFilter;
   window.openAdminSupportThread = openAdminSupportThread;
-  window.closeAdminSupportThread = closeAdminSupportThread;
   window.setRequestsFilter = setRequestsFilter;
   window.setRequestsSubFilter = setRequestsSubFilter;
   window.setRequestsSearch = setRequestsSearch;

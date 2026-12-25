@@ -67,7 +67,7 @@ test('ladder shows ALL active tiers as dots (not capped to 3), positioned propor
 
 test('the "add more" message uses the exact required wording ("tovar qo\'shing", never "xarid qiling") and a dynamically computed remaining amount', () => {
   const start = app.indexOf('function renderCart(container)');
-  const block = app.slice(start, start + 13200);
+  const block = app.slice(start, app.indexOf('\n    function ', start + 100));
   assert.match(block, /tovar qo'shing — chegirma \$\{discountPctLabel\(nextTierFull\)\} bo'ladi/);
   assert.doesNotMatch(block, /xarid qiling/i);
   assert.match(block, /Math\.max\(0, nextTierFull\.thresholdAmount - total\)/, 'remaining amount must be computed dynamically from the real threshold, not hardcoded');
@@ -77,13 +77,13 @@ test('reaching the highest tier shows a "you\'re at the max" message instead of 
   const start = app.indexOf('function renderCart(container)');
   // 2026-08-31: renderCart() grew a few lines (per-variant price resolution
   // for cart line items) — window widened to keep reaching this further down.
-  const block = app.slice(start, start + 12600);
+  const block = app.slice(start, app.indexOf('\n    function ', start + 100));
   assert.match(block, /achievedTierIndex === allTiers\.length - 1 \? `<p>\$\{tr\("Eng yuqori chegirma bosqichidasiz\./);
 });
 
 test('the whole ladder is skipped (not rendered) when the shop has zero active tiers — matches the old nextTier-gated behavior of showing nothing', () => {
   const start = app.indexOf('function renderCart(container)');
-  const block = app.slice(start, start + 12200);
+  const block = app.slice(start, app.indexOf('\n    function ', start + 100));
   assert.match(block, /\$\{allTiers\.length \? `<div class="fc-cart-tier-progress">/);
 });
 

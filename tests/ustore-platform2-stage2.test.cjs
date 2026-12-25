@@ -94,10 +94,10 @@ test('Support is fully reachable as a self-contained root tab (renderAdminSuppor
   assert.match(platformApp, /function renderAdminSupportTab\(\) \{\s*\n\s*return `<div class="plat-tab-head">.*<h1>Yordam<\/h1>/);
   assert.doesNotMatch(platformApp, /openAdminSupportPage/, 'the old page-opener function must be fully removed, not left as dead code');
   assert.doesNotMatch(platformApp, /'ADMIN_SUPPORT'\)/, 'no code may still reference the deleted ADMIN_SUPPORT page id');
-  assert.match(platformApp, /if \(p === 'ADMIN_SUPPORT_THREAD'\) return pageShell\(supportThreadTitle\(\), renderAdminSupportThreadBody\(\), \{ onBack: "switchTab\('support'\)" \}\);/);
-  const closeStart = platformApp.indexOf('async function closeAdminSupportThread()');
-  const closeBlock = platformApp.slice(closeStart, platformApp.indexOf('\n  }', closeStart) + 4);
-  assert.match(closeBlock, /switchTab\('support'\);/);
+  // Suhbat endi alohida sahifa emas, ro'yxat ustida ochiladigan oyna: yopilganda ro'yxat yangilanadi.
+  const start = platformApp.indexOf('async function openAdminSupportThread(');
+  assert.match(platformApp.slice(start, platformApp.indexOf('\n  }', start) + 4), /openSupportChat\(/);
+  assert.match(platformApp, /if \(asAdmin\) void loadAdminSupportTickets\(\);/);
 });
 
 test('loadAdminSupportTickets/loadAdminTariffs/loadAdminSettings re-render conditions were updated to match the new tab-based routing (currentTab checks instead of the now-gone activePage/\'profile\'/\'tariffs\' checks) — a stale re-render guard here would silently freeze the UI after a filter change', () => {

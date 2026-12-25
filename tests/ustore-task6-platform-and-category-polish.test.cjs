@@ -25,24 +25,22 @@ test('user shops show coherent, separate status and plan/expiry with status-firs
 });
 
 test('help offers asking a question right there, problem reports and the ticket history', () => {
-  const help = section(platform, 'function renderHelpTab()', 'async function submitNewSupportMessage(');
+  const help = section(platform, 'function renderHelpTab()', 'function renderGuidesHubBody()');
   assert.match(help, /id="plat-support-new-msg"/);
   assert.match(help, /openSupportPage\('history'\)/);
   assert.match(help, /openPage\('BUG_REPORT'\)/);
   assert.match(help, /FAQ_ITEMS/);
-  const body = section(platform, 'function renderSupportBody()', 'async function submitNewSupportMessage(');
-  assert.match(body, /supportUserView === 'history'/);
-  assert.match(body, /!viewHistory\s*\?/);
-  assert.match(body, /ticketsHtml/);
-  assert.match(platform, /window\.switchSupportUserView = switchSupportUserView;/);
+  const chat = section(platform, 'function openSupportChat(', 'function openSupportThread(');
+  assert.match(chat, /label: 'Tarix'/);
+  assert.match(chat, /if \(showHistory\) actions\[0\]\?\.run\(chat\);/);
 });
 
-test('support creates only via existing API and navigates to newly created ticket', () => {
-  const src = section(platform, 'async function submitNewSupportMessage()', 'function supportThreadTitle()');
-  assert.match(src, /platform_create_support_ticket/);
-  assert.match(src, /type: 'SUPPORT', message/);
-  assert.match(src, /supportUserView = 'history'/);
-  assert.match(src, /openSupportThread\(result\.ticketId\)/);
+test('support creates only via existing API, and a question typed on the help tab goes straight into the chat', () => {
+  const src = section(platform, 'function submitNewSupportMessage()', 'async function openSupportPage(');
+  assert.match(src, /openSupportChat\(\)\.send\(text\);/);
+  const chat = section(platform, 'function openSupportChat(', 'async function openSupportPage(');
+  assert.match(chat, /platform_create_support_ticket/);
+  assert.match(chat, /id = result\.ticketId;/);
 });
 
 test('renewal bypasses tariff shopping carousel and uses the same payment/period flow', () => {

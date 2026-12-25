@@ -913,7 +913,7 @@ test('5.3: coordinates are only ever used to build a maps link, never rendered a
   const app = fs.readFileSync(path.join(__dirname, '..', 'ustore-shop-app.js'), 'utf8');
   const start = app.indexOf('function renderProfile');
   const end = app.indexOf('shopInfoIsEmpty()', start);
-  const block = app.slice(start, end > start ? end : start + 2500);
+  const block = app.slice(start, end > start ? end : start + 4500);
   assert.match(block, /const mapsUrl = coords \? `https:\/\/www\.google\.com\/maps\?q=\$\{encodeURIComponent\(coords\)\}` : null/);
   assert.doesNotMatch(block, /\$\{coords\}|\$\{escapeHtml\(coords\)\}|\$\{shopContact\.coordinates\}/);
 });
@@ -1624,7 +1624,8 @@ test('all local-image entry points log FILE_SELECTED immediately after obtaining
 // tag actually carries a cache-busting query string at all.
 test('cache-busting: every local script/stylesheet tag in index.html carries a ?v= query string', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-  for (const file of ['ustore.css', 'ustore-image-io.js', 'ustore-commerce.js', 'config.public.js', 'ustore-shop-app.js']) {
+  // Katta ikki fayl siqilgan nusxasi bilan ulanadi (scripts/build-mini.mjs).
+  for (const file of ['ustore.min.css', 'ustore-image-io.js', 'ustore-commerce.js', 'config.public.js', 'ustore-shop-app.min.js']) {
     const re = new RegExp(`${file.replace('.', '\\.')}\\?v=\\d+"`);
     assert.match(html, re, `${file} must be referenced with a ?v= cache-busting query string`);
   }

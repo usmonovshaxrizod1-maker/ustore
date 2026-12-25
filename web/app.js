@@ -1029,7 +1029,9 @@ async function renderRoute(routeState, reason = 'refresh') {
     if (welcome) globalThis.USTORE_SHOP_WELCOME.update(welcome, {name:context.shop.name,logoUrl:context.shop.logoUrl,theme:context.shop.designSettings,locale:uiLocale});
     try { globalThis.sessionStorage?.setItem?.(`ustore:shop:entered:${location.hostname.toLowerCase()}`, '1'); } catch (_) {}
     try { globalThis.localStorage?.setItem?.(`ustore:shop:brand:${location.hostname.toLowerCase()}`, JSON.stringify({name:context.shop.name,logoUrl:context.shop.logoUrl,theme:context.shop.designSettings || null})); } catch (_) {}
-    const protectedRoute=routeState.route.auth||routeState.route.admin;
+    // Sevimlilar va yordam mehmonni do‘kon ichidagi bitta kirish oynasiga olib boradi.
+    const guestInFrame=routeState.route.id==='favorites'||routeState.route.id==='support';
+    const protectedRoute=(routeState.route.auth||routeState.route.admin)&&!guestInFrame;
     if(protectedRoute&&!context.actor){await renderShopSignIn(routeState,epoch);return;}
     if(routeState.route.admin&&!actorIsAdmin(context.actor)){mountShell(routeState,stateView('permission','Ruxsat yo‘q','Bu admin sahifasi uchun do‘kon vakolati kerak.'),'Ruxsat yo‘q');return;}
     if (!await applySharedShopMetadata(routeState, epoch) || epoch !== renderEpoch) return;

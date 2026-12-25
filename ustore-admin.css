@@ -1,0 +1,128 @@
+/* UStorE admin ish joyi. Faqat body.uc-admin (egasining paneli) uchun. */
+body.uc-admin .ustore-bottom-nav,
+body.uc-admin .ustore-desktop-search,
+html body.uc-admin .ustore-topbar nav.ustore-desktop-nav,
+body.uc-admin [data-desktop-tab="orders"],
+body.uc-admin [data-desktop-tab="cart"],
+body.uc-admin #desktop-admin-panel-btn,
+body.uc-admin .fc-admin-home-launcher,
+body.uc-admin #sv-cart{display:none!important}
+body.uc-admin #app-content{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+
+/* ---------- Menyu: telefonda pastda ---------- */
+#uc-admin-nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:52;display:flex;padding:6px;border:1px solid color-mix(in srgb,var(--ustore-border,#e2e8f0) 80%,transparent);border-radius:26px;background:color-mix(in srgb,var(--ustore-card-bg,#fff) 86%,transparent);box-shadow:0 16px 40px rgba(15,23,42,.18);-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6)}
+#uc-admin-nav .uc-admin-brand,#uc-admin-nav .uc-admin-side,#uc-admin-nav .uc-admin-view{display:none}
+#uc-admin-nav .uc-admin-main{display:flex;width:100%;justify-content:space-around;gap:2px}
+#uc-admin-nav button{position:relative;display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border:0;border-radius:20px;background:transparent;color:var(--ustore-secondary-text,#64748b);font-weight:800;transition:transform .15s,color .2s,background .25s}
+#uc-admin-nav button:active{transform:scale(.92)}
+#uc-admin-nav button>span{position:relative;display:grid;place-items:center;width:40px;height:28px;border-radius:14px;transition:background .25s,box-shadow .25s}
+#uc-admin-nav button svg{width:20px;height:20px}
+#uc-admin-nav button small{max-width:100%;overflow:hidden;font-size:10px;letter-spacing:-.01em;white-space:nowrap;text-overflow:ellipsis}
+#uc-admin-nav button.is-on{color:var(--ustore-primary,#2563eb)}
+#uc-admin-nav button.is-on>span{background:linear-gradient(145deg,var(--ustore-primary,#2563eb),var(--ustore-accent,#0ea5e9));color:#fff;box-shadow:0 8px 16px color-mix(in srgb,var(--ustore-primary,#2563eb) 35%,transparent)}
+#uc-admin-nav b{position:absolute;top:-5px;right:-4px;min-width:17px;height:17px;padding:0 4px;border:2px solid var(--ustore-card-bg,#fff);border-radius:99px;background:#ef4444;color:#fff;font-size:9.5px;line-height:13px;text-align:center}
+#uc-admin-nav em{position:absolute;top:-2px;right:2px;width:9px;height:9px;border:2px solid var(--ustore-card-bg,#fff);border-radius:50%;background:#f59e0b}
+
+/* ---------- Menyu: kompyuterda chap tomonda ---------- */
+@media (min-width:1024px){
+  body.uc-admin{padding-left:236px}
+  body.uc-admin .ustore-header-actions{margin-left:auto}
+  body.uc-admin #page-container{left:236px}
+  body.uc-admin #app-content{padding-bottom:40px}
+  #uc-admin-nav{left:0;right:auto;top:0;bottom:0;width:236px;flex-direction:column;gap:4px;padding:16px 12px;border-width:0 1px 0 0;border-radius:0;box-shadow:none;overflow-y:auto}
+  #uc-admin-nav .uc-admin-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+  #uc-admin-nav .uc-admin-brand img{width:40px;height:40px;border-radius:13px;object-fit:contain;background:#fff}
+  #uc-admin-nav .uc-admin-brand span{overflow:hidden;font-size:14px;font-weight:900;color:var(--ustore-text,#111827);white-space:nowrap;text-overflow:ellipsis}
+  #uc-admin-nav .uc-admin-main,#uc-admin-nav .uc-admin-side{display:flex;flex-direction:column;gap:4px}
+  #uc-admin-nav .uc-admin-side{margin-top:10px;padding-top:10px;border-top:1px solid var(--ustore-border,#e2e8f0)}
+  #uc-admin-nav .uc-admin-view{display:flex;margin-top:auto}
+  #uc-admin-nav button{flex:none;flex-direction:row;gap:12px;padding:8px 10px;border-radius:14px;text-align:left}
+  #uc-admin-nav button small{font-size:13px}
+  #uc-admin-nav button.is-on{background:color-mix(in srgb,var(--ustore-primary,#2563eb) 9%,transparent)}
+  #uc-admin-nav .uc-admin-view{border:1px solid var(--ustore-border,#e2e8f0);color:var(--ustore-text,#111827)}
+}
+
+/* ---------- Bosh sahifa ---------- */
+.uc-dash-host{display:flex;flex-direction:column;gap:14px;width:100%;max-width:1180px;margin:0 auto}
+.uc-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;min-height:128px;padding:20px;border-radius:28px;color:#fff;background:linear-gradient(130deg,color-mix(in srgb,var(--ustore-primary,#2563eb) 55%,#0b1020),var(--ustore-primary,#2563eb) 70%,var(--ustore-accent,#0ea5e9));box-shadow:0 18px 40px color-mix(in srgb,var(--ustore-primary,#2563eb) 30%,transparent)}
+.uc-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:url(./assets/art/bubbles.webp) right center/cover;mix-blend-mode:screen;opacity:.9}
+.uc-hero small{font-size:12.5px;font-weight:700;opacity:.82}
+.uc-hero h2{margin:2px 0 0;font-size:24px;font-weight:900;line-height:1.15}
+.uc-hero button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-size:13px;font-weight:800;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.uc-hero button svg{width:17px;height:17px}
+.uc-dash-inline .fc-command-backdrop{position:static!important;display:block!important;padding:0!important;background:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;animation:none!important}
+.uc-dash-inline .fc-command-panel{position:static!important;width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;margin:0!important;border-radius:24px!important;box-shadow:0 8px 26px rgba(15,23,42,.06)!important;animation:none!important;transform:none!important;overflow:hidden}
+.uc-dash-inline .fc-command-scroll{max-height:none!important;overflow:visible!important}
+.uc-dash-inline .fc-command-close,.uc-dash-inline [onclick^="closeAdminCommandCenter()"]{display:none!important}
+.uc-dash-inline .fc-command-shop,.uc-dash-inline .fc-command-view-actions{display:none!important}
+
+/* ---------- Dizayn qoralamasi ---------- */
+.uc-draft{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border:1px solid #fcd34d;border-radius:20px;background:#fffbeb;color:#92400e}
+.uc-draft>span{display:flex;align-items:center;gap:8px;font-size:13px}
+.uc-draft svg{width:17px;height:17px}
+.uc-draft>div{display:flex;gap:8px;flex-wrap:wrap}
+.uc-draft button,#uc-preview-bar button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 11px;border:0;border-radius:999px;font-size:12.5px;font-weight:800;white-space:nowrap}
+.uc-draft button.is-main,#uc-preview-bar button.is-main{background:#16a34a;color:#fff;box-shadow:0 8px 18px rgba(22,163,74,.3)}
+.uc-draft button.is-soft{background:#fff;color:#92400e;box-shadow:inset 0 0 0 1px #fcd34d}
+.uc-draft button.is-icon{width:38px;padding:0;justify-content:center;background:#fff;color:#b91c1c;box-shadow:inset 0 0 0 1px #fecaca}
+
+#uc-preview-bar{position:fixed;left:50%;top:calc(var(--ustore-header-height,64px) + 8px);z-index:60;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 16px);padding:6px 6px 6px 14px;transform:translateX(-50%);border-radius:999px;background:rgba(15,23,42,.9);color:#fff;box-shadow:0 14px 34px rgba(15,23,42,.35);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#uc-preview-bar>span{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;white-space:nowrap}
+#uc-preview-bar svg{width:15px;height:15px}
+#uc-preview-bar button{min-height:32px;padding:0 12px;font-size:11.5px}
+#uc-preview-bar button.is-soft{background:rgba(255,255,255,.16);color:#fff}
+@media (max-width:430px){#uc-preview-bar>span{font-size:0}#uc-preview-bar>span svg{width:17px;height:17px}}
+
+/* ---------- Tovarlar | Ombor ---------- */
+.uc-seg{display:flex;width:max-content;margin:0 auto 12px;padding:4px;gap:4px;border-radius:999px;background:var(--ustore-card-bg,#fff);box-shadow:0 4px 16px rgba(15,23,42,.08)}
+.uc-seg button{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--ustore-secondary-text,#475569);font-size:13px;font-weight:800;transition:background .25s,color .2s}
+.uc-seg button svg{width:16px;height:16px}
+.uc-seg button.is-on{background:var(--ustore-button,#2563eb);color:var(--ustore-button-text,#fff)}
+
+/* ---------- "Yana" ---------- */
+.uc-more{max-width:880px;margin:0 auto}
+.uc-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:700px){.uc-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.uc-tiles button{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:10px;min-height:124px;padding:14px;border:1px solid var(--ustore-border,#e6ebf3);border-radius:24px;background:linear-gradient(160deg,var(--ustore-card-bg,#fff) 55%,color-mix(in srgb,var(--ustore-primary,#2563eb) 7%,var(--ustore-card-bg,#fff)));color:var(--ustore-text,#111827);text-align:left;box-shadow:0 8px 22px rgba(15,23,42,.06);transition:transform .18s cubic-bezier(.2,.9,.25,1),box-shadow .18s}
+.uc-tiles button:hover{transform:translateY(-3px);box-shadow:0 14px 30px rgba(15,23,42,.11)}
+.uc-tiles button:active{transform:scale(.96)}
+.uc-tiles img{width:58px;height:58px;object-fit:contain;filter:drop-shadow(0 8px 10px rgba(37,99,235,.22));transition:transform .3s cubic-bezier(.2,1.6,.4,1)}
+.uc-tiles button:hover img{transform:translateY(-3px) rotate(-6deg) scale(1.08)}
+.uc-tiles b{font-size:13.5px;line-height:1.25}
+.uc-tiles em{position:absolute;top:12px;right:12px;display:grid;place-items:center;min-width:20px;height:20px;border-radius:99px;background:#ef4444;color:#fff;font-size:11px;font-style:normal;font-weight:900}
+
+/* ---------- Yangi buyurtma ---------- */
+.uc-drop{position:fixed;left:50%;top:calc(var(--ustore-header-height,64px) + 10px);z-index:135;display:flex;align-items:center;gap:12px;min-width:250px;padding:10px 18px 10px 10px;transform:translateX(-50%);border:1px solid rgba(255,255,255,.7);border-radius:22px;background:rgba(255,255,255,.92);color:#0f172a;text-align:left;box-shadow:0 22px 50px rgba(15,23,42,.28);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);animation:uc-drop-in .7s cubic-bezier(.2,1.5,.4,1)}
+.uc-drop img{width:52px;height:52px;animation:uc-drop-box .9s .2s cubic-bezier(.2,1.5,.4,1) both}
+.uc-drop span{display:flex;flex-direction:column}
+.uc-drop small{font-size:11.5px;font-weight:800;color:#16a34a}
+.uc-drop b{font-size:17px;font-weight:900}
+@keyframes uc-drop-in{from{opacity:0;translate:0 -60px;scale:.85}}
+@keyframes uc-drop-box{from{translate:0 -34px;rotate:-20deg;opacity:0}}
+@media (prefers-reduced-motion:reduce){.uc-drop,.uc-drop img{animation:none}}
+
+/* ---------- Kvadrat logo ---------- */
+.uc-square-logo{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:10px 0;padding:12px;border:1px solid var(--ustore-border,#e6ebf3);border-radius:18px}
+.uc-square-preview{display:grid;place-items:center;flex:0 0 60px;width:60px;height:60px;overflow:hidden;border-radius:18px;background:#f4f6fa;color:#94a3b8}
+.uc-square-preview img{width:100%;height:100%;object-fit:contain}
+.uc-square-logo>div:nth-child(2){display:flex;flex:1 1 150px;min-width:0;flex-direction:column;gap:2px}
+.uc-square-logo b{font-size:13px}
+.uc-square-logo small{font-size:11px;color:var(--ustore-secondary-text,#64748b)}
+.uc-square-logo button{flex:0 0 auto}
+
+/* ---------- Rasm fonini kesish ---------- */
+#uc-cut-pill{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));z-index:130;min-height:46px;padding:0 22px;transform:translateX(-50%);border:1px solid rgba(255,255,255,.35);border-radius:999px;background:linear-gradient(135deg,#111827,#1e3a8a);color:#fff;font-size:14px;font-weight:800;white-space:nowrap;box-shadow:0 16px 36px rgba(15,23,42,.35);animation:uc-pill-in .45s cubic-bezier(.2,1.5,.4,1)}
+@keyframes uc-pill-in{from{opacity:0;translate:0 24px}}
+.uc-cut{position:fixed;inset:0;z-index:140;display:grid;place-items:center;padding:18px;background:rgba(15,23,42,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.uc-cut section{width:min(420px,100%);padding:14px;border-radius:28px;background:#fff;box-shadow:0 30px 70px rgba(0,0,0,.4)}
+.uc-cut-view{position:relative;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;border-radius:20px;background:#f4f6fa}
+.uc-cut-view.is-cut{background:repeating-conic-gradient(#e2e8f0 0 25%,#fff 0 50%) 0 0/22px 22px}
+.uc-cut-view img{max-width:100%;max-height:100%;object-fit:contain}
+.uc-cut-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(255,255,255,.82);color:#1e3a8a;font-size:13px}
+.uc-cut-wait[hidden]{display:none}
+.uc-cut-wait i{width:42px;height:42px;border:4px solid #dbeafe;border-top-color:#2563eb;border-radius:50%;animation:uc-spin .8s linear infinite}
+@keyframes uc-spin{to{rotate:360deg}}
+.uc-cut-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:12px}
+.uc-cut-actions button{min-height:48px;border:0;border-radius:16px;background:#eef2f7;color:#1f2937;font-size:14px;font-weight:800}
+.uc-cut-actions button.is-main{background:#2563eb;color:#fff;box-shadow:0 12px 24px rgba(37,99,235,.35)}
+.uc-cut-actions button:disabled{opacity:.6}

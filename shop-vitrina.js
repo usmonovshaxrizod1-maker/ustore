@@ -180,7 +180,9 @@ const ShopVitrina = (() => {
   function topHtml() {
     const list = shownProducts();
     if (!list.length) return '';
-    return [switchHtml(list), storiesHtml(list), stageHtml(list), dealHtml(), mosaicHtml()].join('');
+    // Aksiya va kataloglar bitta ustunda — keng ekranda sahnaning yonida turadi.
+    const side = `${dealHtml()}${mosaicHtml()}`;
+    return [switchHtml(list), storiesHtml(list), stageHtml(list), side ? `<div class="sv-side fc-home-default-block">${side}</div>` : ''].join('');
   }
 
   function shelfTitleHtml() {
@@ -403,24 +405,11 @@ const ShopVitrina = (() => {
 
   /* ---------- Savat ---------- */
 
+  // Suzuvchi "Savat" paneli olib tashlandi: savat soni menyuda turadi va
+  // qo'shilganda mini savat tushadi — bir vaqtda uchta xabar chiqmasin.
   function syncCart() {
-    let el = document.getElementById('sv-cart');
-    const count = [...Object.values(cart), ...Object.values(bundleCart)].reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
-    const show = count > 0 && isActive() && (currentTab === 'home' || currentTab === 'categories')
-      && !activePage && !selectedProductModal && !activePopupModal && !feedEl;
-    document.body.classList.toggle('sv-has-cart', show);
-    if (!show) { if (el) el.hidden = true; return; }
-    if (!el) {
-      el = document.createElement('button');
-      el.type = 'button';
-      el.id = 'sv-cart';
-      el.className = 'sv-cart';
-      el.dataset.sv = 'cart';
-      document.body.appendChild(el);
-    }
-    el.hidden = false;
-    el.style.bottom = `${navHeight() + 8}px`;
-    el.innerHTML = `<span>${tr('Savat', 'Корзина')} · ${count} ${tr('ta', 'шт.')}</span><b>${money(checkoutSubtotal())} →</b>`;
+    document.getElementById('sv-cart')?.remove();
+    document.body.classList.remove('sv-has-cart');
   }
 
   const cartCount = () => [...Object.values(cart), ...Object.values(bundleCart)].reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
@@ -428,10 +417,12 @@ const ShopVitrina = (() => {
   // Savatga qo'shilgan tovar rasmi pastdagi savat tugmasiga uchib boradi.
   function fly(src, from) {
     if (reduceMotion()) return;
-    const target = document.querySelector('.zl-cart') || document.getElementById('nav-cart');
+    // Ko'rinib turgan savat tugmasi: Zal, kompyuter sarlavhasi yoki pastki menyu.
+    const target = ['.zl-cart', '#desktop-nav-cart-btn', '#header-cart-btn', '#nav-cart']
+      .map((selector) => document.querySelector(selector))
+      .find((el) => el && el.getBoundingClientRect().width > 0);
     if (!src || !from?.width || !target?.animate) return;
     const to = target.getBoundingClientRect();
-    if (!to.width) return;
     const size = Math.min(from.width, 150);
     const ghost = document.createElement('img');
     ghost.src = src;
@@ -451,7 +442,8 @@ const ShopVitrina = (() => {
     ], { duration: 650, easing: 'cubic-bezier(.45,.05,.35,1)' });
     flight.onfinish = () => ghost.remove();
     flight.oncancel = () => ghost.remove();
-    target.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 320, delay: 600 });
+    // Savat rasmni "yutib" oladi.
+    target.animate([{ scale: '1' }, { scale: '1.3 .8' }, { scale: '.86 1.18' }, { scale: '1' }], { duration: 420, delay: 580 });
   }
 
   // Qo'shilgandan keyin yuqoridan kichik savat tushadi: nima qo'shildi va jami qancha.
