@@ -741,7 +741,7 @@ test('4.1: at least 5 preset themes exist, each defining all 8 color roles', () 
   const end = app.indexOf('// ---- 4.3');
   assert.ok(start >= 0 && end > start, 'DESIGN_THEMES not found');
   const block = app.slice(start, end);
-  const themeIds = [...block.matchAll(/^\s*(\w+): \{ label:/gm)].map(m => m[1]);
+  const themeIds = [...block.matchAll(/^\s*(\w+): \{ (?:get )?label(?:\(\) \{|:)/gm)].map(m => m[1]);
   assert.ok(themeIds.length >= 5, `expected >=5 themes, found ${themeIds.length}`);
   const roleKeysPerTheme = [...block.matchAll(/colors: \{ ([^}]+) \}/g)].map(m => [...m[1].matchAll(/(\w+):/g)].map(x => x[1]));
   for (const roles of roleKeysPerTheme) {

@@ -11589,45 +11589,46 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     // ==================== 4-BLOK: DO'KON DIZAYNI ====================
     const DESIGN_COLOR_KEYS = ['primary','accent','button','buttonText','secondaryButton','pageBg','panelBg','cardBg','inputBg','headerBg','headerText','bottomNavBg','bottomNavText','border','text','secondaryText','mutedText','success','warning','danger'];
+    // Yozuvlar getter: til almashganda sahifa yangi tilda chiqadi.
     const DESIGN_COLOR_LABELS = {
-      primary: tr('Asosiy rang','Основной цвет'), accent: tr("Urg'u rangi",'Акцентный цвет'),
-      button: tr('Asosiy tugma','Основная кнопка'), buttonText: tr('Tugma matni','Текст кнопки'), secondaryButton: tr('Ikkinchi tugma','Вторичная кнопка'),
-      pageBg: tr('Sahifa foni','Фон страницы'), panelBg: tr('Ichki panel foni','Фон внутренних панелей'), cardBg: tr('Kartalar foni','Фон карточек'), inputBg: tr('Input / qidiruv foni','Фон полей / поиска'),
-      headerBg: tr('Header foni','Фон шапки'), headerText: tr('Header matni','Текст шапки'), bottomNavBg: tr('Pastki panel foni','Фон нижней панели'), bottomNavText: tr('Pastki panel matni','Текст нижней панели'),
-      border: tr('Chegara / border','Границы'), text: tr('Asosiy matn','Основной текст'), secondaryText: tr('Ikkinchi matn','Вторичный текст'), mutedText: tr('Xira matn','Приглушённый текст'),
-      success: tr('Muvaffaqiyat / qoldiq','Успех / остаток'), warning: tr('Ogohlantirish','Предупреждение'), danger: tr('Xato / bekor','Ошибка / отмена'),
+      get primary() { return tr('Asosiy rang','Основной цвет'); }, get accent() { return tr("Urg'u rangi",'Акцентный цвет'); },
+      get button() { return tr('Asosiy tugma','Основная кнопка'); }, get buttonText() { return tr('Tugma matni','Текст кнопки'); }, get secondaryButton() { return tr('Ikkinchi tugma','Вторичная кнопка'); },
+      get pageBg() { return tr('Sahifa foni','Фон страницы'); }, get panelBg() { return tr('Ichki panel foni','Фон внутренних панелей'); }, get cardBg() { return tr('Kartalar foni','Фон карточек'); }, get inputBg() { return tr('Input / qidiruv foni','Фон полей / поиска'); },
+      get headerBg() { return tr('Header foni','Фон шапки'); }, get headerText() { return tr('Header matni','Текст шапки'); }, get bottomNavBg() { return tr('Pastki panel foni','Фон нижней панели'); }, get bottomNavText() { return tr('Pastki panel matni','Текст нижней панели'); },
+      get border() { return tr('Chegara / border','Границы'); }, get text() { return tr('Asosiy matn','Основной текст'); }, get secondaryText() { return tr('Ikkinchi matn','Вторичный текст'); }, get mutedText() { return tr('Xira matn','Приглушённый текст'); },
+      get success() { return tr('Muvaffaqiyat / qoldiq','Успех / остаток'); }, get warning() { return tr('Ogohlantirish','Предупреждение'); }, get danger() { return tr('Xato / bekor','Ошибка / отмена'); },
     };
     // ROUND 11: Dark foydalanuvchi ma'qullagan premium navy/slate ko'rinishga
     // yangilandi. Har bir preset barcha yangi semantik rang rollarini beradi.
     const DESIGN_THEMES = {
-      minimal: { label: tr('Minimal', 'Минимал'), colors: { primary:'#2563eb', accent:'#0ea5e9', button:'#2563eb', buttonText:'#ffffff', secondaryButton:'#eef2f7', pageBg:'#f6f8fb', panelBg:'#f1f5f9', cardBg:'#ffffff', inputBg:'#fbfdff', headerBg:'#ffffff', headerText:'#172033', bottomNavBg:'#ffffff', bottomNavText:'#526174', border:'#e2e8f0', text:'#1f2937', secondaryText:'#526174', mutedText:'#7c8a9e', success:'#16a34a', warning:'#d97706', danger:'#dc2626' } },
-      dark: { label: tr('Dark', 'Тёмная'), colors: { primary:'#60a5fa', accent:'#38bdf8', button:'#2f6fed', buttonText:'#ffffff', secondaryButton:'#29415f', pageBg:'#15253c', panelBg:'#192d48', cardBg:'#203652', inputBg:'#182b45', headerBg:'#10243b', headerText:'#f8fafc', bottomNavBg:'#10243b', bottomNavText:'#c7d5e6', border:'#3a5574', text:'#f8fafc', secondaryText:'#c8d5e5', mutedText:'#98abc1', success:'#35c96f', warning:'#f2ad42', danger:'#f05b61' } },
-      sport: { label: tr('Sport', 'Спорт'), colors: { primary:'#16a34a', accent:'#84cc16', button:'#111827', buttonText:'#ffffff', secondaryButton:'#e9f1e8', pageBg:'#f3f6f2', panelBg:'#e9f0e8', cardBg:'#ffffff', inputBg:'#f8faf7', headerBg:'#111827', headerText:'#f8fafc', bottomNavBg:'#111827', bottomNavText:'#cbd5e1', border:'#d5dfd4', text:'#172033', secondaryText:'#52606d', mutedText:'#7b8794', success:'#15803d', warning:'#c96a12', danger:'#c4320a' } },
-      elegant: { label: tr('Elegant', 'Элегант'), colors: { primary:'#6d28d9', accent:'#c084fc', button:'#7c3aed', buttonText:'#ffffff', secondaryButton:'#f0e8fb', pageBg:'#faf7ff', panelBg:'#f5effc', cardBg:'#ffffff', inputBg:'#fcfaff', headerBg:'#ffffff', headerText:'#2e1065', bottomNavBg:'#ffffff', bottomNavText:'#65547b', border:'#e8ddf3', text:'#2e1065', secondaryText:'#65547b', mutedText:'#8f7ca5', success:'#15803d', warning:'#b45309', danger:'#b91c1c' } },
-      bright: { label: tr('Modern', 'Современная'), colors: { primary:'#2563eb', accent:'#60a5fa', button:'#2563eb', buttonText:'#ffffff', secondaryButton:'#eef4ff', pageBg:'#f4f7fb', panelBg:'#f1f5fb', cardBg:'#ffffff', inputBg:'#f8fbff', headerBg:'#ffffff', headerText:'#101828', bottomNavBg:'#ffffff', bottomNavText:'#667085', border:'#dde5ef', text:'#101828', secondaryText:'#667085', mutedText:'#8793a5', success:'#16803c', warning:'#b54708', danger:'#c4320a' } },
+      minimal: { get label() { return tr('Minimal', 'Минимал'); }, colors: { primary:'#2563eb', accent:'#0ea5e9', button:'#2563eb', buttonText:'#ffffff', secondaryButton:'#eef2f7', pageBg:'#f6f8fb', panelBg:'#f1f5f9', cardBg:'#ffffff', inputBg:'#fbfdff', headerBg:'#ffffff', headerText:'#172033', bottomNavBg:'#ffffff', bottomNavText:'#526174', border:'#e2e8f0', text:'#1f2937', secondaryText:'#526174', mutedText:'#7c8a9e', success:'#16a34a', warning:'#d97706', danger:'#dc2626' } },
+      dark: { get label() { return tr('Dark', 'Тёмная'); }, colors: { primary:'#60a5fa', accent:'#38bdf8', button:'#2f6fed', buttonText:'#ffffff', secondaryButton:'#29415f', pageBg:'#15253c', panelBg:'#192d48', cardBg:'#203652', inputBg:'#182b45', headerBg:'#10243b', headerText:'#f8fafc', bottomNavBg:'#10243b', bottomNavText:'#c7d5e6', border:'#3a5574', text:'#f8fafc', secondaryText:'#c8d5e5', mutedText:'#98abc1', success:'#35c96f', warning:'#f2ad42', danger:'#f05b61' } },
+      sport: { get label() { return tr('Sport', 'Спорт'); }, colors: { primary:'#16a34a', accent:'#84cc16', button:'#111827', buttonText:'#ffffff', secondaryButton:'#e9f1e8', pageBg:'#f3f6f2', panelBg:'#e9f0e8', cardBg:'#ffffff', inputBg:'#f8faf7', headerBg:'#111827', headerText:'#f8fafc', bottomNavBg:'#111827', bottomNavText:'#cbd5e1', border:'#d5dfd4', text:'#172033', secondaryText:'#52606d', mutedText:'#7b8794', success:'#15803d', warning:'#c96a12', danger:'#c4320a' } },
+      elegant: { get label() { return tr('Elegant', 'Элегант'); }, colors: { primary:'#6d28d9', accent:'#c084fc', button:'#7c3aed', buttonText:'#ffffff', secondaryButton:'#f0e8fb', pageBg:'#faf7ff', panelBg:'#f5effc', cardBg:'#ffffff', inputBg:'#fcfaff', headerBg:'#ffffff', headerText:'#2e1065', bottomNavBg:'#ffffff', bottomNavText:'#65547b', border:'#e8ddf3', text:'#2e1065', secondaryText:'#65547b', mutedText:'#8f7ca5', success:'#15803d', warning:'#b45309', danger:'#b91c1c' } },
+      bright: { get label() { return tr('Modern', 'Современная'); }, colors: { primary:'#2563eb', accent:'#60a5fa', button:'#2563eb', buttonText:'#ffffff', secondaryButton:'#eef4ff', pageBg:'#f4f7fb', panelBg:'#f1f5fb', cardBg:'#ffffff', inputBg:'#f8fbff', headerBg:'#ffffff', headerText:'#101828', bottomNavBg:'#ffffff', bottomNavText:'#667085', border:'#dde5ef', text:'#101828', secondaryText:'#667085', mutedText:'#8793a5', success:'#16803c', warning:'#b54708', danger:'#c4320a' } },
     };
 
 
     const DESIGN_SIMPLE_KEYS = ['primary','pageBg','cardBg','text','secondaryText','button','buttonText','headerBg','headerText','bottomNavBg','bottomNavText'];
     const DESIGN_ADVANCED_KEYS = ['accent','secondaryButton','panelBg','inputBg','border','mutedText'];
     const DESIGN_COLOR_HELP = {
-      primary: tr('Asosiy tugmalar, tanlangan elementlar, linklar va aktiv ikonlar.', 'Основные кнопки, выбранные элементы, ссылки и активные иконки.'),
-      pageBg: tr("Do'kon sahifalarining asosiy orqa foni.", 'Основной фон страниц магазина.'),
-      cardBg: tr('Mahsulot, katalog va boshqa kartalarning foni.', 'Фон карточек товаров, каталогов и других блоков.'),
-      text: tr('Mahsulot nomlari, sarlavhalar va muhim yozuvlar.', 'Названия товаров, заголовки и важный текст.'),
-      secondaryText: tr("Tavsif, variant, sana va boshqa qo'shimcha ma'lumotlar.", 'Описания, варианты, даты и дополнительная информация.'),
-      button: tr('Savatga qo‘shish va boshqa asosiy CTA tugmalari.', 'Кнопки основного действия, например «В корзину».'),
-      buttonText: tr('Asosiy tugmalar ichidagi yozuv rangi.', 'Цвет текста внутри основных кнопок.'),
-      headerBg: tr('Yuqori panelning orqa foni.', 'Фон верхней панели.'),
-      headerText: tr('Yuqori paneldagi yozuv va ikonlar.', 'Текст и иконки верхней панели.'),
-      bottomNavBg: tr('Pastki navigatsiya panelining foni.', 'Фон нижней навигации.'),
-      bottomNavText: tr('Pastki menyudagi oddiy elementlar. Aktiv element asosiy rangdan foydalanadi.', 'Обычные элементы нижнего меню. Активный использует основной цвет.'),
-      accent: tr('Yordamchi urg‘u va yumshoq tanlangan holatlar.', 'Дополнительный акцент и мягкие выбранные состояния.'),
-      secondaryButton: tr('Bekor qilish va ikkinchi darajali tugmalar foni.', 'Фон вторичных кнопок.'),
-      panelBg: tr('Filtr, ma’lumot va yordamchi panellar foni.', 'Фон фильтров и вспомогательных панелей.'),
-      inputBg: tr('Qidiruv va kiritish maydonlari foni.', 'Фон полей поиска и ввода.'),
-      border: tr('Kartalar va maydonlarning chegaralari.', 'Границы карточек и полей.'),
-      mutedText: tr('Eng kam e’tibor talab qiladigan izohlar.', 'Самый приглушённый вспомогательный текст.')
+      get primary() { return tr('Asosiy tugmalar, tanlangan elementlar, linklar va aktiv ikonlar.', 'Основные кнопки, выбранные элементы, ссылки и активные иконки.'); },
+      get pageBg() { return tr("Do'kon sahifalarining asosiy orqa foni.", 'Основной фон страниц магазина.'); },
+      get cardBg() { return tr('Mahsulot, katalog va boshqa kartalarning foni.', 'Фон карточек товаров, каталогов и других блоков.'); },
+      get text() { return tr('Mahsulot nomlari, sarlavhalar va muhim yozuvlar.', 'Названия товаров, заголовки и важный текст.'); },
+      get secondaryText() { return tr("Tavsif, variant, sana va boshqa qo'shimcha ma'lumotlar.", 'Описания, варианты, даты и дополнительная информация.'); },
+      get button() { return tr('Savatga qo‘shish va boshqa asosiy CTA tugmalari.', 'Кнопки основного действия, например «В корзину».'); },
+      get buttonText() { return tr('Asosiy tugmalar ichidagi yozuv rangi.', 'Цвет текста внутри основных кнопок.'); },
+      get headerBg() { return tr('Yuqori panelning orqa foni.', 'Фон верхней панели.'); },
+      get headerText() { return tr('Yuqori paneldagi yozuv va ikonlar.', 'Текст и иконки верхней панели.'); },
+      get bottomNavBg() { return tr('Pastki navigatsiya panelining foni.', 'Фон нижней навигации.'); },
+      get bottomNavText() { return tr('Pastki menyudagi oddiy elementlar. Aktiv element asosiy rangdan foydalanadi.', 'Обычные элементы нижнего меню. Активный использует основной цвет.'); },
+      get accent() { return tr('Yordamchi urg‘u va yumshoq tanlangan holatlar.', 'Дополнительный акцент и мягкие выбранные состояния.'); },
+      get secondaryButton() { return tr('Bekor qilish va ikkinchi darajali tugmalar foni.', 'Фон вторичных кнопок.'); },
+      get panelBg() { return tr('Filtr, ma’lumot va yordamchi panellar foni.', 'Фон фильтров и вспомогательных панелей.'); },
+      get inputBg() { return tr('Qidiruv va kiritish maydonlari foni.', 'Фон полей поиска и ввода.'); },
+      get border() { return tr('Kartalar va maydonlarning chegaralari.', 'Границы карточек и полей.'); },
+      get mutedText() { return tr('Eng kam e’tibor talab qiladigan izohlar.', 'Самый приглушённый вспомогательный текст.'); }
     };
 
     // ---- 4.3: WCAG kontrast hisoblash ----

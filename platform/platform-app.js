@@ -2599,14 +2599,14 @@
       </div>
     `;
   }
-  function serviceCardsHtml(shop) {
+  function serviceCardsHtml(shop, heading = true) {
     const items = [
       ['PHOTO_CUTS', 'image', 'Rasm fonini kesish', 'Tarifdagi soni tugasa.', money(9900), '100 ta'],
       ['CATALOG_SETUP', 'box', 'Mahsulotlarni biz kiritamiz', '72 soatda tayyor.', money(500), 'mahsulot'],
       ['MANAGED_DOMAIN', 'shop', 'Shaxsiy domen (.uz)', 'Sotib olib, ulab beramiz.', money(50000), 'yil'],
     ];
     return `<section class="plat-shop-detail-card plat-shop-addons-card">
-      <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>
+      ${heading ? '<div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>' : ''}
       <div class="plat-shop-addons-grid">${items.map(([code, ic, title, note, price, unit]) => `<div class="plat-shop-addon-item">
         <div class="plat-shop-addon-info"><b>${pIcon(ic,16)} ${title}</b><p>${note}</p><span class="plat-addon-price">${price} <small>/ ${unit}</small></span></div>
         <button type="button" class="secondary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', '${code}')">Buyurtma berish</button>
@@ -2615,7 +2615,7 @@
   }
   function renderMyShopAddonsBody() {
     const shop = myShops.find((s) => s.id === dashboardShopId) || null;
-    return shop ? serviceCardsHtml(shop) : '<p class="empty">Do\'kon topilmadi.</p>';
+    return shop ? serviceCardsHtml(shop, false) : '<p class="empty">Do\'kon topilmadi.</p>';
   }
   function renderMyShopSubscriptionBody() {
     const shop = myShops.find((s) => s.id === dashboardShopId) || null;
