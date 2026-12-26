@@ -20,6 +20,22 @@ export function botIdFromLocation(locationRef = globalThis.location) {
   } catch (_) { return null; }
 }
 
+// launch-boot.js may have asked this already. One use, same address, still fresh;
+// a failed early request falls back to a normal one.
+function takeEarlyRequest(hostname, fetchImpl) {
+  const early = globalThis.__USTORE_TENANT_REQUEST__;
+  if (!early || fetchImpl !== globalThis.fetch) return fetchImpl;
+  globalThis.__USTORE_TENANT_REQUEST__ = null;
+  if (early.hostname !== hostname || Date.now() - early.at > 15000) return fetchImpl;
+  return async (url, options) => {
+    let timer;
+    const late = new Promise((resolve) => { timer = setTimeout(resolve, 8000, null); });
+    const response = await Promise.race([early.response, late]);
+    clearTimeout(timer);
+    return response || fetchImpl(url, options);
+  };
+}
+
 export function createLiveTenantResolver({ endpoint, fetchImpl = globalThis.fetch, botIdHosts = [] } = {}) {
   const url = safeEndpoint(endpoint);
   if (typeof fetchImpl !== 'function') throw new TypeError('fetch kerak');
@@ -35,7 +51,7 @@ export function createLiveTenantResolver({ endpoint, fetchImpl = globalThis.fetc
       if (!hostname) return fail('VALIDATION_ERROR', 'Do‘kon manzili aniqlanmadi.');
       let response, body;
       try {
-        ({ response, data: body } = await fetchJsonWithTimeout(fetchImpl, url, {
+        ({ response, data: body } = await fetchJsonWithTimeout(takeEarlyRequest(hostname, fetchImpl), url, {
           method: 'POST', credentials: 'omit',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ action: 'resolve_web_tenant', clientMode: 'web', payload: { hostname } }),

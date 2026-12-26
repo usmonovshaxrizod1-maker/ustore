@@ -22,6 +22,8 @@
 window.APP_CONFIG = {
   SUPABASE_URL: "https://jzdpogwxonvaagxotgyi.supabase.co",
   SUPABASE_KEY: "sb_publishable_tTKrRO3jWBa2MfRBJb73NQ_JP8EtkFZ",
+  // Baza shu hududda: server funksiyalari ham shu yerda ishlasa, sahifa ancha tez ochiladi.
+  SUPABASE_REGION: "ap-southeast-1",
   IMAGES_BUCKET: "images",
   // Central platform hostname; DNS activation is independent of this public value.
   USTORE_BASE_HOSTNAME: "ustr.uz",

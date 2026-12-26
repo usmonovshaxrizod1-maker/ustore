@@ -93,7 +93,7 @@ function mount(value) {
   settleRouteFocus(routeMainTarget(node));
   if (typeof value?.destroy === 'function') remember(value.destroy);
 }
-function mountSharedFrame({ kind, routeState, runtime, tenant = null, viewerAccountId = '' }) {
+function mountSharedFrame({ kind, routeState, runtime, tenant = null, viewerAccountId = '', platformBoot = null, bootAfter = null }) {
   const next = routeState.target || '/';
   if (sharedFrame && sharedFrame.kind === kind && sharedFrame.botId === String(tenant?.botId || '') && sharedFrame.sessionToken === (runtime.tokenStore.get() || '') && root.contains(sharedFrame.view.element)) {
     sharedFrame.view.route(next);
@@ -114,7 +114,7 @@ function mountSharedFrame({ kind, routeState, runtime, tenant = null, viewerAcco
     try { guestViewerKey = sessionStorage.getItem(`ustore:web:viewer:v1:shop:${location.hostname}:guest`) || ''; } catch (_) {}
   }
   const view = createMiniAppFrameHost({
-    kind, route: next, tenant, viewerKey, guestViewerKey, runtime,
+    kind, route: next, tenant, viewerKey, guestViewerKey, runtime, platformBoot, bootAfter,
     onNavigate(target) {
       if (target === `${location.pathname}${location.search}`) return;
       let nextRoute;
@@ -635,7 +635,8 @@ async function renderPlatformAdmin(routeState, epoch) {
     mount(stateView('permission', 'Ruxsat yo‘q', 'Bu bo‘lim uchun platforma boshqaruvchisi huquqi kerak.'));
     return;
   }
-  mountSharedFrame({ kind: 'platform', routeState, runtime, viewerAccountId:session.data?.accountId });
+  // The inner admin asks for the same data first: give it the answer we already have.
+  mountSharedFrame({ kind: 'platform', routeState, runtime, viewerAccountId:session.data?.accountId, platformBoot:boot.data });
 }
 
 async function renderPlatformPortal(routeState, epoch) {
@@ -1023,7 +1024,15 @@ async function renderRoute(routeState, reason = 'refresh') {
     // Catalogue and boot are independent reads after the domain is verified.
     // Do not add catalogue requests to navigation inside an existing frame.
     if (!sharedFrame) shopRuntime.preloadCatalog();
-    const contextResult=await refreshContext(epoch); if(epoch!==renderEpoch)return;
+    const contextRequest=refreshContext(epoch);
+    // A visitor on a public page needs no permission check: start downloading the
+    // shop while its data is still on the way.
+    if(!sharedFrame&&!shopRuntime.tokenStore.get()&&!routeState.route.auth&&!routeState.route.admin&&['home','catalog','search'].includes(routeState.route.id)){
+      let cachedTheme=null;
+      try { cachedTheme=JSON.parse(globalThis.localStorage?.getItem?.(`ustore:shop:brand:${location.hostname.toLowerCase()}`)||'null')?.theme||null; } catch (_) {}
+      mountSharedFrame({ kind:'shop', routeState, runtime:shopRuntime, tenant:{...shopRuntime.tenant,shopName:tenantBrand.shopName||shopHint,logoUrl:tenantBrand.logoUrl||null,designSettings:cachedTheme}, bootAfter:contextRequest });
+    }
+    const contextResult=await contextRequest; if(epoch!==renderEpoch)return;
     if(!contextResult.ok){mount(stateView('error','Do‘kon ochilmadi',contextResult.error?.message||'Kontekst yuklanmadi.','Qayta urinish',()=>renderRoute(routeState)));return;}
     const welcome = root.querySelector('.ustore-welcome');
     if (welcome) globalThis.USTORE_SHOP_WELCOME.update(welcome, {name:context.shop.name,logoUrl:context.shop.logoUrl,theme:context.shop.designSettings,locale:uiLocale});

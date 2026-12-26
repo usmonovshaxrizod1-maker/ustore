@@ -2521,7 +2521,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         : 15000;
       const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const res = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/shop-api`, {
+        const near = CONFIG.SUPABASE_REGION ? `?forceFunctionRegion=${CONFIG.SUPABASE_REGION}` : '';
+        const res = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/shop-api${near}`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

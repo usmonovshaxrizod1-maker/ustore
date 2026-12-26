@@ -46,7 +46,8 @@
   async function callPlatformApi(action, payload, options) {
     if (browserBridge) return browserBridge.request(action, payload || {});
     const initData = tg?.initData || '';
-    const res = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/platform-api`, {
+    const near = CONFIG.SUPABASE_REGION ? `?forceFunctionRegion=${CONFIG.SUPABASE_REGION}` : '';
+    const res = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/platform-api${near}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

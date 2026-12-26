@@ -23,10 +23,13 @@ function safeBaseUrl(value) {
 
 export function productionEndpoints(config = globalThis.APP_CONFIG || {}) {
   const base = safeBaseUrl(config.SUPABASE_URL);
+  // Every request reads the database several times, so run the function beside it.
+  const region = String(config.SUPABASE_REGION || '');
+  const near = /^[a-z]+-[a-z]+-\d$/.test(region) ? `?forceFunctionRegion=${region}` : '';
   return Object.freeze({
-    shop: `${base}/functions/v1/shop-api`,
-    auth: `${base}/functions/v1/web-auth`,
-    platform: `${base}/functions/v1/platform-api`,
+    shop: `${base}/functions/v1/shop-api${near}`,
+    auth: `${base}/functions/v1/web-auth${near}`,
+    platform: `${base}/functions/v1/platform-api${near}`,
   });
 }
 

@@ -21,6 +21,23 @@
     } catch (_) {}
   }
 
+  // Nothing in a shop can load before its address is resolved: ask right away,
+  // while the app's own files are still downloading. tenant.js uses this once.
+  if (isShop) {
+    try {
+      const { SUPABASE_URL, SUPABASE_REGION } = globalThis.APP_CONFIG;
+      const endpoint = new URL('/functions/v1/shop-api', SUPABASE_URL);
+      if (SUPABASE_REGION) endpoint.searchParams.set('forceFunctionRegion', SUPABASE_REGION);
+      if (endpoint.protocol === 'https:') globalThis.__USTORE_TENANT_REQUEST__ = {
+        hostname: host, at: Date.now(),
+        response: globalThis.fetch(endpoint.href, {
+          method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'resolve_web_tenant', clientMode: 'web', payload: { hostname: host } }),
+        }).catch(() => null),
+      };
+    } catch (_) {}
+  }
+
   try { document.documentElement.dataset.ustoreHost = isShop ? 'shop' : 'platform'; } catch (_) {}
   const authEntry = /^\/(?:auth(?:\/|$)|platform\/login(?:\/|$)|profile(?:\/|$)|orders(?:\/|$)|signin(?:\/|$))/.test(globalThis.location?.pathname || '');
   if (authEntry) {

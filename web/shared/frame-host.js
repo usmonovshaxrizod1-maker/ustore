@@ -16,7 +16,7 @@ function safeRoute(value) {
   return route.startsWith('/') && !route.startsWith('//') && !route.includes('\\') ? route : '/';
 }
 
-export function createMiniAppFrameHost({ kind, route = '/', tenant = null, viewerKey = '', guestViewerKey = '', runtime, fetchImpl = fetch, onNavigate = () => {}, onAuthRequired = () => {}, onSignedOut = () => {} } = {}) {
+export function createMiniAppFrameHost({ kind, route = '/', tenant = null, viewerKey = '', guestViewerKey = '', runtime, fetchImpl = fetch, onNavigate = () => {}, onAuthRequired = () => {}, onSignedOut = () => {}, platformBoot = null, bootAfter = null } = {}) {
   if (kind !== 'shop' && kind !== 'platform') throw new TypeError('Mini App turi noto‘g‘ri.');
   if (!runtime?.endpoints || !runtime?.tokenStore?.get) throw new TypeError('Web runtime tayyor emas.');
   const botId = kind === 'shop' ? String(tenant?.botId || '') : '';
@@ -198,14 +198,17 @@ export function createMiniAppFrameHost({ kind, route = '/', tenant = null, viewe
   // Fetch while the iframe downloads its scripts, instead of waiting for its
   // HELLO and boot. Only the existing server-authorized boot is reused.
   const startup = new Map();
+  const warm = (action, promise) => startup.set(action, {
+    token: runtime.tokenStore.get() || '', at: Date.now(),
+    promise: promise.then(data => ({ ok: true, data }), error => ({ ok: false, error })),
+  });
   if (kind === 'shop') {
-    for (const action of ['boot', 'get_catalog']) {
-      const entry = { token: runtime.tokenStore.get() || '', at: Date.now(), promise: null };
-      entry.promise = invoke(action, {}).then(
-        data => ({ ok: true, data }), error => ({ ok: false, error }),
-      );
-      startup.set(action, entry);
-    }
+    // bootAfter is the page's own guest read still in flight: wait for it and
+    // reuse its answer instead of asking the server twice.
+    warm('boot', bootAfter ? Promise.resolve(bootAfter).then(() => invoke('boot', {})) : invoke('boot', {}));
+    warm('get_catalog', invoke('get_catalog', {}));
+  } else if (platformBoot || runtime.tokenStore.get()) {
+    warm('platform_boot', platformBoot ? Promise.resolve(platformBoot) : invoke('platform_boot', {}));
   }
   const onMessage = async (event) => {
     if (!alive || event.origin !== frameOrigin || event.source !== frame.contentWindow) return;

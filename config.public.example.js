@@ -15,6 +15,8 @@
 window.APP_CONFIG = {
   SUPABASE_URL: "https://YOUR_USTORE_PROJECT_REF.supabase.co",
   SUPABASE_KEY: "YOUR_USTORE_SUPABASE_PUBLISHABLE_OR_ANON_KEY",
+  // Baza shu hududda: server funksiyalari ham shu yerda ishlasa, sahifa ancha tez ochiladi.
+  SUPABASE_REGION: "",
   IMAGES_BUCKET: "images",
   // Central platform hostname. Keep empty until the owned production domain is confirmed.
   USTORE_BASE_HOSTNAME: "",
