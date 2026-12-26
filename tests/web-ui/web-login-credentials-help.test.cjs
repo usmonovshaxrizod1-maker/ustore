@@ -65,7 +65,7 @@ test('all Mini App profiles offer own credentials and only a verified shop Teleg
   assert.match(platformApi, /verifyTelegramInitData\(initData, PLATFORM_BOT_TOKEN\)/);
   assert.match(platformApi, /TELEGRAM_REAUTH_ACTIONS[\s\S]*?platform_prepare_web_credentials[\s\S]*?authMode === "web"/);
   assert.match(shopApi, /resolveShopContext\(db, req, body, BOT_TOKEN_MASTER_KEY\)/);
-  assert.match(read('supabase/functions/_shared/shop-context.ts'), /botToken = await decryptBotToken\(masterKey, tenant\.tokenCiphertext, tenant\.tokenIv\)[\s\S]*?verifyTelegramInitData\(String\(body\?\.initData \|\| ''\), botToken\)/);
+  assert.match(read('supabase/functions/_shared/shop-context.ts'), /botToken = await shopBotToken\(masterKey, tenant\.tokenCiphertext, tenant\.tokenIv\)[\s\S]*?verifyTelegramInitData\(String\(body\?\.initData \|\| ''\), botToken\)/);
   assert.match(shopApi, /async function shopWebCredentialStatus\(\)[\s\S]*?ensureTelegramAccount\(db, tgId, displayName\)/);
   assert.match(shopApi, /case "shop_web_credentials_issue"[\s\S]*?issueInitialCredentials\(db,/);
   assert.match(shopApi, /case "shop_web_credentials_reset"[\s\S]*?resetCredentialsForTelegram\(db, \{ accountId: status\.accountId/);

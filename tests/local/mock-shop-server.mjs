@@ -32,6 +32,7 @@ const NAMES = ['Aziz Karimov', 'Dilnoza Rahimova', 'Jasur Aliyev', 'Malika Yusup
 const REGIONS = [['tashkent_city', 'Toshkent shahri'], ['samarkand', 'Samarqand'], ['fergana', 'Farg‘ona'], ['bukhara', 'Buxoro'], ['andijan', 'Andijon']];
 const sellable = db.products.filter((p) => Number(p.price) > 0);
 db.rewards = [];
+db.domains = [{ id: 'dom-1', kind: 'SUBDOMAIN', hostname: 'fitcore.ustr.uz', status: 'ACTIVE', dnsStatus: 'VERIFIED', tlsStatus: 'ACTIVE', isPrimary: true, dnsRecords: [] }];
 db.orders = Array.from({ length: 150 }, (_, i) => {
   const ageDays = Math.floor(rnd() ** 1.4 * 75);
   const createdAt = new Date(Date.now() - ageDays * DAY - Math.floor(rnd() * 9) * 3600000);
@@ -138,6 +139,24 @@ const actions = {
       weekdaySales: Array.from({ length: 7 }, (_, i) => { const r = ok.filter((o) => (new Date(o.createdAt).getUTCDay() + 6) % 7 === i); return { salesAmount: sum(r), orderCount: r.length }; }),
       comparison: { totalSalesChangePercent: pct(sum(rows), sum(prev)), orderCountChangePercent: pct(rows.length, prev.length), avgOrderChangePercent: 3.1, customersChangePercent: -8, previousSales: sum(prev) } };
   },
+  // Domen: qo'shiladi, ikkinchi tekshiruvda qator topiladi, uchinchisida tayyor bo'ladi.
+  domains_list: () => ({ items: db.domains, nameserversReady: db.ns !== false }),
+  domains_add: ({ hostname, mode }) => { const domain = { id: uid(), kind: 'CUSTOM', hostname, mode: mode || 'CNAME', status: 'DRAFT', dnsStatus: 'UNKNOWN', tlsStatus: 'UNKNOWN', isPrimary: false, dnsRecords: [] }; db.domains.push(domain); return { domain }; },
+  domains_verify({ domainId }) {
+    const d = db.domains.find((x) => x.id === domainId), step = (d.step = (d.step || 0) + 1);
+    if (step === 1) Object.assign(d, { status: 'PENDING_DNS', dnsStatus: 'PENDING', dnsRecords: d.mode === 'NS' ? ['ada.ns.cloudflare.com', 'rob.ns.cloudflare.com'].map((value) => ({ type: 'NS', name: d.hostname, value, purpose: 'ROUTING' })) : [{ type: 'CNAME', name: d.hostname, value: 'shops.ustr.uz', purpose: 'ROUTING' }] });
+    if (step === 3) Object.assign(d, { status: 'PENDING_TLS', dnsStatus: 'VERIFIED' });
+    if (step > 3) Object.assign(d, { status: 'ACTIVE', dnsStatus: 'VERIFIED', tlsStatus: 'ACTIVE' });
+    return { domain: d };
+  },
+  domains_set_primary: ({ domainId }) => { db.domains.forEach((d) => { d.isPrimary = d.id === domainId; }); return { domain: db.domains.find((d) => d.id === domainId) }; },
+  domains_remove: ({ domainId }) => { db.domains = db.domains.filter((d) => d.id !== domainId); return { removed: true }; },
+  domains_change_slug: ({ slug }) => { const d = db.domains.find((x) => x.kind === 'SUBDOMAIN'); d.hostname = `${slug}.ustr.uz`; return { domain: d }; },
+  domains_get_mini_app_target: () => ({ target: { mode: 'DEFAULT', domainId: null, customDomainSwitchEnabled: false } }),
+  // Fon kesish: haqiqiy xizmat 4175-portda ishlasa (cloud/cutout), shu yerdan chipta oladi.
+  cutout_start: ({ count = 1 }) => { const left = Math.max(0, 200 - (db.cuts || 0)); return left ? { mode: 'cloud', url: `http://localhost:${port + 2}/`, tickets: Array.from({ length: Math.min(20, left, count) }, () => uid()), left, quota: 200 } : { mode: 'device', reason: 'quota', left: 0, quota: 200 }; },
+  cutout_take: () => ({ ok: true }),
+  cutout_accept: ({ tickets }) => { db.cuts = (db.cuts || 0) + tickets.length; return { ok: true, left: 200 - db.cuts, quota: 200 }; },
   set_sales_goal: (p) => { db.salesGoal = p.goal; return { ok: true, salesGoal: p.goal }; },
   get_sales_report(p) { const { from, to, rows } = inRange(p), ok = rows.filter((o) => o.status !== 'CANCELLED'); return { period: p.period, dateFrom: new Date(from).toISOString(), dateTo: new Date(to).toISOString(), totalSales: sum(rows), totalOrders: rows.length, soldOrderCount: ok.length, cashFlow: cash(rows), avgOrderValue: ok.length ? sum(rows) / ok.length : 0, salesTimeline: timeline(rows, from, to), byRegion: group(ok, (o) => [o.delivery.regionKey, o.delivery.regionLabel, o.payableTotal]), byProduct: topProducts(rows), byPaymentMethod: group(ok, (o) => [o.payMethod, o.payment.label, o.payableTotal]), byStatus: Object.entries(buckets(rows)).map(([status, count]) => ({ status, orderCount: count, salesAmount: sum(rows.filter((o) => o.status === status)) })) }; },
   get_customer_report(p) { const { rows } = inRange(p); const c = group(rows, (o) => [o.tgId, o.user, o.payableTotal]).map((x) => ({ tgId: x.key, name: x.name, phone: '+998901112233', totalSpent: x.revenue, successfulOrders: x.orders, orderCount: x.orders, lastOrderAt: now() })); return { piiVisible: true, kpi: { totalCustomers: c.length, newCustomers: 4, repeatCustomers: 8, oneTimeCustomers: 2, avgCustomerSpend: 540000, topSpender: c[0] }, segment: p.segment, page: 1, pageSize: 20, totalCount: c.length, totalPages: 1, customers: c }; },
@@ -217,4 +236,10 @@ http.createServer(async (req, res) => {
     return send(200, fs.readFileSync(target), TYPES[path.extname(target).slice(1)] || 'application/octet-stream');
   } catch (e) { send(500, JSON.stringify({ error: e.message })); }
 }).listen(port, () => console.log(`http://localhost:${port}/?role=admin`));
+// Fon kesish xizmatining o'zi (Cloudflare rasm mexanizmi bilan). Ishga tushmasa, admin qurilmada kesadi.
+if (!process.env.USTORE_NO_CUTOUT) {
+  const { spawn } = await import('node:child_process');
+  const child = spawn(process.execPath, [path.join(root, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--port', String(port + 2), '--var', `CHECK_URL:http://127.0.0.1:${port}/functions/v1/shop-api`], { cwd: path.join(root, 'cloud/cutout'), stdio: 'ignore', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+  child.on('error', () => {}); for (const sign of ['exit', 'SIGINT', 'SIGTERM']) process.on(sign, () => { child.kill(); if (sign !== 'exit') process.exit(); });
+}
 if (!process.env.USTORE_NO_PLATFORM) (await import('./mock-platform.mjs')).startPlatform({ root, port: port + 1, types: TYPES });

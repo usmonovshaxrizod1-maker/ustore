@@ -24,10 +24,10 @@ export function publicDomain(row: any) {
   return { id: row.id, hostname: row.hostname, kind: row.kind, status: row.status,
     ownershipVerified: row.ownership_verified === true, dnsStatus: row.dns_status, tlsStatus: row.tls_status,
     isPrimary: row.is_primary === true, records: row.dns_records || [], lastCheckedAt: row.last_checked_at || null,
-    errorCode: row.error_code || null };
+    errorCode: row.error_code || null, mode: row.provider_name === 'CLOUDFLARE_NS' ? 'NS' : 'CNAME' };
 }
 
-type ProviderSnapshot = { providerId: string; ownershipVerified: boolean; dnsStatus: 'PENDING'|'VERIFIED'|'ERROR'; tlsStatus: 'PENDING'|'ACTIVE'|'ERROR'; records: any[]; rawStatus?: string|null; errorCode?: string|null };
+type ProviderSnapshot = { providerId: string; ownershipVerified: boolean; dnsStatus: 'PENDING'|'VERIFIED'|'ERROR'; tlsStatus: 'PENDING'|'ACTIVE'|'ERROR'; records: any[]; rawStatus?: string|null; errorCode?: string|null; routed?: boolean };
 export type DomainProvider = {
   name: string;
   createHostname(hostname: string, idempotencyKey: string): Promise<ProviderSnapshot>;
@@ -50,7 +50,9 @@ function cloudflareSnapshot(result: any): ProviderSnapshot {
   const sslStatus = String(result?.ssl?.status || '').toLowerCase();
   const ownership = result?.ownership_verification || null;
   const target = String(Deno.env.get('CLOUDFLARE_SAAS_CNAME_TARGET') || '').trim().toLowerCase().replace(/\.$/, '');
-  const records = [cfRecord(ownership, 'OWNERSHIP'), ...((result?.ssl?.validation_records || []).map((r: any) => cfRecord(r, 'TLS'))),
+  // HTTP tekshiruvda CNAME'ning o'zi egalikni ham, sertifikatni ham tasdiqlaydi: egasi bitta qator qo'yadi.
+  const single = String(result?.ssl?.method || '').toLowerCase() === 'http' && !!target;
+  const records = [single ? null : cfRecord(ownership, 'OWNERSHIP'), ...(single ? [] : (result?.ssl?.validation_records || []).map((r: any) => cfRecord(r, 'TLS'))),
     target && result?.hostname ? { type: 'CNAME', name: String(result.hostname), value: target, purpose: 'ROUTING' } : null].filter(Boolean);
   if (!result?.id || typeof result.id !== 'string') throw new Error('domain_provider_error');
   const ownershipVerified = hostStatus === 'active';
@@ -86,13 +88,76 @@ export function createCloudflareDomainProvider(fetchImpl: typeof fetch = fetch):
         if (existingKey && existingKey !== idempotencyKey) throw new Error('domain_provider_error');
         return cloudflareSnapshot(matches[0]);
       }
-      const result = await call(base, { method: 'POST', body: JSON.stringify({ hostname, ssl: { method: 'txt', type: 'dv', settings: { min_tls_version: '1.2' } } }) });
+      const result = await call(base, { method: 'POST', body: JSON.stringify({ hostname, ssl: { method: 'http', type: 'dv', settings: { min_tls_version: '1.2' } } }) });
       return cloudflareSnapshot(result);
     },
     async inspectHostname(providerId) { return cloudflareSnapshot(await call(`${base}/${encodeURIComponent(providerId)}`, { method: 'GET' })); },
     async deleteHostname(providerId) { await call(`${base}/${encodeURIComponent(providerId)}`, { method: 'DELETE' }); },
   });
 }
+
+// Eng oson yo'l: egasi domen olgan saytida ikkita NS qatorini almashtiradi, qolganini biz qilamiz.
+// Token faqat shu ish uchun alohida: Zone, DNS va Workers Scripts tahrirlash huquqi bilan.
+export function nameserversReady(): boolean {
+  return !!(Deno.env.get('CLOUDFLARE_ZONES_TOKEN') && Deno.env.get('CLOUDFLARE_ACCOUNT_ID'));
+}
+export const rootDomain = (hostname: string) => hostname.replace(/^www\./, '');
+export function createNameserverProvider(fetchImpl: typeof fetch = fetch): DomainProvider {
+  if (!nameserversReady()) return createUnconfiguredDomainProvider();
+  const token = String(Deno.env.get('CLOUDFLARE_ZONES_TOKEN')), account = String(Deno.env.get('CLOUDFLARE_ACCOUNT_ID'));
+  const service = String(Deno.env.get('CLOUDFLARE_WEB_WORKER') || 'ustore-web');
+  async function call(path: string, init: RequestInit = {}) {
+    const response = await fetchImpl(`https://api.cloudflare.com/client/v4${path}`, { ...init, signal: AbortSignal.timeout(15000), redirect: 'error', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
+    if (init.method === 'DELETE' && response.status === 404) return null;
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok || body?.success !== true) { const err: any = new Error(response.status === 403 ? 'domain_provider_capability' : 'domain_provider_error'); err.status = response.status; throw err; }
+    return body.result;
+  }
+  const snapshot = (zone: any, extra: Partial<ProviderSnapshot> = {}): ProviderSnapshot => {
+    if (!zone?.id || !Array.isArray(zone.name_servers)) throw new Error('domain_provider_error');
+    const moved = ['moved', 'deleted', 'deactivated'].includes(String(zone.status || ''));
+    return { providerId: String(zone.id), ownershipVerified: false, dnsStatus: moved ? 'ERROR' : 'PENDING', tlsStatus: 'PENDING', rawStatus: zone.status || null, errorCode: moved ? 'NS_REMOVED' : null,
+      records: zone.name_servers.map((value: string) => ({ type: 'NS', name: String(zone.name), value: String(value), purpose: 'ROUTING' })), ...extra };
+  };
+  // Domen bizga o'tgach: eski saytning manzillari olinadi, pochta (MX) va boshqa yozuvlarga tegilmaydi.
+  async function attach(zone: any) {
+    const listed = await call(`/accounts/${encodeURIComponent(account)}/workers/domains?zone_id=${encodeURIComponent(zone.id)}`) || [];
+    for (const hostname of [zone.name, `www.${zone.name}`]) {
+      if (listed.some((item: any) => item?.hostname === hostname && item?.service === service)) continue;
+      const old = await call(`/zones/${encodeURIComponent(zone.id)}/dns_records?name=${encodeURIComponent(hostname)}&per_page=100`) || [];
+      for (const record of old) if (['A', 'AAAA', 'CNAME'].includes(record?.type)) await call(`/zones/${encodeURIComponent(zone.id)}/dns_records/${encodeURIComponent(record.id)}`, { method: 'DELETE' });
+      await call(`/accounts/${encodeURIComponent(account)}/workers/domains`, { method: 'PUT', body: JSON.stringify({ environment: 'production', hostname, service, zone_id: zone.id }) });
+    }
+  }
+  async function opens(hostname: string) {
+    try { const reply = await fetchImpl(`https://${hostname}/`, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(8000) }); return reply.status > 0 && reply.status < 500; }
+    catch (_) { return false; }
+  }
+  return Object.freeze({
+    name: 'CLOUDFLARE_NS',
+    async createHostname(hostname) {
+      const name = rootDomain(hostname), found = await call(`/zones?name=${encodeURIComponent(name)}&account.id=${encodeURIComponent(account)}`);
+      const mine = (Array.isArray(found) ? found : []).find((zone: any) => zone?.name === name);
+      // Bizda allaqachon ishlab turgan domen yangi egalik isboti emas: uzilgan domenni boshqa do'kon o'ziga olib qo'ya olmasin.
+      if (mine?.status === 'active') throw new Error('domain_needs_support');
+      // jump_start: hozirgi DNS yozuvlari (pochta ham) ko'chirib olinadi, almashtirishda hech narsa uzilmaydi.
+      return snapshot(mine || await call('/zones', { method: 'POST', body: JSON.stringify({ name, type: 'full', jump_start: true, account: { id: account } }) }));
+    },
+    async inspectHostname(providerId) {
+      const zone = await call(`/zones/${encodeURIComponent(providerId)}`);
+      if (zone?.status !== 'active') return snapshot(zone);
+      await attach(zone);
+      const ready = await opens(zone.name);
+      return snapshot(zone, { ownershipVerified: true, dnsStatus: 'VERIFIED', tlsStatus: ready ? 'ACTIVE' : 'PENDING', routed: ready });
+    },
+    // Faqat saytni uzamiz. Hudud (zone) o'chirilsa egasining pochtasi ham to'xtab qolardi.
+    async deleteHostname(providerId) {
+      const listed = await call(`/accounts/${encodeURIComponent(account)}/workers/domains?zone_id=${encodeURIComponent(providerId)}`) || [];
+      for (const item of listed) await call(`/accounts/${encodeURIComponent(account)}/workers/domains/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+    },
+  });
+}
+const providerFor = (row: any): DomainProvider => row?.provider_name === 'CLOUDFLARE_NS' ? createNameserverProvider() : createCloudflareDomainProvider();
 
 export async function requireDomainManager(db: any, shopId: string, tgId: string) {
   const { data, error } = await db.rpc('ustore_can_manage_domains', { p_shop_id: shopId, p_tg_id: tgId });
@@ -135,7 +200,7 @@ async function routingCnameVerified(hostname: string, fetchImpl: typeof fetch = 
 async function persistSnapshot(db: any, row: any, provider: DomainProvider, snap: ProviderSnapshot) {
   // Cloudflare can pre-validate a hostname before its DNS points at our SaaS
   // zone. Both provider states AND real public CNAME routing are required.
-  const routingReady = snap.ownershipVerified && snap.tlsStatus === 'ACTIVE' && await routingCnameVerified(row.hostname);
+  const routingReady = snap.ownershipVerified && snap.tlsStatus === 'ACTIVE' && (snap.routed ?? await routingCnameVerified(row.hostname));
   const nextStatus = stateFromSnapshot(row, snap, routingReady);
   const patch = { provider_name: provider.name, provider_id: snap.providerId || row.provider_id, ownership_verified: snap.ownershipVerified, dns_status: snap.dnsStatus,
     tls_status: snap.tlsStatus, routing_ready: routingReady, dns_records: snap.records, status: nextStatus,
@@ -145,19 +210,62 @@ async function persistSnapshot(db: any, row: any, provider: DomainProvider, snap
   if (error) throw error; if (!data) throw new Error('domain_revision_conflict'); return data;
 }
 
+// Bitta shaxsiy domenni tekshirish: super admin tugmasi ham, navbatchi ham shu yerdan o'tadi.
+async function verifyCustomDomain(db: any, row: any) {
+  const provider = providerFor(row);
+  if (provider.name === 'UNCONFIGURED') throw new Error('domain_provider_unavailable');
+  const claim = await db.from('shop_domains').update({ operation_kind: 'VERIFY', operation_started_at: new Date().toISOString() })
+    .eq('shop_id', row.shop_id).eq('id', row.id).is('operation_kind', null).select('*').maybeSingle();
+  if (claim.error) throw claim.error;
+  if (!claim.data) throw new Error('domain_operation_busy');
+  const free = () => db.from('shop_domains').update({ operation_kind: null, operation_started_at: null })
+    .eq('shop_id', row.shop_id).eq('id', row.id).eq('operation_kind', 'VERIFY').select('*').single();
+  try {
+    const snap = claim.data.provider_id ? await provider.inspectHostname(claim.data.provider_id) : await provider.createHostname(claim.data.hostname, `ustore-domain-${row.id}`);
+    await persistSnapshot(db, claim.data, provider, snap);
+  } catch (error) { await free(); throw error; }
+  const release = await free();
+  if (release.error) throw release.error;
+  return release.data;
+}
+
+// Navbatchi (har daqiqa): egasi oynani yopib ketsa ham domen o'zi ulanadi va xabar boradi.
+export async function checkWaitingDomains(db: any, onReady: (row: any) => Promise<unknown>): Promise<number> {
+  const { data, error } = await db.from('shop_domains').select('*').eq('kind', 'CUSTOM').in('status', ['DRAFT','PENDING_DNS','VERIFYING','PENDING_TLS'])
+    .is('operation_kind', null).gte('created_at', new Date(Date.now() - 14 * 86400000).toISOString())
+    .or(`last_checked_at.is.null,last_checked_at.lt.${new Date(Date.now() - 4 * 60000).toISOString()}`).order('last_checked_at', { nullsFirst: true }).limit(3);
+  if (error) throw error;
+  await Promise.all((data || []).map(async (row: any) => {
+    try { const next = await verifyCustomDomain(db, row); if (next.status === 'ACTIVE') await onReady(next); }
+    catch (e: any) {
+      console.error('[DOMAIN_AUTO_CHECK]', String(e?.message || e).slice(0, 80));
+      await db.from('shop_domains').update({ last_checked_at: new Date().toISOString() }).eq('id', row.id);
+    }
+  }));
+  return (data || []).length;
+}
+
 export async function handleShopDomainAction(db: any, shopId: string, tgId: string, action: string, payload: any, baseHostname: string) {
   await requireDomainManager(db, shopId, tgId);
   if (action === 'domains_list') {
     const { data, error } = await db.from('shop_domains').select('*').eq('shop_id', shopId).order('created_at');
-    if (error) throw error; return { items: (data || []).map(publicDomain) };
+    if (error) throw error; return { items: (data || []).map(publicDomain), nameserversReady: nameserversReady() };
   }
   if (action === 'domains_add' || action === 'domains_reserve_slug') {
     const base = normalizeDomainHostname(baseHostname);
     const slug = action === 'domains_reserve_slug' ? normalizeShopSlug(payload?.slug) : null;
-    const hostname = slug ? `${slug}.${base}` : normalizeDomainHostname(payload?.hostname);
+    const viaNs = !slug && payload?.mode === 'NS';
+    if (viaNs && !nameserversReady()) throw new Error('domain_provider_unavailable');
+    const typed = slug ? `${slug}.${base}` : normalizeDomainHostname(payload?.hostname), hostname = viaNs ? rootDomain(typed) : typed;
     if (!slug && (hostname === base || hostname.endsWith(`.${base}`))) throw new Error('invalid_hostname');
     const { data, error } = await db.rpc('ustore_reserve_shop_domain', { p_shop_id: shopId, p_tg_id: tgId, p_hostname: hostname, p_slug: slug, p_base_hostname: base });
-    if (error) throw error; return { domain: publicDomain(data) };
+    if (error) throw error;
+    if (viaNs) {
+      const marked = await db.from('shop_domains').update({ provider_name: 'CLOUDFLARE_NS' }).eq('shop_id', shopId).eq('id', data.id).is('provider_id', null).select('*').maybeSingle();
+      if (marked.error) throw marked.error;
+      return { domain: publicDomain(marked.data || data) };
+    }
+    return { domain: publicDomain(data) };
   }
   if (action === 'domains_change_slug') {
     const base = normalizeDomainHostname(baseHostname);
@@ -178,7 +286,7 @@ export async function handleShopDomainAction(db: any, shopId: string, tgId: stri
   if (action === 'domains_verify') {
     let row = await readOwnedDomain(db, shopId, domainId);
     if (row.status === 'REMOVING') throw new Error('domain_removing');
-    const provider = createCloudflareDomainProvider();
+    const provider = providerFor(row);
     if (row.kind === 'CUSTOM' && provider.name === 'UNCONFIGURED') throw new Error('domain_provider_unavailable');
     if (row.kind === 'SUBDOMAIN' && Deno.env.get('USTORE_WILDCARD_READY') !== 'true') throw new Error('domain_provider_unavailable');
     const { data: claimed, error: claimError } = await db.rpc('ustore_claim_domain_operation', { p_shop_id: shopId, p_tg_id: tgId, p_domain_id: domainId, p_operation: 'VERIFY' });
@@ -208,7 +316,7 @@ export async function handleShopDomainAction(db: any, shopId: string, tgId: stri
     if (claimError) throw claimError;
     const { data: marked, error: markError } = await db.rpc('ustore_mark_domain_removing', { p_shop_id: shopId, p_tg_id: tgId, p_domain_id: domainId });
     if (markError) throw markError; row = marked;
-    if (row.provider_id) await createCloudflareDomainProvider().deleteHostname(row.provider_id);
+    if (row.provider_id) await providerFor(row).deleteHostname(row.provider_id);
     const { data, error } = await db.rpc('ustore_finalize_domain_removal', { p_shop_id: shopId, p_tg_id: tgId, p_domain_id: domainId });
     if (error) throw error; return { removed: true, domain: publicDomain(data) };
   }
@@ -267,19 +375,7 @@ export async function handlePlatformDomainAction(db: any, shopId: string, actorT
       await audit('PLATFORM_DOMAIN_VERIFY_REQUESTED', row, { status: result.data?.status });
       return { domain: publicDomain(result.data) };
     }
-    const provider = createCloudflareDomainProvider();
-    if (provider.name === 'UNCONFIGURED') throw new Error('domain_provider_unavailable');
-    const claim = await db.from('shop_domains').update({ operation_kind: 'VERIFY', operation_started_at: new Date().toISOString() })
-      .eq('shop_id', shopId).eq('id', domainId).is('operation_kind', null).select('*').maybeSingle();
-    if (claim.error) throw claim.error;
-    if (!claim.data) throw new Error('domain_operation_busy');
-    row = claim.data;
-    const snap = row.provider_id ? await provider.inspectHostname(row.provider_id) : await provider.createHostname(row.hostname, `ustore-domain-${row.id}`);
-    row = await persistSnapshot(db, row, provider, snap);
-    const release = await db.from('shop_domains').update({ operation_kind: null, operation_started_at: null })
-      .eq('shop_id', shopId).eq('id', domainId).eq('operation_kind', 'VERIFY').select('*').single();
-    if (release.error) throw release.error;
-    row = release.data;
+    row = await verifyCustomDomain(db, row);
     await audit('PLATFORM_DOMAIN_VERIFY_REQUESTED', row, { status: row.status, dnsStatus: row.dns_status, tlsStatus: row.tls_status });
     return { domain: publicDomain(row) };
   }
@@ -297,7 +393,7 @@ export async function handlePlatformDomainAction(db: any, shopId: string, actorT
     if (marked.error) throw marked.error;
     if (!marked.data) throw new Error('domain_operation_busy');
     row = marked.data;
-    if (row.provider_id) await createCloudflareDomainProvider().deleteHostname(row.provider_id);
+    if (row.provider_id) await providerFor(row).deleteHostname(row.provider_id);
     const handoffs = await db.from('web_origin_auth_handoffs').delete().eq('target_domain_id', domainId);
     if (handoffs.error) throw handoffs.error;
     const target = await db.from('shop_settings').update({ telegram_mini_app_domain_id: null, telegram_mini_app_updated_at: new Date().toISOString() })
@@ -313,6 +409,12 @@ export async function handlePlatformDomainAction(db: any, shopId: string, actorT
 
 export async function resolveActiveDomainRoute(db: any, hostnameInput: string) {
   const hostname = normalizeDomainHostname(hostnameInput);
-  const { data, error } = await db.from('shop_domains').select('id,shop_id,hostname,is_primary,status,routing_ready,shops!inner(status)').eq('shops.status','ACTIVE').eq('hostname', hostname).eq('status','ACTIVE').eq('routing_ready',true).maybeSingle();
-  if (error) throw error; return data || null;
+  const find = (host: string) => db.from('shop_domains').select('id,shop_id,hostname,is_primary,status,routing_ready,provider_name,shops!inner(status)').eq('shops.status','ACTIVE').eq('hostname', host).eq('status','ACTIVE').eq('routing_ready',true).maybeSingle();
+  const { data, error } = await find(hostname);
+  if (error) throw error;
+  if (data || !hostname.startsWith('www.')) return data || null;
+  // NS bilan ulangan domenda www ham bizga keladi: o'sha do'konni ochamiz.
+  const root = await find(rootDomain(hostname));
+  if (root.error) throw root.error;
+  return root.data?.provider_name === 'CLOUDFLARE_NS' ? root.data : null;
 }

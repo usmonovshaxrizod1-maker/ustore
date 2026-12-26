@@ -54,11 +54,12 @@ test('8a premium web has route/nav and shared feature exposes copy, verify/retry
   assert.match(css,/uw-domain-card/);assert.match(css,/max-width:47\.999rem/);
 });
 
-test('8a existing Mini App mounts the same shared domain component only for OWNER/MANAGER',()=>{
+test('8a shop admin opens the domain screen only for OWNER/MANAGER',()=>{
   const app=read('ustore-shop-app.js');
   assert.match(app,/case 'DOMAINS_SETTINGS': renderDomainsSettingsPage/);
-  assert.match(app,/import\('\.\/web\/features\/domains\/index\.js(?:\?[^']+)?'\)/);
-  assert.match(app,/createMiniAppDomainsPort\(callApi\)/);
+  // 2026-12-27: do'kon adminida sodda domen oynasi (ustore-domain.js), web panelda eski komponent qoladi.
+  assert.match(app,/if \(!canManageDomainsPage\(\)\)[\s\S]{0,700}window\.UDomain\.mount\(/);
+  assert.match(read('index.html'),/ustore-domain\.js\?v=/);
   assert.match(app,/staffRole === 'OWNER'.*canViewAuditLog.*domains\.manage/);
   assert.match(app,/openDomainsSettingsPage\(\)/);
   assert.match(app,/page === 'DOMAINS_SETTINGS'/);

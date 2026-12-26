@@ -110,7 +110,11 @@ test('Google creates an account on first sign-in; keys join only Telegram accoun
 
 test('a Google-only account reaches nothing keyed by Telegram ID', () => {
   const platform = read('supabase/functions/platform-api/index.ts');
-  assert.match(platform, /!tgId && action !== "platform_boot" && action !== "platform_google_status"/);
+  // 2026-12-27: Google bilan kirgan odamga server o'zi ichki raqam beradi; bo'sh raqam bilan hech qanday amal o'tmaydi.
+  assert.match(platform, /if \(!tgId\) return json\(\{ error: "forbidden:telegram_link_required" \}, 403\)/);
+  assert.match(platform, /tgId = await localPersonId\(db, session\.accountId\)/);
+  const identity = read('supabase/functions/_shared/account-identity.ts');
+  assert.match(identity, /if \(!isLocalId\(data\)\) throw new Error\("local_person_failed"\)/);
   assert.ok(platform.indexOf('forbidden:telegram_link_required') < platform.indexOf('switch (action)'));
   const webAuth = read('supabase/functions/web-auth/index.ts');
   assert.ok(webAuth.indexOf('hasTelegramIdentity(db, session.accountId)') < webAuth.indexOf('authorizeOriginAuthHandoff(db,'));

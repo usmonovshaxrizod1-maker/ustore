@@ -33,7 +33,8 @@ import { CATEGORY_ICON_IDS, CATEGORY_ICON_COLORS } from "../_shared/category-ico
 import { OPTIONAL_LEGAL_TEMPLATES } from "../_shared/shop-legal-templates.ts";
 import { authenticateTelegramShopTenant, resolveOptionalWebSession, resolveShopTenant } from "../_shared/shop-context.ts";
 import type { Permission } from "../_shared/permissions.ts";
-import { handleShopDomainAction, requireDomainManager, resolveActiveDomainRoute } from "../_shared/shop-domains.ts";
+import { checkWaitingDomains, handleShopDomainAction, requireDomainManager, resolveActiveDomainRoute } from "../_shared/shop-domains.ts";
+import { acceptCuts, CUTS_FREE, startCuts, takeCut } from "../_shared/photo-cuts.ts";
 import { listShopReviews, manageReview, readReviews, reviewPhotoUpload, saveReview } from "../_shared/reviews.ts";
 import { isShopOpen, readShopSetup, setupMissing } from "../_shared/shop-setup.ts";
 import { ensureTelegramAccount, localPersonId } from "../_shared/account-identity.ts";
@@ -2776,6 +2777,12 @@ async function shopDisplayNameForMessages(db: any, shopId: string): Promise<stri
 function staffBot(botToken: string): string {
   return botToken || Deno.env.get("USTORE_PLATFORM_BOT_TOKEN") || "";
 }
+// UStorE botidan bitta odamga xabar (super admin, do'kon egasi). Telegrami yo'q odamga yuborilmaydi.
+async function tellFromPlatform(chatId: unknown, text: string): Promise<void> {
+  let botToken = "";
+  botToken = staffBot(botToken);
+  if (botToken && chatId && !isLocalId(chatId)) await telegramApi(botToken, "sendMessage", { chat_id: String(chatId), text });
+}
 
 async function backgroundNotifyOrder(db: any, shopId: string, botToken: string, platformSuperAdminId: string, order: any, fullname: string, phone: string, region: string, district: string, address: string, payMethod: string) {
   try {
@@ -3847,7 +3854,7 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
   set_guest_checkout_config: 'shop.settings.manage',
   set_order_policies: 'shop.settings.manage',
   set_design_settings: 'shop.settings.manage', set_home_view: 'shop.settings.manage', set_shop_logo: 'shop.settings.manage', set_start_message: 'shop.settings.manage',
-  set_sales_goal: 'shop.settings.manage', get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', save_setup: 'shop.settings.manage', open_shop: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
+  cutout_start: 'products.manage', cutout_accept: 'products.manage', set_sales_goal: 'shop.settings.manage', get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', save_setup: 'shop.settings.manage', open_shop: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
   click_get_status: 'integrations.manage', click_connect: 'integrations.manage', click_disconnect: 'integrations.manage', click_start_test_payment: 'integrations.manage', click_test_progress: 'integrations.manage',
   payme_get_status: 'integrations.manage', payme_connect: 'integrations.manage', payme_disconnect: 'integrations.manage', payme_start_test_payment: 'integrations.manage', payme_test_progress: 'integrations.manage',
   uzum_get_status: 'integrations.manage', uzum_connect: 'integrations.manage', uzum_disconnect: 'integrations.manage',
@@ -4119,6 +4126,16 @@ Deno.serve(async (req: Request) => {
   // routing input only; it never grants shop authority. For hostname lookup we
   // additionally require the browser Origin hostname to match the requested
   // hostname, then resolve only an ACTIVE+routing_ready registry entry.
+  // Fon kesish xizmati chiptani shu yerda "sarflaydi" (do'kon ham, login ham kerak emas: chipta bir martalik).
+  if (action === "cutout_take") {
+    try {
+      const ok = await takeCut(db, payload?.ticket, async (used) => {
+        await tellFromPlatform(Deno.env.get("USTORE_SUPER_ADMIN_ID"), `✂️ Fon kesish: shu oyda ${used} ta rasm kesildi, bepul limit ${CUTS_FREE} ta.\nLimit tugasa kesish qurilmaning o'zida davom etadi (sifati pastroq). Davom ettirish uchun Cloudflare Images pullik rejasini yoqing: 1 000 tasi 0,5 dollar.`);
+      });
+      return json({ ok });
+    } catch (e) { console.error("cutout_take failed", e); return json({ error: "server_error" }, 500); }
+  }
+
   if (String(body?.clientMode || "").toLowerCase() === "web" && action === "resolve_web_tenant") {
     try {
       const requestedHostname = String(payload?.hostname || "").trim().toLowerCase().replace(/\.$/, "");
@@ -4299,6 +4316,13 @@ Deno.serve(async (req: Request) => {
   if (action === "notify_abandoned_carts") {
     const CRON_SHARED_SECRET = Deno.env.get("CRON_SHARED_SECRET") ?? "";
     if (!CRON_SHARED_SECRET || bossSecret !== CRON_SHARED_SECRET) return json({ error: "forbidden:bad_cron_secret" }, 403);
+    EdgeRuntime.waitUntil(checkWaitingDomains(db, async (domain: any) => {
+      const { data: owner } = await db.from("shop_memberships").select("telegram_user_id").eq("shop_id", domain.shop_id).eq("role", "OWNER").eq("status", "ACTIVE").limit(1).maybeSingle();
+      if (!owner) return;
+      const { error: mainError } = await db.rpc("ustore_set_primary_domain", { p_shop_id: domain.shop_id, p_tg_id: String(owner.telegram_user_id), p_domain_id: domain.id });
+      if (mainError) console.error("domain primary error", mainError.message);
+      await tellFromPlatform(owner.telegram_user_id, `🌐 Domeningiz ulandi!\nDo'koningiz: https://${domain.hostname}`);
+    }).catch((e) => console.error("domain check error", e)));
     const nowIso = new Date().toISOString();
     const cutoffIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
     const oldestAutoIso = new Date(Date.now() - 3 * 86400000).toISOString();
@@ -8041,6 +8065,15 @@ Deno.serve(async (req: Request) => {
           orderStatuses: Object.entries(buckets).map(([status, count]) => ({ status, count })),
           comparison,
         });
+      }
+
+      case "cutout_start": {
+        await requirePermission('products.manage');
+        return json(await startCuts(db, shopId, String(tgId), Deno.env.get("USTORE_CUTOUT_URL") ?? "https://ustore-cutout.ustore-uz.workers.dev/", payload.count));
+      }
+      case "cutout_accept": {
+        await requirePermission('products.manage');
+        return json(await acceptCuts(db, shopId, payload.tickets));
       }
 
       case "set_sales_goal": {

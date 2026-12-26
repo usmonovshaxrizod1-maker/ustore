@@ -1,0 +1,10 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Fon kesish: saytdan alohida, kichik xizmat. Hisob va ruxsat shop-api'da.
+  "name": "ustore-cutout",
+  "main": "worker.js",
+  "compatibility_date": "2026-09-28",
+  "workers_dev": true,
+  "images": { "binding": "IMAGES", "remote": true },
+  "vars": { "CHECK_URL": "https://jzdpogwxonvaagxotgyi.supabase.co/functions/v1/shop-api" }
+}

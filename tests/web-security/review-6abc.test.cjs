@@ -40,8 +40,9 @@ test('new owner membership without backfilled account mapping remains usable; co
  }
 });
 test('platform role derives only from verified identity, not shop membership',async()=>{
+ const {isLocalId}=await load('supabase/functions/_shared/account-identity.ts');
  const fn=extract('supabase/functions/platform-api/index.ts','async function resolvePlatformWebPrincipal(', '\n// 18-band','resolvePlatformWebPrincipal',{
-  platformWebSessionToken:()=> 'token',resolveSession:async()=>({accountId:'a'}),
+  isLocalId,platformWebSessionToken:()=> 'token',resolveSession:async()=>({accountId:'a'}),
  });
  const db={from:t=>{assert.notEqual(t,'shop_memberships');return query(t==='accounts'?{status:'ACTIVE'}:[{provider_subject:'12345'}]);}};
  assert.equal((await fn(db,new Request('https://a.test'),'99999')).isPlatformSuperAdmin,false);

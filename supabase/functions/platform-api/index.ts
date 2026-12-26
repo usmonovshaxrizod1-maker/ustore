@@ -475,6 +475,11 @@ async function approvePaidRequest(db: any, platformBotToken: string, requestId: 
   try { await appendSubscriptionRequestHistory(db, requestId, "PAYMENT_APPROVED", actorType, actorId, {}); }
   catch (e) { console.error("approval history error", e); }
 
+  if (reqRow.kind === "ADDON_SERVICE") {
+    // Xizmat: tarif ham, muddat ham o'zgarmaydi. Paket va 3D zalni baza o'zi yoqadi (ustore_apply_paid_services).
+    EdgeRuntime.waitUntil(tellOwner(platformBotToken, reqRow.requester_telegram_id, "✅ To'lov qabul qilindi. Xizmat holati: Arizalarim."));
+    return { shopId: reqRow.shop_id };
+  }
   if (reqRow.kind !== "UPGRADE") return await openShopForRequest(db, platformBotToken, { ...reqRow, status: "APPROVED" }, actorType, actorId);
 
   const isExtend = reqRow.upgrade_action === "EXTEND";
@@ -2354,7 +2359,9 @@ Deno.serve(async (req: Request) => {
           if(prior){if(stableSubscriptionInput(prior.web_submission_input)!==stableSubscriptionInput(webSubmissionInput))return json({error:"submission_payload_conflict"},409);if(requestedClientMode==="web")return json({ok:true,requestId:prior.id,status:prior.status,replayed:true,hasReceipt:Boolean(prior.receipt_storage_path),paymentClaimedAt:prior.payment_claimed_at});}
         }
         const kind = String(payload.kind || "");
-        if (kind !== "NEW_SHOP" && kind !== "UPGRADE") return json({ error: "invalid_kind" }, 400);
+        if (kind !== "NEW_SHOP" && kind !== "UPGRADE" && kind !== "ADDON_SERVICE") return json({ error: "invalid_kind" }, 400);
+        const isService = kind === "ADDON_SERVICE";
+        if (isService && !normalizedAddonChoices.length) return json({ error: "service_required" }, 400);
         const tariffId = String(payload.tariffId || "");
         if (!tariffId) return json({ error: "tariff_id_required" }, 400);
 
@@ -2368,7 +2375,7 @@ Deno.serve(async (req: Request) => {
         }
 
         let shopId: string | null = null;
-        if (kind === "UPGRADE") {
+        if (kind === "UPGRADE" || isService) {
           shopId = String(payload.shopId || "");
           if (!shopId) return json({ error: "shop_id_required" }, 400);
           // Mijoz aytgan shopId'ga ISHONILMAYDI — egalik shop_memberships'dan
@@ -2379,11 +2386,12 @@ Deno.serve(async (req: Request) => {
         }
 
         const { data: tariff, error: tariffErr } = await db.from("tariffs")
-          .select("id,name,price,product_limit").eq("id", tariffId).eq("is_active", true).maybeSingle();
+          .select("id,name,price,product_limit,is_active").eq("id", tariffId).maybeSingle();
         if (tariffErr) throw tariffErr;
-        if (!tariff) return json({ error: "tariff_not_found" }, 400);
+        // Xizmat buyurtmasida tarif sotilmaydi (faqat yozuv uchun kerak), shuning uchun yopiq tarif ham bo'laveradi.
+        if (!tariff || (!tariff.is_active && !isService)) return json({ error: "tariff_not_found" }, 400);
 
-        const billingPeriod = String(payload.billingPeriod || "monthly").toUpperCase();
+        const billingPeriod = isService ? "MONTHLY" : String(payload.billingPeriod || "monthly").toUpperCase();
         if (billingPeriod !== "MONTHLY" && billingPeriod !== "ANNUAL") return json({ error: "invalid_billing_period" }, 400);
         const paymentMethod = String(payload.paymentMethod || "").toUpperCase();
         if (!["CARD", "CLICK", "PAYME", "PAYNET"].includes(paymentMethod)) return json({ error: "invalid_payment_method" }, 400);
@@ -2406,7 +2414,7 @@ Deno.serve(async (req: Request) => {
           }
         }
         const durationDays = billingPeriod === "ANNUAL" ? 365 : 30;
-        const priceSnapshot = billingPeriod === "ANNUAL" ? Number(tariff.price) * 10 : Number(tariff.price);
+        const priceSnapshot = isService ? 0 : billingPeriod === "ANNUAL" ? Number(tariff.price) * 10 : Number(tariff.price);
         const serviceAddons = normalizeSubscriptionAddons(payload.addons,{kind,tariffPriceSnapshot:priceSnapshot});
         let upgradeAction: string | null = null;
         if (kind === "UPGRADE") {

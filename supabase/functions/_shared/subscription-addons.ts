@@ -1,5 +1,5 @@
 export type SubscriptionAddon = {
-  code: 'CATALOG_SETUP' | 'MANAGED_DOMAIN'; quantity: number; unitPrice: number;
+  code: 'CATALOG_SETUP' | 'MANAGED_DOMAIN' | 'PHOTO_CUTS' | 'HALL_3D'; quantity: number; unitPrice: number;
   totalPrice: number; details: Record<string, unknown>;
 };
 export type NormalizedSubscriptionAddons = { items: SubscriptionAddon[]; addonsTotal: number; totalPrice: number };
@@ -29,7 +29,7 @@ function list(value: unknown, max: number, code: string): any[] {
 export function normalizeSubscriptionAddons(input: unknown, context: { kind: string; tariffPriceSnapshot: number }): NormalizedSubscriptionAddons {
   const tariffPrice = context.tariffPriceSnapshot;
   if (!Number.isFinite(tariffPrice) || tariffPrice < 0 || tariffPrice > 1e11) throw new Error('invalid_tariff_price');
-  const choices = list(input ?? [], 2, 'invalid_subscription_addons');
+  const choices = list(input ?? [], 4, 'invalid_subscription_addons');
   if (choices.length && !['NEW_SHOP', 'ADDON_SERVICE', 'EXISTING_SHOP'].includes(context.kind)) throw new Error('addons_new_shop_only');
   const seen = new Set<string>();
   const items: SubscriptionAddon[] = choices.map((choice) => {
@@ -63,6 +63,14 @@ export function normalizeSubscriptionAddons(input: unknown, context: { kind: str
       const years = Number(details.years);
       if (!Number.isInteger(years) || years < 1 || years > 10) throw new Error('domain_years_invalid');
       return {code,quantity:years,unitPrice:50000,totalPrice:50000*years,details:{domain:validDomains[0],domains:validDomains,years}};
+    }
+    // Mavjud do'kon uchun: 100 ta rasm kesish paketi va 3D zal oyligi.
+    if (code === 'PHOTO_CUTS' || code === 'HALL_3D') {
+      if (context.kind === 'NEW_SHOP') throw new Error('addon_existing_shop_only');
+      const quantity = Number(details.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) throw new Error('addon_quantity_invalid');
+      const unitPrice = code === 'PHOTO_CUTS' ? 9900 : 29000;
+      return {code,quantity,unitPrice,totalPrice:unitPrice*quantity,details:{quantity}};
     }
     throw new Error('unknown_subscription_addon');
   });

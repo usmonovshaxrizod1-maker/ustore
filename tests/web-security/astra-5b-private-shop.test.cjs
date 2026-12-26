@@ -97,5 +97,5 @@ test('Astra-5b web confirm-received preserves paid-order reward and BILLZ backgr
   assert.match(segment, /action === "web_order_confirm_received" && orderRow\?\.payment_status === "PAID"/);
   assert.match(segment, /checkAndIssueRewards\(db, shopId/);
   assert.match(segment, /pushOrderToBillzInBackground\(db, shopId/);
-  assert.match(segment, /decryptBotToken\(masterKey, tenant\.tokenCiphertext, tenant\.tokenIv\)/);
+  assert.match(segment, /shopBotToken\(masterKey, tenant\?\.tokenCiphertext, tenant\?\.tokenIv\)/); // botsiz do'konda bo'sh qaytadi
 });

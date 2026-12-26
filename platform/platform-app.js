@@ -1669,6 +1669,8 @@
       domain: '',
       domains: [''],
       years: 1,
+      packCode: ['PHOTO_CUTS', 'HALL_3D'].includes(addonType) ? addonType : '',
+      packCount: 1,
     };
     checkoutWizardStep = 1;
     saveCheckoutServices();
@@ -1683,6 +1685,14 @@
   // Do'kon sahifasidan buyurtma qilinadigan bitta xizmat: mahsulot kiritish yoki domen.
   function renderCheckoutServices() {
     const s = checkoutServices;
+    if (s.packCode) {
+      const cuts = s.packCode === 'PHOTO_CUTS', price = cuts ? 9900 : 29000;
+      return `<section class="plat-payment-card buy-service">
+        <h2>${cuts ? 'Rasm fonini kesish' : '3D zal'}</h2>
+        <div class="buy-chips">${(cuts ? [1, 2, 5, 10] : [1, 3, 6, 10]).map((n) => `<button type="button" class="${n === s.packCount ? 'is-on' : ''}" onclick="setServicePack(${n})">${cuts ? `${n * 100} ta` : `${n} oy`}</button>`).join('')}</div>
+        <ul class="buy-list">${(cuts ? [`100 ta rasm: ${money(price)}`, 'Kuyib ketmaydi, ishlatguncha turadi', 'Faqat siz qabul qilgan rasm hisoblanadi'] : [`Oyiga ${money(price)}`, 'Mijoz do‘koningiz ichida yurib xarid qiladi', 'Oddiy do‘kon ham ishlayveradi']).map((t) => `<li>${pIcon('check',14)} ${t}</li>`).join('')}</ul>
+      </section>`;
+    }
     if (s.catalogSelected) return `<section class="plat-payment-card buy-service">
       <h2>Mahsulotlarni biz kiritamiz</h2>
       <label class="st-name-field"><span>Nechta mahsulot?</span><input type="number" inputmode="numeric" min="1" max="5000" value="${s.catalogCount}" onchange="setCatalogCount(this.value)"></label>
@@ -1697,6 +1707,7 @@
       <label class="st-name-field"><span>Muddat</span><select onchange="updateManagedDomainYears(this.value)">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${Number(s.years) === i + 1 ? 'selected' : ''}>${i + 1} yil · ${money(50000 * (i + 1))}</option>`).join('')}</select></label>
     </section>`;
   }
+  function setServicePack(count) { checkoutServices.packCount = Number(count) || 1; saveCheckoutServices(); rerenderActivePage(); }
   function resetSubscriptionFlow() {
     checkoutWizardStep = 1;
     checkoutServices = globalThis.UStoreServiceAddons.empty();
@@ -2588,33 +2599,23 @@
       </div>
     `;
   }
+  function serviceCardsHtml(shop) {
+    const items = [
+      ['PHOTO_CUTS', 'image', 'Rasm fonini kesish', 'Tarifdagi soni tugasa.', money(9900), '100 ta'],
+      ['CATALOG_SETUP', 'box', 'Mahsulotlarni biz kiritamiz', '72 soatda tayyor.', money(500), 'mahsulot'],
+      ['MANAGED_DOMAIN', 'shop', 'Shaxsiy domen (.uz)', 'Sotib olib, ulab beramiz.', money(50000), 'yil'],
+    ];
+    return `<section class="plat-shop-detail-card plat-shop-addons-card">
+      <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>
+      <div class="plat-shop-addons-grid">${items.map(([code, ic, title, note, price, unit]) => `<div class="plat-shop-addon-item">
+        <div class="plat-shop-addon-info"><b>${pIcon(ic,16)} ${title}</b><p>${note}</p><span class="plat-addon-price">${price} <small>/ ${unit}</small></span></div>
+        <button type="button" class="secondary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', '${code}')">Buyurtma berish</button>
+      </div>`).join('')}</div>
+    </section>`;
+  }
   function renderMyShopAddonsBody() {
     const shop = myShops.find((s) => s.id === dashboardShopId) || null;
-    if (!shop) return '<p class="empty">Do\'kon topilmadi.</p>';
-    const tariff = tariffs.find((t) => t.id === shop.tariffId);
-    return `
-      <section class="plat-shop-detail-card plat-shop-addons-card">
-        <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>
-        <div class="plat-shop-addons-grid">
-          <div class="plat-shop-addon-item">
-            <div class="plat-shop-addon-info">
-              <b>${pIcon('box',16)} Mahsulotlarni biz kiritamiz</b>
-              <p>72 soatda tayyor.</p>
-              <span class="plat-addon-price">${money(500)} <small>/ mahsulot</small></span>
-            </div>
-            <button type="button" class="primary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'CATALOG_SETUP')">${pIcon('bolt',14)} Buyurtma berish</button>
-          </div>
-          <div class="plat-shop-addon-item">
-            <div class="plat-shop-addon-info">
-              <b>${pIcon('shop',16)} Shaxsiy domen (.UZ)</b>
-              <p>.uz domen va SSL bilan.</p>
-              <span class="plat-addon-price">${money(50000)} <small>/ yil</small></span>
-            </div>
-            <button type="button" class="primary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'MANAGED_DOMAIN')">${pIcon('shop',14)} Buyurtma berish</button>
-          </div>
-        </div>
-      </section>
-    `;
+    return shop ? serviceCardsHtml(shop) : '<p class="empty">Do\'kon topilmadi.</p>';
   }
   function renderMyShopSubscriptionBody() {
     const shop = myShops.find((s) => s.id === dashboardShopId) || null;
@@ -2635,27 +2636,7 @@
         <div class="plat-section-heading"><div><h2>Obunani boshqarish</h2><p>${noPlan ? "Tarif tanlab do'kon obunasini faollashtiring." : `Joriy tarif: ${escapeHtml(shop.tariffName || '')}${tariff ? ` · ${money(tariff.price)}/oy` : ''}`}</p></div></div>
         ${noPlan ? `<button class="primary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>` : `<div class="plat-shop-detail-actions"><button class="primary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Obunani uzaytirish</button><button class="secondary" onclick="startUpgradeFor('${shop.id}')">${pIcon('swap',16)} Tarifni o'zgartirish</button></div><div class="plat-preserve-days-note">${pIcon('check',15)}<span>${graceLeft(shop) === null ? 'Qolgan kunlar kuyib ketmaydi.' : 'Muddatdan keyin ishlagan kunlar yangi muddatdan olinadi.'}</span></div>`}
       </section>
-      <section class="plat-shop-detail-card plat-shop-addons-card">
-        <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>
-        <div class="plat-shop-addons-grid">
-          <div class="plat-shop-addon-item">
-            <div class="plat-shop-addon-info">
-              <b>${pIcon('box',16)} Mahsulotlarni biz kiritamiz</b>
-              <p>72 soatda tayyor.</p>
-              <span class="plat-addon-price">${money(500)} <small>/ mahsulot</small></span>
-            </div>
-            <button type="button" class="secondary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'CATALOG_SETUP')">${pIcon('bolt',14)} Buyurtma berish</button>
-          </div>
-          <div class="plat-shop-addon-item">
-            <div class="plat-shop-addon-info">
-              <b>${pIcon('shop',16)} Shaxsiy domen (.UZ)</b>
-              <p>.uz domen ulab beramiz.</p>
-              <span class="plat-addon-price">${money(50000)} <small>/ yil</small></span>
-            </div>
-            <button type="button" class="secondary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'MANAGED_DOMAIN')">${pIcon('shop',14)} Buyurtma berish</button>
-          </div>
-        </div>
-      </section>
+      ${serviceCardsHtml(shop)}
     `;
   }
   function renderMyShopBotBody() {
@@ -4683,6 +4664,7 @@
   }
   function requestTypeLabel(r) {
     if (r.kind === 'NEW_SHOP') return "Yangi do'kon";
+    if (r.kind === 'ADDON_SERVICE') return 'Qo‘shimcha xizmat';
     if (r.upgradeAction === 'EXTEND') return 'Obunani uzaytirish';
     return "Tarifni o'zgartirish";
   }
@@ -4788,10 +4770,10 @@
   }
   function renderSubscriptionAddonDetails(r) {
     if(!r.addons?.length)return '';
-    const labels={CATALOG_SETUP:'Do‘kon va mahsulotlarni kiritish',MANAGED_DOMAIN:'Domen sotib olish va ulash'};
+    const labels={CATALOG_SETUP:'Do‘kon va mahsulotlarni kiritish',MANAGED_DOMAIN:'Domen sotib olish va ulash',PHOTO_CUTS:'Fon kesish paketi',HALL_3D:'3D zal'};
     const statuses={PENDING:'Navbatda',IN_PROGRESS:'Bajarilmoqda',COMPLETED:'Bajarildi',CANCELLED:'Bekor qilingan'};
     return `<section class="plat-admin-section plat-addon-details"><h2>Qo‘shimcha xizmatlar</h2><div class="plat-service-row"><span>Tarif</span><b>${money(r.tariffPrice)}</b></div>${r.addons.map(a=>`<section class="plat-catalog-product"><div class="plat-service-row"><b>${labels[a.code]||escapeHtml(a.code)}</b><strong>${money(a.totalPrice)}</strong></div><p>${statuses[a.status]||escapeHtml(a.status)}</p>
-      ${a.code==='MANAGED_DOMAIN'?`<p><b>${escapeHtml(a.details.domain||'')}</b> · ${Number(a.details.years)} yil</p>`:`<p class="muted">Mahsulot rasmlarini do‘kon egasi Shop App’da yuklaydi.</p>${(a.details.products||[]).map(p=>`<details><summary>${escapeHtml(p.name)} · ${Number(p.quantity)} dona · ${money(p.price)}</summary><p>${escapeHtml(p.description||'')}</p><p>Ranglar: ${escapeHtml(p.colors||'—')} · O‘lchamlar: ${escapeHtml(p.sizes||'—')}</p>${(p.variants||[]).map(v=>`<p>${escapeHtml(v.color||'—')} / ${escapeHtml(v.size||'—')} · ${Number(v.quantity)} dona · ${money(v.price)}</p>`).join('')}</details>`).join('')}`}
+      ${a.code==='MANAGED_DOMAIN'?`<p><b>${escapeHtml(a.details.domain||'')}</b> · ${Number(a.details.years)} yil</p>`:a.code==='PHOTO_CUTS'?`<p><b>${100*Number(a.details.quantity||1)} ta rasm</b></p>`:a.code==='HALL_3D'?`<p><b>${Number(a.details.quantity||1)} oy</b></p>`:`<p class="muted">Mahsulot rasmlarini do‘kon egasi Shop App’da yuklaydi.</p>${(a.details.products||[]).map(p=>`<details><summary>${escapeHtml(p.name)} · ${Number(p.quantity)} dona · ${money(p.price)}</summary><p>${escapeHtml(p.description||'')}</p><p>Ranglar: ${escapeHtml(p.colors||'—')} · O‘lchamlar: ${escapeHtml(p.sizes||'—')}</p>${(p.variants||[]).map(v=>`<p>${escapeHtml(v.color||'—')} / ${escapeHtml(v.size||'—')} · ${Number(v.quantity)} dona · ${money(v.price)}</p>`).join('')}</details>`).join('')}`}
       ${isAdminMode&&isSuperAdmin&&r.status==='APPROVED'&&['PENDING','IN_PROGRESS'].includes(a.status)?`<div class="plat-service-row"><button class="secondary" onclick="updateSubscriptionAddonStatus('${a.id}','${a.status}','${a.status==='PENDING'?'IN_PROGRESS':'COMPLETED'}')">${a.status==='PENDING'?'Boshlash':'Bajarildi'}</button></div><label class="plat-field-pro"><span>Bekor qilish sababi</span><input id="addon-reason-${a.id}" type="text" maxlength="1000"></label><button class="secondary" onclick="updateSubscriptionAddonStatus('${a.id}','${a.status}','CANCELLED')">Xizmatni bekor qilish</button>`:''}
       </section>`).join('')}<div class="plat-service-row"><b>Jami to‘lov</b><strong>${money(r.totalPrice??r.tariffPrice)}</strong></div></section>`;
   }
@@ -5526,6 +5508,7 @@
   window.toggleAdminStats = toggleAdminStats;
   window.openRequestProvisioning = openRequestProvisioning;
   window.finishShopOpening = finishShopOpening;
+  window.setServicePack = setServicePack;
   window.submitRequestProvisioning = submitRequestProvisioning;
   window.setAnalyticsPeriod = setAnalyticsPeriod;
   window.setAdminShopsSearch = setAdminShopsSearch;

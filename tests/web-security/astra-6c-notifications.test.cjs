@@ -33,7 +33,7 @@ test('Astra-6c WEB order notifies admins/customer only after a non-replayed comm
   const segment = api.slice(start, end);
   assert.match(segment, /const replayed = rpcData\.replayed === true/);
   assert.match(segment, /if \(!replayed\)/);
-  assert.match(segment, /decryptBotToken\(masterKey, tenant\.tokenCiphertext, tenant\.tokenIv\)/);
+  assert.match(segment, /shopBotToken\(masterKey, tenant\?\.tokenCiphertext, tenant\?\.tokenIv\)/); // botsiz do'konda bo'sh qaytadi
   assert.match(segment, /backgroundNotifyOrder\(/);
   assert.match(segment, /notifyOrderCreatedCustomer\(/);
   assert.match(segment, /Promise\.allSettled/);

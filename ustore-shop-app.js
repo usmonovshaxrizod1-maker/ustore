@@ -6084,23 +6084,6 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     // modal bo'lib ochiladi (murakkab mavjud mantiqqa tegilmadi) — yopilganda
     // ostidagi shu sahifa qayta ko'rinadi. Bot /start endi shu yerda, alohida
     // qatordan boshqa joyga ko'chirilmagan.
-    let domainsFeatureMountSeq = 0;
-    let domainsFeatureStylePromise = null;
-    function ensureDomainsFeatureStyles() {
-      if (document.getElementById('ustore-domains-feature-css')) return domainsFeatureStylePromise || Promise.resolve();
-      const link = document.createElement('link');
-      link.id = 'ustore-domains-feature-css'; link.rel = 'stylesheet';
-      link.href = './web/styles/features.css?v=20260928domains2';
-      domainsFeatureStylePromise = new Promise((resolve) => {
-        let settled = false;
-        const done = () => { if (settled) return; settled = true; resolve(); };
-        link.addEventListener('load', done, { once:true });
-        link.addEventListener('error', done, { once:true });
-        setTimeout(done, 1200);
-      });
-      document.head.appendChild(link);
-      return domainsFeatureStylePromise;
-    }
     function canManageDomainsPage() {
       return staffRole === 'OWNER' || (staffRole === 'STAFF' && hasPermission('domains.manage'));
     }
@@ -6111,49 +6094,13 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       }
       openPage('DOMAINS_SETTINGS', 'nav-profile');
     }
-    async function mountDomainsSettingsFeature() {
-      const mountId = ++domainsFeatureMountSeq;
-      const host = document.getElementById('fc-domains-feature-host');
-      if (!host || activePage !== 'DOMAINS_SETTINGS') return;
-      try {
-        await ensureDomainsFeatureStyles();
-        const mod = await import('./web/features/domains/index.js?v=20260928domains2');
-        if (mountId !== domainsFeatureMountSeq || activePage !== 'DOMAINS_SETTINGS') return;
-        const port = mod.createMiniAppDomainsPort(callApi);
-        const context = {
-          shop: { id: 'mini-app-shop', name: shopDisplayName(), slug: '', lifecycle: 'ACTIVE', currency: 'UZS', logoUrl: shopLogoUrl || null, canonicalWebUrl: null },
-          actor: {
-            accountId: String(currentUser?.id || currentUser?.tgId || tgId || 'telegram'),
-            displayName: currentProfileDisplayName(), telegramLinked: true,
-            shopRole: staffRole === 'OWNER' ? 'OWNER' : 'STAFF',
-            roleCodes: staffRole === 'STAFF' && canViewAuditLog ? ['MANAGER'] : [],
-            permissions: Array.isArray(myPermissions) ? [...myPermissions] : [],
-          },
-          capabilities: { domains: canManageDomainsPage() }, mode: browserBridge ? 'web' : 'telegram',
-        };
-        const feature = mod.createDomainsFeature({
-          port, context, language: uiLang,
-          clipboard: navigator.clipboard,
-          confirm: async (message) => fcConfirm(tr('Tasdiqlash','Подтверждение'), message),
-          onToast: ({ message, tone }) => showActionToast(message, tone === 'danger' ? 'error' : tone, 2800),
-          openUrl: (url) => { try { tg?.openLink ? tg.openLink(url) : window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) { window.open(url, '_blank', 'noopener,noreferrer'); } },
-        });
-        host.replaceChildren(feature.element);
-        await feature.load();
-      } catch (error) {
-        console.error('[DOMAINS_UI_MOUNT_FAILED]', error);
-        if (mountId !== domainsFeatureMountSeq) return;
-        host.innerHTML = `<div class="fc-empty-state"><i data-lucide="triangle-alert" class="w-6 h-6"></i><p>${tr('Domenlar bo‘limini yuklab bo‘lmadi. Qayta urinib ko‘ring.','Не удалось загрузить раздел доменов. Попробуйте снова.')}</p><button type="button" onclick="mountDomainsSettingsFeature()" class="fc-btn fc-btn-secondary">${tr('Qayta urinish','Повторить')}</button></div>`;
-        safeCreateIcons();
-      }
-    }
     function renderDomainsSettingsPage(container) {
       if (!canManageDomainsPage()) {
         renderPageShell(container, tr('Domenlar','Домены'), `<div class="fc-empty-state"><i data-lucide="shield-alert" class="w-7 h-7"></i><p>${tr("Domenlar bilan ishlash huquqi kerak.",'Требуется право управления доменами.')}</p></div>`, { onBack:"openPage('SETTINGS','nav-profile')" });
         return;
       }
-      renderPageShell(container, tr('Domenlar','Домены'), `<div id="fc-domains-feature-host"><div class="fc-empty-state"><div class="fc-spinner"></div><p>${tr('Domenlar yuklanmoqda...','Загрузка доменов...')}</p></div></div>`, { onBack:"openPage('SETTINGS','nav-profile')" });
-      setTimeout(() => mountDomainsSettingsFeature(), 0);
+      renderPageShell(container, tr('Domen','Домен'), '<div id="fc-domain-host"></div>', { onBack:"openPage('SETTINGS','nav-profile')" });
+      window.UDomain.mount(document.getElementById('fc-domain-host'));
     }
 
     function settingsMenuRowHtml({ icon, title, subtitle = '', status = '', onclick }) {

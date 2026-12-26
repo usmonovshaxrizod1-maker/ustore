@@ -8,7 +8,9 @@
     const hex=Array.from(bytes,v=>v.toString(16).padStart(2,'0'));
     return hex.slice(0,4).join('')+'-'+hex.slice(4,6).join('')+'-'+hex.slice(6,8).join('')+'-'+hex.slice(8,10).join('')+'-'+hex.slice(10).join('');
   }
-  const empty=()=>({catalogSelected:false,catalogCount:0,products:[],domainSelected:false,domain:'',domains:[''],years:1});
+  const empty=()=>({catalogSelected:false,catalogCount:0,products:[],domainSelected:false,domain:'',domains:[''],years:1,packCode:'',packCount:1});
+  // Mavjud do'kon uchun paketlar: 100 ta rasm kesish va 3D zal (oylik).
+  const PACKS={PHOTO_CUTS:{price:9900,label:n=>`Fon kesish · ${100*n} ta rasm`},HALL_3D:{price:29000,label:n=>`3D zal · ${n} oy`}};
   function payload(s,kind) {
     if(kind!=='NEW_SHOP'&&kind!=='ADDON_SERVICE'&&kind!=='EXISTING_SHOP')return [];
     const items=[];
@@ -21,6 +23,7 @@
         .slice(0,7);
       items.push({code:'MANAGED_DOMAIN',details:{domain:rawDomains[0]||'',domains:rawDomains,years:Number(s.years||1)}});
     }
+    if(PACKS[s.packCode]&&kind==='ADDON_SERVICE')items.push({code:s.packCode,details:{quantity:Number(s.packCount||1)}});
     return items;
   }
   function quote(s,kind,tariffPrice) {
@@ -28,6 +31,7 @@
     const allowed=['NEW_SHOP','ADDON_SERVICE','EXISTING_SHOP'];
     if(allowed.includes(kind)&&s.catalogSelected)lines.push({code:'CATALOG_SETUP',label:s.catalogCount?`${s.catalogCount} ta mahsulot kiritish`:'Do‘kon va mahsulotlarni kiritish',price:s.catalogCount?500*Number(s.catalogCount):Math.round(Number(tariffPrice)*.3)});
     if(allowed.includes(kind)&&s.domainSelected)lines.push({code:'MANAGED_DOMAIN',label:`Domen xizmati · ${s.years} yil`,price:50000*Number(s.years||1)});
+    if(PACKS[s.packCode]&&kind==='ADDON_SERVICE')lines.push({code:s.packCode,label:PACKS[s.packCode].label(Number(s.packCount||1)),price:PACKS[s.packCode].price*Number(s.packCount||1)});
     const basePrice=kind==='ADDON_SERVICE'?0:Number(tariffPrice);
     return {lines,totalPrice:basePrice+lines.reduce((sum,line)=>sum+line.price,0)};
   }

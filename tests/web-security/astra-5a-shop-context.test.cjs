@@ -67,7 +67,7 @@ test('Astra-5a live public adapter sends botId only as tenant locator and verifi
 
 test('Astra-5a public branch stays public-only even after 5b adds a separate private-web branch', () => {
   const api = fs.readFileSync(path.join(root, 'supabase/functions/shop-api/index.ts'), 'utf8');
-  const start = api.indexOf('if (String(body?.clientMode || "").toLowerCase() === "web" && !(body?.uiMode === "shared" && action === "boot") && (action === "boot" || action === "get_catalog" || action === "get_web_bundles" || action === "get_web_promotion" || action === "get_web_promotions"))');
+  const start = api.indexOf('if (String(body?.clientMode || "").toLowerCase() === "web" && !(body?.uiMode === "shared" && action === "boot") && (action === "boot" || action === "get_catalog" || action === "get_web_bundles" || action === "get_web_promotion" || action === "get_web_promotions" || action === "get_reviews"))');
   const end = api.indexOf('// Astra-5b — authenticated premium-web customer actions', start);
   assert.ok(start > 0 && end > start);
   const branch = api.slice(start, end);

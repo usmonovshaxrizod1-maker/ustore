@@ -104,6 +104,4 @@ test('M3 shared component exposes Telegram mobile-sheet mode while web stays pag
   assert.match(tgFeature.element.className,/is-telegram/);
   const css=fs.readFileSync(path.join(root,'web/styles/features.css'),'utf8');
   assert.match(css,/\.uw-domains\.is-telegram/);
-  const app=fs.readFileSync(path.join(root,'ustore-shop-app.js'),'utf8');
-  assert.match(app,/createDomainsFeature\([\s\S]{0,500}context, language: uiLang/);
 });

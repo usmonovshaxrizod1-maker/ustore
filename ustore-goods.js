@@ -156,6 +156,7 @@ window.UGoods = (() => {
     bar.innerHTML = `<b>${state.picked.size}</b>
       <button type="button" data-gd="p-move">${icon('folder-input')}<span>${say('Ko‘chirish', 'Перенести')}</span></button>
       <button type="button" data-gd="p-sale">${icon('percent')}<span>${say('Chegirma', 'Скидка')}</span></button>
+      ${some.some((p) => p.img) ? `<button type="button" data-gd="p-cut">${icon('scissors')}<span>${say('Fon', 'Фон')}</span></button>` : ''}
       <button type="button" data-gd="p-show">${icon(anyShown ? 'eye-off' : 'eye')}<span>${anyShown ? say('Yashirish', 'Скрыть') : say('Ko‘rsatish', 'Показать')}</span></button>
       <button type="button" data-gd="p-del" class="is-red">${icon('trash-2')}<span>${say('O‘chirish', 'Удалить')}</span></button>
       <button type="button" data-gd="p-none" aria-label="${say('Bekor qilish', 'Отменить')}">${icon('x')}</button>`;
@@ -267,6 +268,27 @@ window.UGoods = (() => {
     show();
   }
 
+  // Belgilangan tovarlarning asosiy rasmi. Eski rasmlar o'chmaydi: "Qaytarish" ularni joyiga qo'yadi.
+  function cutMany(ids) {
+    const some = ids.map(byId).filter((p) => p?.img).slice(0, 60);
+    if (!some.length || !window.UCutout) return;
+    if (ids.length > 60) showActionToast(say('Birdaniga 60 tagacha', 'За раз не больше 60'), 'info', 1800);
+    window.UCutout.bulk(some.map((p) => ({ id: p.id, url: p.img })), async (chosen) => {
+      const old = chosen.map(({ id }) => { const p = byId(id); return { id, img: p.img, thumbImg: p.thumbImg || null }; });
+      const put = async (rows) => { const out = []; for (const { id, ...patch } of rows) out.push((await callApi('update_product', { productId: id, patch })).product); return { products: out }; };
+      const ok = await run(async () => {
+        const rows = [];
+        for (const { id, file } of chosen) {
+          const done = await productImagePayloadFromSnapshot({ file, preparing: captureAndPrepareImageV2(file, TARGET_PRODUCT_IMAGE_BYTES, 1200, 0.8), url: null }, true);
+          rows.push({ id, img: done.img, thumbImg: done.thumbImg });
+        }
+        return put(rows);
+      }, `${chosen.length} ${say('ta rasm almashdi', 'фото обновлено')}`);
+      state.picked.clear(); paint();
+      if (ok) undoBar(`${chosen.length} ${say('ta rasm almashdi', 'фото обновлено')}`, async () => { await run(() => put(old), say('Qaytarildi', 'Возвращено')); paint(); });
+    });
+  }
+
   function menuSheet() {
     const item = (ic, label, fn, note = '') => `<button type="button" class="gd-item" onclick="UGoods.closeSheet();${fn}">${icon(ic)}<span>${label}</span>${note ? `<small>${note}</small>` : ''}</button>`;
     const noPic = getMissingImageQueueItems().length;
@@ -318,7 +340,7 @@ window.UGoods = (() => {
         <label class="gd-field gd-one-stock"><span>${say('Qoldiq', 'Остаток')}</span><div class="gd-step"><button type="button" data-ed="minus" aria-label="−">${icon('minus')}</button><input name="stock" inputmode="numeric" value="${p ? p.stock : ''}" placeholder="0"><button type="button" data-ed="plus" aria-label="+">${icon('plus')}</button></div></label>
         <details class="gd-fold gd-vars" ${vars.length ? 'open' : ''}><summary>${say('Rang va o‘lcham', 'Цвет и размер')}<small></small></summary><div class="gd-vars-body"></div></details>
         <details class="gd-fold gd-attrs"><summary>${say('Xususiyatlar', 'Характеристики')}<small></small></summary><div class="gd-attrs-body"></div></details>
-        <label class="gd-field"><span>${say('Tavsif', 'Описание')}</span><textarea name="desc" rows="3" maxlength="5000">${esc(p?.desc && p.desc !== p.name ? p.desc : preset.desc || '')}</textarea></label>
+        <label class="gd-field"><span>${say('Tavsif', 'Описание')}</span><textarea name="desc" rows="3" maxlength="5000">${esc(p?.desc && p.desc !== p.name ? stripHtmlTags(p.desc) : preset.desc || '')}</textarea></label>
         <div class="gd-toggles">
           <label>${say('Do‘konda ko‘rinsin', 'Показывать в магазине')}<span class="gd-switch"><input type="checkbox" name="visible" ${p?.isVisible === false ? '' : 'checked'}><i></i></span></label>
           <label>${say('Bosh sahifada', 'На главной')}<span class="gd-switch"><input type="checkbox" name="featured" ${p?.isFeatured ? 'checked' : ''}><i></i></span></label>
@@ -351,15 +373,16 @@ window.UGoods = (() => {
 
   function paintPics() {
     const host = form()?.querySelector('.gd-pics'); if (!host) return;
-    host.innerHTML = ed.pics.map((x, i) => `<div class="gd-pic${x.busy ? ' is-busy' : ''}${x.failed ? ' is-failed' : ''}"><img src="${esc(x.preview || x.url)}" alt="">${i === 0 ? `<b>${say('Asosiy', 'Главное')}</b>` : `<button type="button" data-ed="pic-main" data-i="${i}" aria-label="${say('Asosiy qilish', 'Сделать главным')}">${icon('star')}</button>`}<button type="button" class="is-x" data-ed="pic-del" data-i="${i}" aria-label="${say('Rasmni olib tashlash', 'Убрать фото')}">${icon('x')}</button></div>`).join('')
+    host.innerHTML = ed.pics.map((x, i) => `<div class="gd-pic${x.busy ? ' is-busy' : ''}${x.failed ? ' is-failed' : ''}"><img src="${esc(x.preview || x.url)}" alt="">${i === 0 ? `<b>${say('Asosiy', 'Главное')}</b>` : `<button type="button" data-ed="pic-main" data-i="${i}" aria-label="${say('Asosiy qilish', 'Сделать главным')}">${icon('star')}</button>`}${x.busy ? '' : `<button type="button" class="is-cut" data-ed="${x.before ? 'pic-uncut' : 'pic-cut'}" data-i="${i}" aria-label="${x.before ? say('Asl rasmni qaytarish', 'Вернуть исходное фото') : say('Fonni kesish', 'Убрать фон')}">${icon(x.before ? 'undo-2' : 'scissors')}</button>`}<button type="button" class="is-x" data-ed="pic-del" data-i="${i}" aria-label="${say('Rasmni olib tashlash', 'Убрать фото')}">${icon('x')}</button></div>`).join('')
       + (ed.pics.length < 3 ? `<button type="button" class="gd-pic is-new" data-ed="pic-add">${icon('image-plus')}<span>${ed.pics.length ? `${ed.pics.length}/3` : say('Rasm', 'Фото')}</span></button>` : '');
     safeCreateIcons();
   }
   // Rasm tanlanishi bilan fonda yuklanadi: "Saqlash" bosilganda kutish deyarli yo'q.
-  function addPic(file, target) {
-    if (!target && ed.pics.length >= 3) return;
-    const pic = { preview: URL.createObjectURL(file), busy: true };
-    if (!target) { ed.pics.push(pic); paintPics(); }
+  // before: fon kesilgan rasm o'rniga qo'yiladi, asl rasm "Qaytarish" uchun turadi.
+  function addPic(file, target, before) {
+    if (!target && !before && ed.pics.length >= 3) return;
+    const pic = { preview: URL.createObjectURL(file), busy: true, file, before };
+    if (before) { ed.pics.splice(ed.pics.indexOf(before), 1, pic); paintPics(); } else if (!target) { ed.pics.push(pic); paintPics(); }
     const owner = ed;
     pic.ready = (async () => {
       const preparing = captureAndPrepareImageV2(file, TARGET_PRODUCT_IMAGE_BYTES, 1200, 0.8);
@@ -457,7 +480,8 @@ window.UGoods = (() => {
         isVisible: field('visible').checked, isFeatured: field('featured').checked,
       };
       if (!variants.length) patch.stock = Math.round(num(field('stock').value));
-      if (ed.src?.desc === patch.desc) delete patch.desc;
+      // Billz'dan kelgan tavsif HTML bo'ladi: oynada toza matn turadi, tegilmasa asli saqlanib qoladi.
+      if (ed.src && (ed.src.desc === patch.desc || stripHtmlTags(ed.src.desc || '') === patch.desc)) delete patch.desc;
       const result = await callApi(ed.id ? 'update_product' : 'add_product', ed.id ? { productId: ed.id, patch } : { ...patch });
       upsertLocalProduct(result.product); saveCatalogCache();
       showActionToast(say('Saqlandi', 'Сохранено'), 'success', 1200);
@@ -511,6 +535,11 @@ window.UGoods = (() => {
       else if (act === 'save-next') void save(true);
       else if (act === 'pic-add') { target = null; file.click(); }
       else if (act === 'pic-del') { ed.pics.splice(i, 1); paintPics(); }
+      else if (act === 'pic-uncut') { ed.pics.splice(i, 1, ed.pics[i].before); paintPics(); }
+      else if (act === 'pic-cut' && window.UCutout) {
+        const pic = ed.pics[i], owner = ed, use = (cutFile) => { if (ed === owner && ed.pics.includes(pic)) addPic(cutFile, null, pic); };
+        if (pic.file) window.UCutout.open(pic.file, use, true); else void window.UCutout.openUrl(pic.url, use);
+      }
       else if (act === 'pic-main') { ed.pics.unshift(ed.pics.splice(i, 1)[0]); paintPics(); }
       else if (act === 'color-pic') { target = ed.colors[i]; file.click(); }
       else if (act === 'color-del') { ed.colors.splice(i, 1); paintVars(); }
@@ -567,6 +596,7 @@ window.UGoods = (() => {
     else if (act === 'p-none') { state.picked.clear(); state.picking = false; paint(); }
     else if (act === 'p-move') pickCategory(`${say('Qayerga', 'Куда')} · ${ids.length}`, null, (id) => void moveTo(ids, id));
     else if (act === 'p-sale') saleSheet(ids);
+    else if (act === 'p-cut') cutMany(ids);
     else if (act === 'p-show') { const hide = ids.map(byId).some((p) => p && p.isVisible !== false); void run(async () => { const out = []; for (const id of ids) { const p = byId(id); if (!p || (p.isVisible !== false) === !hide) continue; await callApi('toggle_product_visibility', { productId: id, value: !hide }); p.isVisible = !hide; out.push(p); } return {}; }, hide ? say('Yashirildi', 'Скрыто') : say('Ko‘rsatildi', 'Показано')).then(() => { state.picked.clear(); state.picking = false; paint(); }); }
     else if (act === 'p-del') void trash(ids);
   });
