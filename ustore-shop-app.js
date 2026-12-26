@@ -4429,6 +4429,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       updateCartBadge();
       updateNavLabels();
       updateHeaderChrome();
+      window.UBuyer?.shell();
 
       if (authReady && (!browserBridge || browserBridge.authenticated) && (!registeredUser || legalConsentRequired) && !isAdminMode && activePopupModal !== 'REGISTRATION') {
         activePopupModal = 'REGISTRATION';
@@ -7685,6 +7686,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
     function renderHome(container) {
       if (window.UAdmin?.isOn()) return window.UAdmin.renderHome(container);
+      if (window.UBuyer?.isOn()) return window.UBuyer.home(container);
       const homeFilterActive = isCategoryFilterActive();
       const vitrina = typeof ShopVitrina !== 'undefined' && ShopVitrina.isActive();
       container.innerHTML = `
@@ -8076,6 +8078,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     // 2. CATEGORIES TAB
     function renderCategories(container) {
       if (window.UGoods && isAdminMode && isUserAnAdmin) return window.UGoods.render(container);
+      if (window.UBuyer?.isOn()) return window.UBuyer.catalog(container);
       warmCatalogBranch(adminCatParentId);
       const currentCat = categories.find(c => c.id === adminCatParentId);
       const subCats = categories.filter(c => c.parentId === adminCatParentId).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
@@ -20247,6 +20250,7 @@ if (activePopupModal === 'LOGO_CROP') {
 
     function openProductDetailModal(id) {
       if (window.UGoods?.isOn()) return window.UGoods.openEditor(id);
+      if (window.UBuyer?.isOn()) return window.UBuyer.openProduct(id);
       activePopupModal = null;
       selectedProductModal = products.find(p => p.id === id);
       selectedSizeQtys = {};

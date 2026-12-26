@@ -174,6 +174,7 @@ function shopPage(url) {
   const stub = `<script>window.Telegram={WebApp:{initData:'local:${role}',initDataUnsafe:{user:{id:${role === 'admin' ? 1 : 9001},first_name:'Sinov'}},version:'8.0',platform:'web',colorScheme:'light',themeParams:{},ready(){},expand(){},close(){},onEvent(){},offEvent(){},setHeaderColor(){},setBackgroundColor(){},setBottomBarColor(){},disableVerticalSwipes(){},enableClosingConfirmation(){},disableClosingConfirmation(){},showAlert(m,c){alert(m);c&&c()},showConfirm(m,c){c&&c(confirm(m))},openLink(u){open(u)},openTelegramLink(u){open(u)},isVersionAtLeast(){return false},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}},BackButton:{show(){},hide(){},onClick(){},offClick(){}},MainButton:{show(){},hide(){},onClick(){},offClick(){},setText(){}}}};</script>`;
   const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
     .replace(/<head>/i, `<head>${stub}`)
+    .replace(/<\/body>/i, '<script defer src="/tests/local/ui-switcher.js"></script></body>')
     .replace(/document\.write\('<script defer src="https:\/\/telegram[^\n]*/, '')
     .replace(/<script defer src="\.\/config\.public\.js[^>]*><\/script>/, `<script>window.APP_CONFIG={SUPABASE_URL:location.origin,SUPABASE_KEY:'local',IMAGES_BUCKET:'images',USTORE_BASE_HOSTNAME:'localhost'};</script>`)
     ;
