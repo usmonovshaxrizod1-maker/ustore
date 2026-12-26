@@ -810,6 +810,10 @@ const STYLE_OPTIONS = {
   card: ["classic", "glass", "minimal"],
   category: ["mosaic", "circles", "list"],
   motion: ["full", "calm"],
+  // Do'konning umumiy ko'rinishi, bosh sahifasi va rang to'plami. "" = tanlanmagan (standart).
+  ui: ["hozirgi", "glass", "minimal", "tungi", "jurnal", "bento", "market", "yumshoq", "dadil", "milliy"],
+  home: ["", "klassik", "vitrina", "bittalab", "top", "muqova", "bloklar", "tezkor", "yordamchi", "kutish", "rasta"],
+  palette: ["", "p1", "p2", "p3", "p4", "p5"],
 } as const;
 function readShopStyle(raw: any): Record<string, string> {
   const out: Record<string, string> = {};
@@ -817,6 +821,8 @@ function readShopStyle(raw: any): Record<string, string> {
     const value = raw?.[key];
     out[key] = (values as readonly string[]).includes(value) ? value : (values as readonly string[])[0];
   }
+  // Egasining o'z rangi: faqat #rrggbb.
+  out.tint = /^#[0-9a-f]{6}$/i.test(String(raw?.tint || "")) ? String(raw.tint).toLowerCase() : "";
   return out;
 }
 // Qoralama faqat egaga ko'rinadi; jonli sozlama "Do'konga yuborish"gacha o'zgarmaydi.
@@ -1631,7 +1637,7 @@ async function publicWebBoot(db: any, shopId: string) {
       telegram: shop.telegram || null, facebook: shop.facebook || null, about: shop.about || null, email: shop.email || null, youtube: shop.youtube || null, tiktok: shop.tiktok || null, startMessage: shop.start_message || null, startImageUrl: shop.start_image_url || null, workHours: shop.work_hours || null,
     },
     fulfillmentConfig,
-    designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors) },
+    designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors), style: readShopStyle(designR.data?.style) },
     homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
     legalDocuments: legalDocuments.filter((d: any) => d.enabled),
   };
@@ -4758,7 +4764,7 @@ Deno.serve(async (req: Request) => {
             startMessage: row.start_message || null, startImageUrl: row.start_image_url || null,
           },
           fulfillmentConfig: sanitizeFulfillmentConfig(row.fulfillment_config),
-          designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors) },
+          designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors), style: readShopStyle(designR.data?.style) },
           homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
           ordersPaused: row.orders_paused === true, ordersPausedNote: row.orders_paused_note || null,
           lowStockThreshold: resolveLowStockThreshold(row.low_stock_threshold),

@@ -48,6 +48,48 @@
     }
     const isDark = page ? brightness(page) < .18 : String(theme?.themeId || '').toLowerCase()==='dark';
     section.classList.toggle('ustore-welcome--dark', isDark);
+    if (page) skeleton(section, { page, accent: colorParts(colors.button) || accent, isDark, card: colorParts(colors.cardBg), text: colorParts(colors.text), ui: theme?.style?.ui, home: theme?.style?.home });
+  }
+  // Do'konning o'z ranglari va shakli ma'lum bo'lishi bilan salomlashuv o'rniga
+  // o'sha sahifaning konturi chiziladi: tovar kelganda hech narsa sakramaydi.
+  const SHAPES = {
+    klassik: 'hero row two', vitrina: 'stage line row', bittalab: 'full line', top: 'title stage list', muqova: 'full', bloklar: 'hero tiles',
+    tezkor: 'row list list', yordamchi: 'line tiles two', kutish: 'stage line two', rasta: 'chips shelf shelf',
+  };
+  const UI_IDS = ['hozirgi','glass','minimal','tungi','jurnal','bento','market','yumshoq','dadil','milliy'];
+  function skeleton(section, look) {
+    const host = section.querySelector('.uw-sk') || document.createElement('div');
+    const css = (rgb) => `rgb(${rgb.join(',')})`;
+    const ui = UI_IDS.includes(look.ui) ? look.ui : 'hozirgi', home = SHAPES[look.home] ? look.home : ({ glass:'vitrina', tungi:'vitrina', jurnal:'muqova', bento:'bloklar', market:'tezkor', yumshoq:'yordamchi', dadil:'kutish', milliy:'rasta' })[ui] || 'klassik';
+    section.style.setProperty('--sk-bg', css(look.page));
+    section.style.setProperty('--sk-card', css(look.card || (look.isDark ? look.page.map((n) => Math.min(255, n + 14)) : [255,255,255])));
+    section.style.setProperty('--sk-text', css(look.text || (look.isDark ? [245,245,245] : [23,32,51])));
+    section.style.setProperty('--sk-p', css(look.accent || [37,99,235]));
+    const signature = `${ui}/${home}`;
+    if (host.className !== `uw-sk is-${ui}` || host.getAttribute?.('data-home') !== signature) {
+      host.className = `uw-sk is-${ui}`; host.setAttribute('data-home', signature); host.setAttribute('aria-hidden', 'true');
+      const box = (name) => { const el = document.createElement('i'); el.className = `sk-${name}`; return el; };
+      const top = document.createElement('header'), body = document.createElement('div'), nav = document.createElement('footer');
+      body.className = 'sk-body';
+      top.append(document.createElement('b'), box('dot'), box('dot'));
+      const parts = { two: ['card','card','card','card'], row: ['round','round','round','round'], chips: ['chip','chip','chip'], list: ['bar','bar','bar'], tiles: ['tile','tile','tile','tile'], shelf: ['good','good','good'] };
+      for (const name of SHAPES[home].split(' ')) {
+        if (!parts[name]) { body.append(box(name)); continue; }
+        const group = document.createElement('div'); group.className = `sk-${name}`; group.append(...parts[name].map(box)); body.append(group);
+      }
+      nav.append(...[1,2,3,4,5].map(() => box('nav')));
+      host.replaceChildren(top, body, nav);
+    }
+    if (host.parentNode !== section) section.append(host);
+    brand(section);
+    section.classList.toggle('has-skeleton', true);
+  }
+  // Skelet tepasida do'kon nomi yoki logosi turadi.
+  function brand(section) {
+    const spot = section.querySelector('.uw-sk')?.querySelector('b'); if (!spot) return;
+    const logo = section.querySelector('.ustore-welcome__logo')?.querySelector('img');
+    if (logo?.src) { const img = document.createElement('img'); img.alt = ''; img.src = logo.src; spot.replaceChildren(img); }
+    else spot.textContent = section.querySelector('.ustore-welcome__name')?.textContent || '';
   }
   function content(section) {
     let body = section.querySelector('.ustore-welcome__content');
@@ -107,9 +149,11 @@
       }
     }
     if (theme !== undefined && theme !== null) setTheme(section, theme);
+    else brand(section);
   }
   function failure(section, { message = '', onRetry = null, locale='uz' } = {}) {
     if (!section) return;
+    section.classList.toggle('has-skeleton', false);
     const error=content(section).querySelector('.ustore-welcome__error');
     const text=document.createElement('p'); text.textContent=message || (locale==='ru'?'Не удалось открыть магазин.':'Do‘konni ochib bo‘lmadi.');
     const button=document.createElement('button'); button.type='button'; button.textContent=locale==='ru'?'Повторить':'Qayta urinish';

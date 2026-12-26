@@ -41,3 +41,29 @@
 .ustore-welcome--platform .ustore-welcome__name,
 .ustore-welcome--platform .ustore-welcome__monogram{color:#25344a}
 .ustore-welcome--platform .ustore-welcome__foot{color:#576579}
+/* Do'kon konturi: ranglar va burchak shakli tanlangan ko'rinishdan. */
+.uw-sk{display:none}
+.has-skeleton{background:var(--sk-bg)}
+.has-skeleton::before,.has-skeleton>.ustore-welcome__art,.has-skeleton>.ustore-welcome__content{display:none!important}
+.has-skeleton .uw-sk{--k:color-mix(in srgb,var(--sk-text) 9%,var(--sk-bg));text-align:left;--r:20px;--b:0;position:absolute;inset:0;display:flex;flex-direction:column;width:100%;max-width:1240px;margin:0 auto;overflow:hidden;color:var(--sk-text)}
+.uw-sk header{display:flex;flex:none;align-items:center;gap:8px;height:60px;padding:0 14px}
+.uw-sk header b{flex:1;overflow:hidden;font:800 20px/44px system-ui,sans-serif;white-space:nowrap;text-overflow:ellipsis}
+.uw-sk header img{display:block;max-width:170px;height:38px;object-fit:contain;object-position:left center}
+.uw-sk i{display:block;flex:none;border:var(--b);border-radius:var(--r);background:var(--k)}
+.uw-sk .sk-dot{width:40px;height:40px;border-radius:50%}
+.uw-sk .sk-body{display:grid;flex:1;align-content:start;gap:16px;min-height:0;overflow:hidden;padding:10px 16px;animation:uw-sk 1.1s ease-in-out infinite alternate}
+@keyframes uw-sk{to{opacity:.5}}
+.uw-sk .sk-hero{height:232px}.uw-sk .sk-stage{height:46vh}.uw-sk .sk-full{height:70vh}.uw-sk .sk-line{width:64%;height:26px}.uw-sk .sk-title{width:46%;height:42px}
+.uw-sk .sk-row{display:flex;gap:12px}.uw-sk .sk-round{flex:1;max-width:108px;aspect-ratio:1}
+.uw-sk .sk-two,.uw-sk .sk-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}.uw-sk .sk-card{height:256px}.uw-sk .sk-tile{height:96px}
+.uw-sk .sk-list{display:grid;gap:10px}.uw-sk .sk-bar{height:92px}.uw-sk .sk-chips{display:flex;gap:8px}.uw-sk .sk-chip{width:108px;height:42px}
+.uw-sk .sk-shelf{display:flex;gap:12px}.uw-sk .sk-good{width:148px;height:230px}
+.uw-sk footer{display:grid;flex:none;grid-template-columns:repeat(5,1fr);place-items:center;height:72px;background:var(--sk-card)}
+.uw-sk .sk-nav{width:26px;height:26px;border-radius:9px}.uw-sk .sk-nav:first-child{background:var(--sk-p)}
+.uw-sk.is-minimal{--r:4px}.uw-sk.is-jurnal{--r:0px}.uw-sk.is-bento{--r:28px}.uw-sk.is-market{--r:12px}.uw-sk.is-yumshoq{--r:34px}.uw-sk.is-tungi{--r:18px}.uw-sk.is-glass{--r:28px}
+.uw-sk.is-dadil{--r:0px;--b:3px solid var(--sk-text);--k:var(--sk-card)}.uw-sk.is-dadil header{border-bottom:var(--b);background:var(--sk-p)}.uw-sk.is-dadil footer{border-top:var(--b)}
+.uw-sk:is(.is-market,.is-milliy) header{background:var(--sk-p);color:#fff}.uw-sk:is(.is-market,.is-milliy,.is-tungi,.is-glass) header img{padding:4px 7px;border-radius:9px;background:#fff}.uw-sk:is(.is-market,.is-milliy,.is-dadil) .sk-dot{opacity:.25}
+.uw-sk:is(.is-tungi,.is-milliy) :is(.sk-stage,.sk-card){border-radius:120px 120px 16px 16px}
+.uw-sk:is(.is-glass,.is-yumshoq,.is-bento) footer{margin:0 14px 12px;height:68px;border-radius:34px}
+@media(min-width:1024px){.uw-sk footer{display:none!important}.uw-sk header{height:76px}.uw-sk .sk-hero{height:330px}.uw-sk .sk-two{grid-template-columns:repeat(4,1fr)}.uw-sk .sk-tiles{grid-template-columns:repeat(4,1fr)}}
+@media(prefers-reduced-motion:reduce){.uw-sk .sk-body{animation:none}}

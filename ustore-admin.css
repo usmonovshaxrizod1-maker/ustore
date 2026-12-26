@@ -27,7 +27,7 @@ body.uc-admin #app-content{padding-bottom:calc(92px + env(safe-area-inset-bottom
 @media (min-width:1024px){
   body.uc-admin{padding-left:236px}
   body.uc-admin .ustore-header-actions{margin-left:auto}
-  body.uc-admin #page-container{left:236px}
+  body.uc-admin #page-container{left:236px;width:auto}
   body.uc-admin #app-content{padding-bottom:40px}
   #uc-admin-nav{left:0;right:auto;top:0;bottom:0;width:236px;flex-direction:column;gap:4px;padding:16px 12px;border-width:0 1px 0 0;border-radius:0;box-shadow:none;overflow-y:auto}
   #uc-admin-nav .uc-admin-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}

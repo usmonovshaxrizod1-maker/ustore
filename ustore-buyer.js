@@ -75,6 +75,25 @@ window.UBuyer = (() => {
 
   const TABS = () => [['home', 'home', say('Bosh sahifa', 'Главная')], ['categories', 'grid', say('Katalog', 'Каталог')], ['cart', 'bag', say('Savat', 'Корзина')], ['orders', 'box', say('Buyurtma', 'Заказы')], ['profile', 'user', say('Profil', 'Профиль')]];
   const cartCount = () => Object.values(cart).reduce((n, x) => n + (Number(x.qty) || 0), 0) + Object.values(bundleCart).reduce((n, x) => n + (Number(x.qty) || 0), 0);
+  const topHtml = () => `<button type="button" class="u-brand" data-u="tab" data-tab="home" aria-label="${say('Bosh sahifa', 'Главная')}">${shopLogoUrl ? `<img src="${esc(shopLogoUrl)}" alt="${esc(shopDisplayName())}">` : `<b>${esc(shopDisplayName())}</b>`}</button>
+        <nav class="u-links" aria-label="${say('Bo‘limlar', 'Разделы')}">${TABS().filter((t) => t[0] !== 'cart').map(([k, , l]) => `<button type="button" data-u="tab" data-tab="${k}">${l}</button>`).join('')}</nav>
+        <button type="button" class="u-find-open" data-u="find">${ico('search')}<span>${say('Qidirish', 'Поиск')}</span></button>
+        <button type="button" class="u-round" data-u="likes" aria-label="${say('Yoqqanlar', 'Избранное')}">${ico('heart')}</button>
+        <button type="button" class="u-round u-top-cart" data-u="tab" data-tab="cart" aria-label="${say('Savat', 'Корзина')}">${ico('bag')}<i class="u-count" hidden></i></button>
+        <button type="button" class="u-round u-lang" onclick="toggleUiLang()" aria-label="Til / Язык">${uiLang === 'ru' ? 'UZ' : 'RU'}</button>`;
+  const navHtml = () => `<span class="u-nav-spot" aria-hidden="true"></span>${TABS().map(([k, i, l]) => `<button type="button" data-u="tab" data-tab="${k}"><span>${ico(i)}${k === 'cart' ? '<i class="u-count" hidden></i>' : ''}</span><b>${l}</b></button>`).join('')}`;
+  // Admin tanlash oynasi uchun: do'konning haqiqiy tovarlari bilan to'liq ekran. Tovar bo'lmasa namuna.
+  const DEMO = [['Quloqchin', 'Наушники', 'prop-headphones', 349000, 429000], ['Atir', 'Духи', 'prop-perfume', 280000], ['Futbolka', 'Футболка', 'prop-tshirt', 119000], ['Ayiqcha', 'Мишка', 'prop-teddy', 95000, 120000], ['Guldasta', 'Букет', 'prop-bouquet', 210000], ['Gantel', 'Гантель', 'prop-dumbbell', 160000]];
+  function sample(st, { full = true } = {}) {
+    const keep = [products, categories]; if (visible().filter((p) => info(p).img).length < 4) {
+      categories = DEMO.slice(0, 4).map((d, i) => ({ id: `demo-c${i}`, name: d[0], nameUz: d[0], nameRu: d[1], parentId: null, sortOrder: i, isVisible: true }));
+      products = DEMO.map((d, i) => ({ id: `demo-${i}`, name: d[0], nameUz: d[0], nameRu: d[1], img: `./assets/art/${d[2]}.webp`, thumbImg: `./assets/art/${d[2]}.webp`, images: [], price: d[3], oldPrice: d[4] || null, stock: 9, soldCount: 9 - i, categoryId: `demo-c${i % 4}`, isVisible: true, isFeatured: true, status: 'ACTIVE', variants: [], sizes: [], colors: [], sortOrder: i }));
+    }
+    try {
+      const id = UUI.homeFor(st), html = window.UHomes.html(id, data());
+      return `<header id="u-top">${topHtml()}</header><div class="u-page u-home is-${id}">${full ? html : html.split('</section>').slice(0, 2).join('</section>') + '</section>'}</div><nav id="u-nav" style="--at:0">${navHtml().replace('data-tab="home"', 'data-tab="home" class="is-on"')}</nav>`;
+    } finally { [products, categories] = keep; }
+  }
   function shell() {
     const on = isOn(); doc.body.classList.toggle('u-on', on);
     if (!on) { if (typeof UUI !== 'undefined') UUI.clear(); $('#u-top')?.remove(); $('#u-nav')?.remove(); $('#u-product')?.remove(); return; }
@@ -83,17 +102,12 @@ window.UBuyer = (() => {
     let top = $('#u-top');
     if (!top || top.dataset.sig !== sig) {
       const fresh = doc.createElement('header'); fresh.id = 'u-top'; fresh.dataset.sig = sig;
-      fresh.innerHTML = `<button type="button" class="u-brand" data-u="tab" data-tab="home" aria-label="${say('Bosh sahifa', 'Главная')}">${shopLogoUrl ? `<img src="${esc(shopLogoUrl)}" alt="${esc(shopDisplayName())}">` : `<b>${esc(shopDisplayName())}</b>`}</button>
-        <nav class="u-links" aria-label="${say('Bo‘limlar', 'Разделы')}">${TABS().filter((t) => t[0] !== 'cart').map(([k, , l]) => `<button type="button" data-u="tab" data-tab="${k}">${l}</button>`).join('')}</nav>
-        <button type="button" class="u-find-open" data-u="find">${ico('search')}<span>${say('Qidirish', 'Поиск')}</span></button>
-        <button type="button" class="u-round" data-u="likes" aria-label="${say('Yoqqanlar', 'Избранное')}">${ico('heart')}</button>
-        <button type="button" class="u-round u-top-cart" data-u="tab" data-tab="cart" aria-label="${say('Savat', 'Корзина')}">${ico('bag')}<i class="u-count" hidden></i></button>
-        <button type="button" class="u-round u-lang" onclick="toggleUiLang()" aria-label="Til / Язык">${uiLang === 'ru' ? 'UZ' : 'RU'}</button>`;
+      fresh.innerHTML = topHtml();
       if (top) top.replaceWith(fresh); else doc.body.prepend(fresh); top = fresh;
       $('#u-nav')?.remove();
     }
     let nav = $('#u-nav');
-    if (!nav) { nav = doc.createElement('nav'); nav.id = 'u-nav'; nav.setAttribute('aria-label', say('Pastki menyu', 'Нижнее меню')); nav.innerHTML = `<span class="u-nav-spot" aria-hidden="true"></span>${TABS().map(([k, i, l]) => `<button type="button" data-u="tab" data-tab="${k}"><span>${ico(i)}${k === 'cart' ? '<i class="u-count" hidden></i>' : ''}</span><b>${l}</b></button>`).join('')}`; doc.body.append(nav); }
+    if (!nav) { nav = doc.createElement('nav'); nav.id = 'u-nav'; nav.setAttribute('aria-label', say('Pastki menyu', 'Нижнее меню')); nav.innerHTML = navHtml(); doc.body.append(nav); }
     const at = TABS().findIndex((t) => t[0] === currentTab);
     $$('#u-nav [data-tab], #u-top .u-links [data-tab], #u-top .u-top-cart').forEach((b) => { const is = b.dataset.tab === currentTab; b.classList.toggle('is-on', is); if (is) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     nav.style.setProperty('--at', at < 0 ? 0 : at);
@@ -326,5 +340,5 @@ window.UBuyer = (() => {
   doc.addEventListener('input', (e) => { if (/^u-(min|max)$/.test(e.target.name || '')) e.target.value = num(e.target.value) ? spaced(num(e.target.value)) : ''; });
   doc.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !isOn()) return; if ($('#u-sheet')) closeSheet(); else if ($('#u-product')) closeProduct(); });
 
-  return { isOn, shell, home, catalog, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
+  return { isOn, sample, shell, home, catalog, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
 })();

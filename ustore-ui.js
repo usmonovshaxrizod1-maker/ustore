@@ -108,22 +108,24 @@ window.UUI = (() => {
   let applied = '';
   // Qalin shriftlar faqat tanlangan ko'rinish uchun yuklanadi; yetib kelmasa ichki nusxa (U ...) turaveradi.
   const FONTS = { glass: 'Manrope:wght@400..800', minimal: 'Golos+Text:wght@400..700', tungi: 'Manrope:wght@400..800', jurnal: 'Playfair+Display:ital,wght@0,400..900;1,500..700&family=Golos+Text:wght@400..700', bento: 'Unbounded:wght@500..700&family=Manrope:wght@400..800', market: 'Rubik:wght@400..800', yumshoq: 'Nunito:wght@500..900', dadil: 'Golos+Text:wght@400..900', milliy: 'Golos+Text:wght@400..800' };
+  const fontUrl = (id) => (FONTS[id] ? `https://fonts.googleapis.com/css2?family=${FONTS[id]}&display=swap` : '');
   function font(id) {
     const old = document.getElementById('u-font'); if (old?.dataset.id === id) return; old?.remove();
-    if (!FONTS[id]) return; const el = document.createElement('link'); el.id = 'u-font'; el.dataset.id = id; el.rel = 'stylesheet'; el.href = `https://fonts.googleapis.com/css2?family=${FONTS[id]}&display=swap`; document.head.append(el);
+    if (!FONTS[id]) return; const el = document.createElement('link'); el.id = 'u-font'; el.dataset.id = id; el.rel = 'stylesheet'; el.href = fontUrl(id); document.head.append(el);
   }
+  const vars = (c) => ({ ...Object.fromEntries(['p', 'on', 'a', 'bg', 'card', 'text', 'mute', 'line'].map((k) => [`--u-${k}`, c[k]])), '--u-soft': mix(c.card, c.p, lum(c.bg) < 0.2 ? 0.16 : 0.1), '--u-ink': ratio(c.p, c.bg) >= 3 ? c.p : c.text, '--u-aon': onColor(c.a) });
+  // Kichik oyna (admin tanlovi) ichida boshqa ko'rinishni ko'rsatish uchun atributlar.
+  const scope = (style, own) => { const ui = get(style.ui), c = own || palette(style); return `data-ui="${ui.id}" data-tone="${lum(c.bg) < 0.2 ? 'dark' : 'light'}" style="${Object.entries(vars(c)).map(([k, v]) => `${k}:${v}`).join(';')}"`; };
   function apply(style, own) {
     const ui = get(style.ui), c = own ? { ...palette(style), ...own } : palette(style), key = JSON.stringify([ui.id, c, style.home]);
     if (key === applied) return ui; applied = key;
     root.dataset.ui = ui.id; root.dataset.tone = lum(c.bg) < 0.2 ? 'dark' : 'light'; root.classList.toggle('u-lite', lite);
-    for (const k of ['p', 'on', 'a', 'bg', 'card', 'text', 'mute', 'line']) root.style.setProperty(`--u-${k}`, c[k]);
-    root.style.setProperty('--u-soft', mix(c.card, c.p, lum(c.bg) < 0.2 ? 0.16 : 0.1)); root.style.setProperty('--u-ink', ratio(c.p, c.bg) >= 3 ? c.p : c.text);
-    root.style.setProperty('--u-aon', onColor(c.a));
+    for (const [k, v] of Object.entries(vars(c))) root.style.setProperty(k, v);
     font(ui.id);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c.bg);
     return ui;
   }
   function clear() { if (!applied) return; applied = ''; delete root.dataset.ui; delete root.dataset.tone; }
   const homeFor = (style) => { const ui = get(style?.ui); return ui.homes.includes(style?.home) ? style.home : ui.homes[0]; };
-  return { list, homes, get, palette, colors, apply, clear, homeFor, lum, mix, ratio, isHex, onColor, lite };
+  return { scope, fontUrl, list, homes, get, palette, colors, apply, clear, homeFor, lum, mix, ratio, isHex, onColor, lite };
 })();

@@ -6380,6 +6380,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       render();
     }
     function renderDesignSettingsPage(container) {
+      if (window.ULook && window.UBuyer) return window.ULook.render(container);
       const draft = designDraft || { themeId: designSettings.themeId || 'minimal', colors: designSettings.colors || {} };
       const activeColors = designColorsWithDefaults(draft.colors, draft.themeId);
       const issues = findContrastIssues(activeColors, draft.themeId);
