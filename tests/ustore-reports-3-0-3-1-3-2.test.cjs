@@ -38,7 +38,7 @@ for (const action of ['get_report_overview', 'get_sales_report']) {
   test(`${action} requires the reports.view permission and scopes its main orders query to the current shop (.eq("shop_id", shopId)) — never trusting a client-supplied shop id`, () => {
     const start = shopApi.indexOf(`case "${action}"`);
     assert.ok(start >= 0, `${action} action must exist`);
-    const block = shopApi.slice(start, start + 700);
+    const block = shopApi.slice(start, start + 900);
     assert.match(block, /await requirePermission\('reports\.view'\);/);
     assert.match(block, /\.eq\("shop_id", shopId\)/);
   });
@@ -85,7 +85,7 @@ test('get_sales_report groups "sales by product" using the item\'s product_id (g
 
 test('get_sales_report accepts optional region/payMethod/status/productId filters — payMethod and status are pushed down to the DB query (.eq), while region and productId are applied in JS after fetch (because regionKey lives inside the delivery_snapshot jsonb column and productId requires scanning the items array)', () => {
   const start = shopApi.indexOf('case "get_sales_report"');
-  const block = shopApi.slice(start, start + 1200);
+  const block = shopApi.slice(start, start + 1600);
   assert.match(block, /if \(filterPayMethod\) q = q\.eq\("pay_method", filterPayMethod\);/);
   assert.match(block, /if \(filterStatus\) q = q\.eq\("status", filterStatus\);/);
   assert.match(block, /if \(filterRegion\) orders = orders\.filter/);

@@ -19,6 +19,8 @@ window.UChat = (() => {
     alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.500v.500"/>',
     history: '<path d="M4 12a8 8 0 1 0 2.300-5.600L4 9"/><path d="M4 4v5h5M12 8v4l3 2"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    phone: '<path d="M5 4h4l2 5-2.500 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+    box: '<path d="m12 3 8 4.500v9L12 21l-8-4.500v-9z"/><path d="m4 7.500 8 4.500 8-4.500M12 12v9"/>',
     chat: '<path d="M4 4h16v12H9l-5 4z"/>',
   };
   const MONTHS = {
@@ -65,13 +67,14 @@ window.UChat = (() => {
     root.innerHTML = `<section class="uch-window" role="dialog" aria-modal="true" aria-label="${esc(options.title)}">
       <header class="uch-head">
         <button type="button" class="uch-icon" data-uch="close" aria-label="${words.back}">${svg(ICONS.back)}</button>
-        <span class="uch-avatar">${options.avatar ? `<img src="${esc(options.avatar)}" alt="">` : svg(ICONS.chat, 20)}</span>
+        <span class="uch-avatar">${options.avatar ? `<img src="${esc(options.avatar)}" alt="">` : options.letter ? `<b>${esc(options.letter.trim().charAt(0).toUpperCase())}</b>` : svg(ICONS.chat, 20)}</span>
         <span class="uch-title"><b>${esc(options.title)}</b><small>${esc(options.subtitle || '')}</small></span>
         ${(options.actions || []).map((action, i) => `<button type="button" class="uch-icon" data-uch="action" data-i="${i}" aria-label="${esc(action.label)}" title="${esc(action.label)}">${svg(ICONS[action.icon] || ICONS.history)}</button>`).join('')}
       </header>
       <div class="uch-body" aria-live="polite"></div>
       <div class="uch-closed" hidden>${words.closed}</div>
       <footer class="uch-foot">
+        ${options.quick?.length ? `<div class="uch-quick">${options.quick.map((text, i) => `<button type="button" data-uch="quick" data-i="${i}">${esc(text)}</button>`).join('')}</div>` : ''}
         <div class="uch-file" hidden><img alt=""><button type="button" data-uch="unfile" aria-label="×">${svg(ICONS.close, 14)}</button></div>
         <div class="uch-row">
           ${options.attach ? `<input type="file" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="uch-icon" data-uch="attach" aria-label="${words.attach}" title="${words.attach}">${svg(ICONS.clip)}</button>` : ''}
@@ -129,6 +132,7 @@ window.UChat = (() => {
       input.style.height = input.value ? `${Math.min(120, full)}px` : '';
       input.style.overflowY = full > 120 ? 'auto' : 'hidden';
       send.disabled = !input.value.trim() && !state.file;
+      root.classList.toggle('is-typing', !!input.value);
     };
     state.resizeInput = resize;
     input.addEventListener('input', resize);
@@ -151,6 +155,7 @@ window.UChat = (() => {
       if (what === 'close') close();
       else if (what === 'send') submit(state);
       else if (what === 'attach') fileInput.click();
+      else if (what === 'quick') { input.value = state.options.quick[Number(button.dataset.i)]; resize(); input.focus(); }
       else if (what === 'unfile') setFile(state, null);
       else if (what === 'action') state.options.actions[Number(button.dataset.i)].run(api(state));
       else if (what === 'pick') state.pick?.(Number(button.dataset.i));

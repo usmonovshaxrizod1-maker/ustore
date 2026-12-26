@@ -2785,7 +2785,19 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       document.body.appendChild(root); safeCreateIcons();
     }
 
+    // Yozishma oynasi birinchi bosilganda yuklanadi: do'kon ochilishini og'irlashtirmaydi.
+    let talkPromise = null;
+    function loadTalk() {
+      if (window.UTalk && window.UChat) return Promise.resolve();
+      talkPromise = talkPromise || Promise.all((window.USTORE_TALK_FILES || []).map(loadAsset)).catch((error) => { talkPromise = null; throw error; });
+      return talkPromise;
+    }
     function openSupportModal(orderId, ticketType) {
+      const oldPage = () => openSupportPage(orderId, ticketType);
+      if (!window.USTORE_TALK_FILES) return oldPage();
+      loadTalk().then(() => { window.UTalk.customer({ orderId: orderId || null, type: ticketType === 'RETURN' ? 'RETURN' : 'SUPPORT' }); }, oldPage);
+    }
+    function openSupportPage(orderId, ticketType) {
       clearSupportAttachmentDraft();
       supportPendingFirstMessage = null;
       supportTicketOrderId = orderId || null;
@@ -5152,6 +5164,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         renderPageShell(container, tr('Hisobotlar', 'Отчёты'), `<div class="fc-empty-state"><i data-lucide="shield-alert" class="w-7 h-7"></i><p>${tr("Bu bo'limga kirish huquqingiz yo'q.", 'У вас нет доступа к этому разделу.')}</p></div>`);
         return;
       }
+      if (window.UReport) return window.UReport.render(container);
       const tabs = [
         ['OVERVIEW', 'layout-dashboard', tr('Umumiy', 'Общий')],
         ['SALES', 'chart-no-axes-combined', tr('Savdo', 'Продажи')],
@@ -5804,6 +5817,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     // faqat modal->page chrome almashtirildi.
     function renderSupportPage(container) {
       const isAdminView = isAdminMode && isUserAnAdmin;
+      if (isAdminView && window.UTalk && window.UChat) return window.UTalk.page(container);
       if (isAdminView) {
         const openTicket = adminSupportSelectedTicketId ? adminSupportTickets.find(t => t.id === adminSupportSelectedTicketId) : null;
         const onBack = openTicket ? 'backToAdminSupportUserTickets()' : (adminSupportSelectedUser ? 'backToAdminSupportUsers()' : 'closePage()');
@@ -12791,7 +12805,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function profileSupportNeedsBadge() {
       return (isAdminMode && isUserAnAdmin)
         ? adminSupportTickets.some(t => t.status === 'OPEN' || supportNeedsAttention(t))
-        : supportTickets.some(t => t.status === 'ANSWERED');
+        : supportTickets.some(t => t.status === 'ANSWERED' && t.lastMessage?.sender === 'ADMIN' && new Date(t.lastMessage.createdAt).getTime() > Number(localStorage.getItem(scopedKey('talk-seen')) || 0));
     }
 
     async function openShopWebCredentials() {
@@ -22398,12 +22412,8 @@ if (activePopupModal === 'LOGO_CROP') {
     // Admin sahifalari alohida faylda: xaridor ularni umuman yuklamaydi. Ro'yxat
     // index.html'dagi USTORE_ADMIN_FILES'da; ega oldin kirgan qurilmada u
     // boot javobini kutmasdan, oldindan yuklana boshlaydi.
-    let adminBundlePromise = null;
-    function ensureAdminBundle() {
-      if (adminBundlePromise) return adminBundlePromise;
-      const files = Array.isArray(window.USTORE_ADMIN_FILES) ? window.USTORE_ADMIN_FILES : [];
-      const split = typeof renderSettingsPage !== 'function';
-      const load = (src) => new Promise((resolve, reject) => {
+    function loadAsset(src) {
+      return new Promise((resolve, reject) => {
         const css = /\.css(\?|$)/.test(src);
         const el = document.createElement(css ? 'link' : 'script');
         if (css) { el.rel = 'stylesheet'; el.href = src; } else { el.src = src; el.async = false; }
@@ -22411,7 +22421,13 @@ if (activePopupModal === 'LOGO_CROP') {
         el.onerror = () => reject(new Error('admin_bundle_failed'));
         document.head.appendChild(el);
       });
-      adminBundlePromise = Promise.all(files.filter((src) => split || !/ustore-shop-admin/.test(src)).map(load))
+    }
+    let adminBundlePromise = null;
+    function ensureAdminBundle() {
+      if (adminBundlePromise) return adminBundlePromise;
+      const files = Array.isArray(window.USTORE_ADMIN_FILES) ? window.USTORE_ADMIN_FILES : [];
+      const split = typeof renderSettingsPage !== 'function';
+      adminBundlePromise = Promise.all(files.filter((src) => split || !/ustore-shop-admin/.test(src)).map(loadAsset))
         .catch((error) => { adminBundlePromise = null; throw error; });
       return adminBundlePromise;
     }

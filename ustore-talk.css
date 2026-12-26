@@ -1,0 +1,35 @@
+/* UStorE admin: mijozlar yozishmasi ro'yxati (ustore-talk.js). */
+.tk{--p:var(--ustore-primary,#1f5ce6);display:grid;gap:12px;max-width:760px;margin:0 auto;color:#101a36}
+.tk button{font:inherit;color:inherit;cursor:pointer}
+.tk button:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.tk-find{display:flex;align-items:center;gap:9px;padding:0 15px;border:1px solid #dfe5f1;border-radius:16px;background:#fff}
+.tk-find:focus-within{border-color:var(--p)}
+.tk-find svg{width:18px;height:18px;color:#5d6883}
+.tk-find input{flex:1;min-width:0;height:46px;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:16px}
+.tk-tabs{display:flex;gap:8px}
+.tk-tabs button{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 16px;border:1px solid #dfe5f1;border-radius:99px;background:#fff;font-size:14px;font-weight:700}
+.tk-tabs [aria-pressed=true]{border-color:#101a36;background:#101a36;color:#fff}
+.tk-tabs i{min-width:21px;padding:0 6px;border-radius:99px;background:#e0263f;color:#fff;font-size:12px;font-style:normal;font-weight:800;line-height:21px;text-align:center}
+.tk-list{overflow:hidden;border:1px solid #e3e8f2;border-radius:22px;background:#fff}
+.tk-list button{display:flex;align-items:center;gap:12px;width:100%;min-height:74px;padding:10px 14px;border:0;border-top:1px solid #eef1f7;background:none;text-align:left;content-visibility:auto;contain-intrinsic-size:auto 74px}
+.tk-list button:first-child{border-top:0}
+.tk-list button:hover{background:#f7f9fd}
+.tk-face{display:grid;flex:none;place-items:center;width:48px;height:48px;border-radius:50%;background:color-mix(in srgb,var(--p) 13%,#fff);color:color-mix(in srgb,var(--p) 80%,#101a36);font-size:18px;font-weight:800}
+.tk-main{display:grid;flex:1;gap:2px;min-width:0}
+.tk-main b,.tk-main small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tk-main b{font-size:15px;font-weight:700}
+.tk-main em{margin-left:7px;padding:2px 7px;border-radius:7px;background:#eef2fa;color:#44506d;font-size:11.5px;font-style:normal;font-weight:700}
+.tk-main .is-back{background:#fff0d6;color:#8a5a00}
+.tk-main small{color:#5d6883;font-size:13.5px}
+.tk-side{display:grid;flex:none;justify-items:end;gap:7px;min-height:32px}
+.tk-side time{color:#5d6883;font-size:12px}
+.tk-side i{width:10px;height:10px;border-radius:50%;background:var(--p)}
+.tk-list .is-hot b{font-weight:850}
+.tk-list .is-hot small{color:#101a36;font-weight:600}
+.tk-list .is-old{opacity:.62}
+.tk-empty{display:grid;justify-items:center;gap:10px;padding:56px 16px;color:#5d6883;text-align:center}
+.tk-empty svg{width:40px;height:40px;color:var(--p)}
+.tk-empty button{min-height:42px;padding:0 18px;border:0;border-radius:99px;background:#101a36;color:#fff;font-weight:700}
+.tk-skel{display:grid;gap:10px}
+.tk-skel i{height:74px;border-radius:22px;background:#e9eef7;animation:tk-wait 1.2s ease-in-out infinite alternate}
+@keyframes tk-wait{to{opacity:.45}}

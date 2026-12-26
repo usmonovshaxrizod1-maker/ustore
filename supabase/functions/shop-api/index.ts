@@ -711,6 +711,12 @@ function resolveReportDateRange(payload: any): { fromIso: string; toIso: string;
     prevFromIso = new Date(from.getTime() - spanMs).toISOString();
     prevToIso = from.toISOString();
   }
+  // "Bu oy" hali tugamagan: o'tgan oyning xuddi shu kunigacha solishtiriladi.
+  if (period === "month" && !rawFrom) {
+    const prevStart = new Date(Date.UTC(y, m - 2, 1, -5, 0, 0));
+    prevFromIso = prevStart.toISOString();
+    prevToIso = new Date(Math.min(from.getTime(), prevStart.getTime() + nextDay.getTime() - from.getTime())).toISOString();
+  }
   return { fromIso: from.toISOString(), toIso: to.toISOString(), period, prevFromIso, prevToIso };
 }
 
@@ -731,6 +737,18 @@ function paymentMethodLabelForReport(payMethod: string | null | undefined): stri
 // Client faqat tayyor, shop-scoped bucketlarni chizadi; katta order datasetini
 // brauzerga chiqarib qayta hisoblamaydi. 45 kungacha kunlik, 180 kungacha
 // haftalik, undan uzun davrda oylik bucket ishlatiladi.
+// Baza bir so'rovda 1000 tadan ortiq qator bermaydi: katta do'konda hisobot
+// kam chiqmasligi uchun qatorlar bo'lib-bo'lib to'liq olinadi.
+async function pagedRows(make: () => any, size = 1000): Promise<{ data: any[] | null; error: any }> {
+  const out: any[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await make().order("id", { ascending: true }).range(from, from + size - 1);
+    if (error) return { data: null, error };
+    out.push(...(data || []));
+    if ((data || []).length < size) return { data: out, error: null };
+  }
+}
+
 function buildReportSalesTimeline(rows: any[], fromIso: string, toIso: string): Array<{ key: string; label: string; salesAmount: number; orderCount: number }> {
   const fromMs = new Date(fromIso).getTime();
   const toMs = new Date(toIso).getTime();
@@ -3824,7 +3842,7 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
   set_guest_checkout_config: 'shop.settings.manage',
   set_order_policies: 'shop.settings.manage',
   set_design_settings: 'shop.settings.manage', set_home_view: 'shop.settings.manage', set_shop_logo: 'shop.settings.manage', set_start_message: 'shop.settings.manage',
-  get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', save_setup: 'shop.settings.manage', open_shop: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
+  set_sales_goal: 'shop.settings.manage', get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', save_setup: 'shop.settings.manage', open_shop: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
   click_get_status: 'integrations.manage', click_connect: 'integrations.manage', click_disconnect: 'integrations.manage', click_start_test_payment: 'integrations.manage', click_test_progress: 'integrations.manage',
   payme_get_status: 'integrations.manage', payme_connect: 'integrations.manage', payme_disconnect: 'integrations.manage', payme_start_test_payment: 'integrations.manage', payme_test_progress: 'integrations.manage',
   uzum_get_status: 'integrations.manage', uzum_connect: 'integrations.manage', uzum_disconnect: 'integrations.manage',
@@ -7660,7 +7678,7 @@ Deno.serve(async (req: Request) => {
         const day30Start = new Date(dayStart.getTime() - 29 * 24 * 3600 * 1000);
 
         const [ordersAllR, activeR, productsR, usersRows, settingsR] = await Promise.all([
-          db.from("orders").select("id,tg_id,payable_total,total_price,created_at,region,status,payment_status,receipt_review_status,items").eq("shop_id", shopId),
+          pagedRows(() => db.from("orders").select("id,tg_id,payable_total,total_price,created_at,region,status,payment_status,receipt_review_status,items").eq("shop_id", shopId)),
           db.from("orders").select("id", { count: "exact", head: true }).eq("shop_id", shopId).in("status", ["NEW", "PROCESSING"]),
           db.from("products").select("id,name,stock,variants,status,sold_count").eq("shop_id", shopId).neq("status", "DELETED"),
           buildUsersSummaryFast(db, shopId),
@@ -7826,20 +7844,25 @@ Deno.serve(async (req: Request) => {
       case "get_report_overview": {
         await requirePermission('reports.view');
         const { fromIso, toIso, period, prevFromIso, prevToIso } = resolveReportDateRange(payload);
-        const [createdOrdersR, paidEventsR, refundedEventsR, deliveredEventsR] = await Promise.all([
-          db.from("orders")
+        const [createdOrdersR, paidEventsR, refundedEventsR, deliveredEventsR, monthsR, goalR] = await Promise.all([
+          pagedRows(() => db.from("orders")
             .select("id,tg_id,items,payable_total,total_price,status,payment_status,receipt_review_status,delivery_snapshot,pay_method,created_at,paid_at,refunded_at,delivered_at")
-            .eq("shop_id", shopId).gte("created_at", fromIso).lt("created_at", toIso),
-          db.from("orders")
+            .eq("shop_id", shopId).gte("created_at", fromIso).lt("created_at", toIso)),
+          pagedRows(() => db.from("orders")
             .select("id,payable_total,total_price,status,payment_status,receipt_review_status,paid_at")
-            .eq("shop_id", shopId).gte("paid_at", fromIso).lt("paid_at", toIso),
-          db.from("orders")
+            .eq("shop_id", shopId).gte("paid_at", fromIso).lt("paid_at", toIso)),
+          pagedRows(() => db.from("orders")
             .select("id,payable_total,total_price,payment_status,refunded_at")
-            .eq("shop_id", shopId).gte("refunded_at", fromIso).lt("refunded_at", toIso),
-          db.from("orders")
+            .eq("shop_id", shopId).gte("refunded_at", fromIso).lt("refunded_at", toIso)),
+          pagedRows(() => db.from("orders")
             .select("id,delivered_at")
-            .eq("shop_id", shopId).gte("delivered_at", fromIso).lt("delivered_at", toIso),
+            .eq("shop_id", shopId).gte("delivered_at", fromIso).lt("delivered_at", toIso)),
+          db.rpc("ustore_report_months", { p_shop_id: shopId }),
+          db.from("shop_settings").select("sales_goal").eq("shop_id", shopId).maybeSingle(),
         ]);
+        // Oylar va reja qo'shimcha: ular xato bersa ham hisobotning o'zi ochiladi.
+        if (monthsR.error) console.error("report_months_failed", monthsR.error.message);
+        if (goalR.error) console.error("report_goal_failed", goalR.error.message);
         if (createdOrdersR.error) throw createdOrdersR.error;
         if (paidEventsR.error) throw paidEventsR.error;
         if (refundedEventsR.error) throw refundedEventsR.error;
@@ -7958,11 +7981,11 @@ Deno.serve(async (req: Request) => {
         // Oldingi teng davr bilan solishtirish — faqat aniq ma'noga ega
         // bo'lganda ("all" davrida yoki oldingi qiymat 0 bo'lsa — noto'g'ri
         // % ko'rsatishdan ko'ra umuman ko'rsatmaslik, spec 2-bandi shart qildi).
-        let comparison: any = null;
+        let comparison: any = null, prevTimeline: any[] = [];
         if (prevFromIso && prevToIso) {
-          const { data: prevRows, error: prevErr } = await db.from("orders")
-            .select("payable_total,total_price,status,payment_status,receipt_review_status")
-            .eq("shop_id", shopId).gte("created_at", prevFromIso).lt("created_at", prevToIso);
+          const { data: prevRows, error: prevErr } = await pagedRows(() => db.from("orders")
+            .select("id,tg_id,created_at,payable_total,total_price,status,payment_status,receipt_review_status")
+            .eq("shop_id", shopId).gte("created_at", prevFromIso).lt("created_at", prevToIso));
           if (prevErr) throw prevErr;
           const prevSold = (prevRows || []).filter((o: any) => o.payment_status === "PAID" && o.status !== "CANCELLED" && o.receipt_review_status !== "REJECTED");
           const prevTotalSales = prevSold.reduce((s: number, o: any) => s + Number(o.payable_total ?? o.total_price ?? 0), 0);
@@ -7971,10 +7994,24 @@ Deno.serve(async (req: Request) => {
           comparison = {
             totalSalesChangePercent: pctChange(totalSales, prevTotalSales),
             orderCountChangePercent: pctChange(orderCount, prevOrderCount),
+            avgOrderChangePercent: pctChange(avgOrderValue, prevSold.length ? prevTotalSales / prevSold.length : 0),
+            customersChangePercent: pctChange(totalCustomers, new Set((prevRows || []).map((o: any) => o.tg_id)).size),
+            previousSales: prevTotalSales,
           };
+          prevTimeline = buildReportSalesTimeline(prevRows || [], prevFromIso, prevToIso);
+        }
+
+        // Dushanbadan yakshanbagacha (Toshkent vaqti).
+        const weekdaySales = Array.from({ length: 7 }, () => ({ salesAmount: 0, orderCount: 0 }));
+        for (const o of soldOrders) {
+          const slot = weekdaySales[(new Date(new Date(o.created_at).getTime() + 5 * 3600 * 1000).getUTCDay() + 6) % 7];
+          slot.salesAmount += orderValue(o); slot.orderCount++;
         }
 
         return json({
+          weekdaySales, prevTimeline,
+          months: (monthsR.data || []).map((r: any) => ({ key: r.month, salesAmount: Number(r.sales) || 0, orderCount: Number(r.orders) || 0 })),
+          salesGoal: Number(goalR.data?.sales_goal) || 0,
           period, dateFrom: fromIso, dateTo: toIso,
           totalSales, orderCount, completedOrders: buckets.DELIVERED, newOrders: buckets.NEW,
           cashFlow: {
@@ -7997,6 +8034,16 @@ Deno.serve(async (req: Request) => {
         });
       }
 
+      case "set_sales_goal": {
+        await requirePermission('shop.settings.manage');
+        const goal = Math.round(Number(payload.goal) || 0);
+        if (!Number.isSafeInteger(goal) || goal < 0 || goal > 1e13) return json({ error: "invalid_goal" }, 400);
+        const { error } = await db.from("shop_settings").upsert({ shop_id: shopId, sales_goal: goal || null }, { onConflict: "shop_id" });
+        if (error) throw error;
+        auditLater("SALES_GOAL_SET", "shop_settings", shopId, { goal });
+        return json({ ok: true, salesGoal: goal });
+      }
+
       case "get_sales_report": {
         await requirePermission('reports.view');
         const { fromIso, toIso, period } = resolveReportDateRange(payload);
@@ -8005,12 +8052,14 @@ Deno.serve(async (req: Request) => {
         const filterStatus = nullableText(payload.status, 20);
         const filterProductId = nullableText(payload.productId, 100);
 
-        let q = db.from("orders")
-          .select("id,items,payable_total,total_price,status,payment_status,receipt_review_status,delivery_snapshot,pay_method,created_at,paid_at,refunded_at,delivered_at")
-          .eq("shop_id", shopId).gte("created_at", fromIso).lt("created_at", toIso);
-        if (filterPayMethod) q = q.eq("pay_method", filterPayMethod);
-        if (filterStatus) q = q.eq("status", filterStatus);
-        const { data: rows, error } = await q;
+        const { data: rows, error } = await pagedRows(() => {
+          let q = db.from("orders")
+            .select("id,items,payable_total,total_price,status,payment_status,receipt_review_status,delivery_snapshot,pay_method,created_at,paid_at,refunded_at,delivered_at")
+            .eq("shop_id", shopId).gte("created_at", fromIso).lt("created_at", toIso);
+          if (filterPayMethod) q = q.eq("pay_method", filterPayMethod);
+          if (filterStatus) q = q.eq("status", filterStatus);
+          return q;
+        });
         if (error) throw error;
         let orders = rows || [];
         if (filterRegion) orders = orders.filter((o: any) => (o.delivery_snapshot?.regionKey || "UNKNOWN") === filterRegion);
@@ -11697,7 +11746,12 @@ Deno.serve(async (req: Request) => {
         if (status !== "ALL") ticketQuery = ticketQuery.eq("status", status);
         if (search) {
           if (/^\d+$/.test(search)) {
-            ticketQuery = ticketQuery.or(`tg_id.ilike.%${search}%,id.eq.${search}`);
+            // Raqam: telefon, buyurtma, murojaat yoki Telegram ID bo'lishi mumkin.
+            const { data: byPhone, error: phoneError } = await db.from("app_users").select("tg_id").eq("shop_id", shopId).ilike("phone", `%${search}%`).limit(200);
+            if (phoneError) throw phoneError;
+            const ids = [...new Set((byPhone || []).map((user: any) => String(user.tg_id)).filter((id: string) => /^[\w-]+$/.test(id)))];
+            const small = search.length <= 15 ? `,id.eq.${search},order_id.eq.${search}` : "";
+            ticketQuery = ticketQuery.or(`tg_id.ilike.%${search}%${small}${ids.length ? `,tg_id.in.(${ids.join(",")})` : ""}`);
           } else {
             const pattern = `%${search}%`;
             const { data: matchingUsers, error: usersError } = await db.from("app_users")
