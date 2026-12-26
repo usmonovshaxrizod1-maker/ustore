@@ -10,8 +10,10 @@ function getDocument(documentRef) {
 }
 function clone(value) { return value == null ? value : JSON.parse(JSON.stringify(value)); }
 function money(value) { return `${new Intl.NumberFormat('uz-UZ').format(Number(value || 0))} so‘m`; }
-function date(value) { if (!value) return '—'; const d=new Date(value); return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('uz-UZ',{day:'2-digit',month:'short',year:'numeric'}).format(d); }
-function dateTime(value) { if (!value) return '—'; const d=new Date(value); return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat('uz-UZ',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(d); }
+// Chrome o'zbekcha oy nomini bilmaydi va "M12" yozadi.
+function dayText(d) { return `${d.getDate()}-${['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'][d.getMonth()]} ${d.getFullYear()}`; }
+function date(value) { if (!value) return '—'; const d=new Date(value); return Number.isNaN(d.getTime())?'—':dayText(d); }
+function dateTime(value) { if (!value) return '—'; const d=new Date(value); return Number.isNaN(d.getTime())?'—':`${dayText(d)}, ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
 function daysUntil(value) { if (!value) return null; const ms=new Date(value).getTime()-Date.now(); return Number.isFinite(ms)?Math.ceil(ms/86400000):null; }
 function normalizeList(value) { return Array.isArray(value) ? value.filter(Boolean) : []; }
 function safeUrl(value) { try { const u=new URL(String(value||'')); return ['https:','http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } }

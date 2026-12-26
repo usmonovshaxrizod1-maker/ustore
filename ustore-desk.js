@@ -27,7 +27,7 @@ window.UDesk = (() => {
     return filterOrdersBySelectedDate(orders).filter((o) => (f.region === 'ALL' || orderRegionFilterKey(o) === f.region) && (f.payment === 'ALL' || o.payMethod === f.payment)
       && (!q || String(o.id).includes(q) || String(o.user || '').toLowerCase().includes(q) || (digits.length > 2 && String(o.phone || '').replace(/\D/g, '').includes(digits)) || (o.items || []).some((i) => String(i.name || '').toLowerCase().includes(q))));
   }
-  const dayOf = (o) => { const d = orderCreatedDate(o); if (!d) return ''; const today = new Date(); today.setHours(0, 0, 0, 0); const days = Math.floor((today - new Date(d).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? say('Bugun', 'Сегодня') : days === 1 ? say('Kecha', 'Вчера') : d.toLocaleDateString(uiLang === 'ru' ? 'ru-RU' : 'uz-UZ', { day: 'numeric', month: 'long' }); };
+  const dayOf = (o) => { const d = orderCreatedDate(o); if (!d) return ''; const today = new Date(); today.setHours(0, 0, 0, 0); const days = Math.floor((today - new Date(d).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? say('Bugun', 'Сегодня') : days === 1 ? say('Kecha', 'Вчера') : uiLang === 'ru' ? d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : `${d.getDate()}-${['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'][d.getMonth()]}`; };
   function orderRow(o) {
     const next = adminOrderNextAction(o), items = o.items || [], count = items.reduce((n, i) => n + (Number(i.qty) || 1), 0), d = orderCreatedDate(o);
     const pics = items.slice(0, 3).map((i) => (i.img ? `<img src="${esc(i.img)}" alt="" width="40" height="40" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="gd-nopic">${icon('package')}</span>`)).join('');
@@ -297,6 +297,7 @@ window.UDesk = (() => {
       ]],
       [say('Hisobot', 'Отчёты'), [hasPermission('reports.view') && { icon: 'chart-column', title: say('Savdo hisoboti', 'Отчёт о продажах'), run: () => openReportsPage(), words: 'daromad foyda выручка statistika статистика excel' }]],
       [say('Ulanishlar', 'Подключения'), [
+        canOpenHallPage() && { icon: 'box', title: say('3D zal', '3D зал'), run: () => openPage('HALL_SETTINGS', 'nav-profile'), words: '3d zal hall virtual' },
         canManageDomainsPage() && { icon: 'globe', title: say('Sayt manzili', 'Адрес сайта'), run: () => openDomainsSettingsPage(), words: 'domen домен dns cloudflare eskiz subdomen ustr.uz' },
         set && { icon: 'send', title: say('Bot salomlashuvi', 'Приветствие бота'), run: () => { activePopupModal = 'START_MESSAGE'; render(); }, words: 'telegram start xabar бот сообщение' },
         billzAccessGranted && set && { icon: 'scan-barcode', title: 'Billz', run: () => openBillzSettings(), words: 'sinxron kassa склад ombor' },

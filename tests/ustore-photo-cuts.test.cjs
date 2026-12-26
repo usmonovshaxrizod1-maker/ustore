@@ -8,7 +8,7 @@ const load = async (file, names) => {
 async function base() {
   const { PGlite } = await import('@electric-sql/pglite'), pg = new PGlite();
   await pg.exec(`create role anon; create role authenticated; create role service_role;
-    create table shops(id uuid primary key default gen_random_uuid()); create table shop_settings(shop_id uuid primary key, product_limit int);
+    create table shops(id uuid primary key default gen_random_uuid()); create table shop_settings(shop_id uuid primary key, product_limit int); create table design_settings(shop_id uuid primary key);
     create table subscription_requests(id uuid primary key default gen_random_uuid(), requester_telegram_id bigint, requested_by_user_id bigint, kind text, shop_id uuid, tariff_id uuid, tariff_name_snapshot text, tariff_price_snapshot numeric, tariff_product_limit_snapshot int,
       owner_telegram_id bigint, requested_shop_name text, requested_bot_name text, requested_bot_bio text, total_price_snapshot numeric, billing_period text, duration_days int, upgrade_action text, payment_method text, payment_method_id uuid, web_submission_key text, web_submission_input jsonb,
       updated_at timestamptz, payment_deadline_at timestamptz, payment_claimed_at timestamptz, receipt_storage_path text, status text default 'NEW');

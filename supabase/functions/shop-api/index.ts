@@ -5109,7 +5109,7 @@ Deno.serve(async (req: Request) => {
           },
           homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
           shopOpen: isShopOpen(designR.data), setup: isAdmin ? readShopSetup(designR.data) : null,
-          hallUntil: designR.data?.hall_until || null, hallTried: isAdmin ? !!designR.data?.hall_tried_at : undefined,
+          hallUntil: designR.data?.hall_until || null, ...(isAdmin ? { hallTried: !!designR.data?.hall_tried_at, hallOffer: Deno.env.get('USTORE_HALL_OFFER') === 'on' } : {}),
           legalDocuments: isAdmin ? legalDocuments : legalDocuments.filter((d: any) => d.enabled),
           legalConsentRequired,
           profile: selfRow?.phone ? {
@@ -5291,6 +5291,7 @@ Deno.serve(async (req: Request) => {
       // 3D zal: bir marta 3 kun bepul. Shart so'rovning o'zida, ikki marta bosilsa ham ikkinchisi ishlamaydi.
       case "hall_try": {
         await requirePermission('shop.settings.manage');
+        if (Deno.env.get('USTORE_HALL_OFFER') !== 'on') return json({ error: "hall_not_offered" }, 403);
         const until = new Date(Date.now() + 3 * 86400000).toISOString();
         const { data: row, error } = await db.from("design_settings").update({ hall_until: until, hall_tried_at: new Date().toISOString() })
           .eq("shop_id", shopId).is("hall_tried_at", null).is("hall_until", null).select("hall_until").maybeSingle();

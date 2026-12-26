@@ -29,3 +29,4 @@ html.hl-open,html.hl-open body{overflow:hidden!important;overscroll-behavior:non
 .is-loading .hl-pad,.is-loading .hl-bag,.is-loading .hl-where{visibility:hidden}.is-loading header{z-index:2}
 @media(pointer:fine) and (min-width:760px){.hl-pad{display:none}.hl-card{left:auto;right:24px;bottom:24px;width:400px}.hl-bag{right:24px}}
 @media(max-height:480px){.hl-pad{width:96px;height:96px;bottom:12px}.hl-card{left:auto;right:12px;width:360px}}
+.is-preview .hl-bag{display:none}

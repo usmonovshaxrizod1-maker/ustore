@@ -39,7 +39,7 @@ test('text zoom is controlled by a bounded two-finger gesture without a header b
 });
 
 test('dark theme uses semantic premium surfaces and readable inputs', () => {
-  assert.match(app, /dark: \{ label:[\s\S]*?pageBg:'#15253c'[\s\S]*?cardBg:'#203652'/);
+  assert.match(app, /dark: \{ get label\(\)[\s\S]*?pageBg:'#15253c'[\s\S]*?cardBg:'#203652'/);
   assert.match(css, /html\.ustore-dark-theme input:not\(\[type="color"\]\)[\s\S]*?color:var\(--ustore-text\)!important/);
   assert.match(css, /html\.ustore-dark-theme \.fc-sheet/);
 });

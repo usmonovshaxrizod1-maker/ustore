@@ -4,15 +4,16 @@ window.UHall = (() => {
   'use strict';
   const doc = document, say = (uz, ru) => (uiLang === 'ru' ? ru : uz), esc = (v) => escapeHtml(String(v ?? '')), B = () => window.UBuyer;
   const MAX = 60;
-  let until = null, root = null, engine = null, halls = [], at = 0, picked = null, watch = 0, hidden = false, loadingJs = null, keys = new Set(), tierNow = 0;
+  let until = null, sale = { offer: false, tried: false }, root = null, engine = null, halls = [], at = 0, picked = null, watch = 0, hidden = false, loadingJs = null, keys = new Set(), tierNow = 0, preview = false; // preview: egasi o'z zalini ko'ryapti, savat yo'q
 
   const P = { x: 'M6 6l12 12M18 6 6 18', bag: 'M6 8h12l1 12H5L6 8Zm3 0V6.5a3 3 0 0 1 6 0V8', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', cube: 'M12 3 4 7.2v9.6L12 21l8-4.2V7.2L12 3Zm0 9 8-4.8M12 12v9M12 12 4 7.2', go: 'M9 5l7 7-7 7' };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${P[n]}"/></svg>`;
-  const setAccess = (v) => { until = v || null; };
+  const setAccess = (v, d) => { until = v || null; if (d) sale = { offer: d.hallOffer === true, tried: d.hallTried === true }; };
   const isPaid = () => !!until && Date.parse(until) > Date.now();
   const sellable = () => products.filter((p) => productVisibleInCurrentMode(p) && p.stock > 0 && B().info(p).img);
   // Juda kam tovarda zal bo'm-bo'sh ko'rinadi: 6 tadan boshlab taklif qilinadi.
-  const available = () => isPaid() && !!window.WebGLRenderingContext && sellable().length >= 6;
+  const enough = () => sellable().length >= 6;
+  const available = () => isPaid() && !!window.WebGLRenderingContext && enough();
 
   /* Tovar turi -> jihoz: kiyim ilgichda, sovuq narsa sovutgichda, taqinchoq vitrinada turadi. */
   const BY_KIND = { socks: 'devor', cap: 'devor', shaker: 'javon', dumbbell: 'stol', scale: 'stol', drinks: 'sovutgich', dairy: 'sovutgich', perfume: 'vitrina', makeup: 'vitrina', smartphone: 'vitrina', watch: 'vitrina', earbuds: 'vitrina', case: 'devor', glass: 'devor', charger: 'devor', textile: 'stol', decor: 'stol', cleaner: 'javon' };
@@ -42,12 +43,12 @@ window.UHall = (() => {
 
   function lines() { return window.UCart.rows(); }
   const totals = () => lines().reduce((s, r) => ({ n: s.n + r.qty, sum: s.sum + r.qty * r.price }), { n: 0, sum: 0 });
-  function paintCart() { if (!root) return; const t = totals(), b = root.querySelector('.hl-bag'); b.innerHTML = `${svg('bag')}<span>${t.n ? `<b>${spaced(t.sum)}</b><small>${say('so‘m', 'сум')} · ${t.n} ${say('ta', 'шт.')}</small>` : `<b>${say('Savat', 'Корзина')}</b>`}</span>${svg('go')}`; engine?.fillCart(lines().map((r) => ({ id: r.p.id }))); }
+  function paintCart() { if (!root) return; const t = totals(), b = root.querySelector('.hl-bag'); b.innerHTML = `${svg('bag')}<span>${t.n ? `<b>${spaced(t.sum)}</b><small>${say('so‘m', 'сум')} · ${t.n} ${say('ta', 'шт.')}</small>` : `<b>${say('Savat', 'Корзина')}</b>`}</span>${svg('go')}`; engine?.fillCart((preview ? [] : lines()).map((r) => ({ id: r.p.id }))); }
 
   function sheet(id) {
     const p = products.find((x) => x.id === id); if (!p || !root) return; picked = id; const d = B().info(p), many = productVariants(p).length > 0, line = lines().find((r) => r.p.id === id), box = root.querySelector('.hl-card');
     box.innerHTML = `<button type="button" class="hl-card-x" data-hl="unpick" aria-label="${say('Yopish', 'Закрыть')}">${svg('x')}</button><button type="button" class="hl-card-main" data-hl="more">${d.img ? `<img src="${esc(d.img)}" alt="">` : ''}<span><b>${esc(productName(p))}</b><strong>${d.from ? `${say('dan', 'от')} ` : ''}${spaced(d.price)} <small>${say('so‘m', 'сум')}</small>${d.old ? ` <s>${spaced(d.old)}</s>` : ''}</strong></span></button>
-      <div class="hl-card-do">${line && !many ? `<div class="hl-step"><button type="button" data-hl="less" aria-label="−1">${svg('minus')}</button><b>${line.qty}</b><button type="button" data-hl="add" aria-label="+1">${svg('plus')}</button></div>` : `<button type="button" class="hl-add" data-hl="${many ? 'more' : 'add'}">${many ? say('Rang va o‘lcham', 'Цвет и размер') : say('Savatga', 'В корзину')}</button>`}<button type="button" class="hl-more" data-hl="more">${say('Batafsil', 'Подробнее')}</button></div>`;
+      ${preview ? '' : `<div class="hl-card-do">${line && !many ? `<div class="hl-step"><button type="button" data-hl="less" aria-label="−1">${svg('minus')}</button><b>${line.qty}</b><button type="button" data-hl="add" aria-label="+1">${svg('plus')}</button></div>` : `<button type="button" class="hl-add" data-hl="${many ? 'more' : 'add'}">${many ? say('Rang va o‘lcham', 'Цвет и размер') : say('Savatga', 'В корзину')}</button>`}<button type="button" class="hl-more" data-hl="more">${say('Batafsil', 'Подробнее')}</button></div>`}`;
     box.hidden = false; root.classList.add('has-card');
   }
   function unpick() { picked = null; root?.classList.remove('has-card'); const b = root?.querySelector('.hl-card'); if (b) b.hidden = true; }
@@ -64,8 +65,8 @@ window.UHall = (() => {
   const script = (src) => new Promise((ok, no) => { const s = doc.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); loadingJs = null; no(new Error('load')); }; doc.head.append(s); });
   const js = () => (loadingJs ||= Promise.all([window.UHallEngine || script('./ustore-hall-3d.min.js?v=1'), window.ULex || script('./ustore-lex.js?v=1')]));
 
-  async function open() {
-    if (root || !available()) return; await css(); at = 0; root = doc.createElement('div'); root.id = 'ustore-hall'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', say('3D zal', '3D зал'));
+  async function open(opt = {}) {
+    preview = opt.preview === true; if (root || !(preview ? enough() : available())) return; await css(); at = 0; root = doc.createElement('div'); root.id = 'ustore-hall'; root.classList.toggle('is-preview', preview); root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', say('3D zal', '3D зал'));
     const names = () => halls.map((h, i) => [...h.names].map((n) => `<option value="${i}|${esc(n)}">${esc(n)}</option>`).join('')).join('');
     root.innerHTML = `<div class="hl-stage"></div><header><button type="button" class="hl-round" data-hl="close" aria-label="${say('Zaldan chiqish', 'Выйти из зала')}">${svg('x')}</button><label class="hl-where"><select aria-label="${say('Bo‘lim', 'Отдел')}"></select></label></header>
       <div class="hl-pad" aria-hidden="true"><i></i></div><p class="hl-tip" hidden></p><button type="button" class="hl-bag" data-hl="cart"></button><section class="hl-card" hidden></section>
@@ -103,12 +104,12 @@ window.UHall = (() => {
       engine.input.y = -soft(y); engine.input.turn = -soft(x) * 0.95; engine.wake(); };
     pad.addEventListener('pointerdown', (e) => { stick = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) { /* eski brauzer */ } root.querySelector('.hl-tip')?.remove(); move(e); }); pad.addEventListener('pointermove', move);
     const off = (e) => { if (stick !== e.pointerId) return; stick = null; knob.style.transform = ''; if (engine) { engine.input.x = engine.input.y = engine.input.turn = 0; } }; pad.addEventListener('pointerup', off); pad.addEventListener('pointercancel', off);
-    root.addEventListener('click', (e) => { const b = e.target.closest('[data-hl]'); if (!b) return; const a = b.dataset.hl; if (a === 'close') close(); else if (a === 'unpick') unpick(); else if (a === 'add') add(picked); else if (a === 'less') { const r = lines().find((x) => x.p.id === picked); if (r) { changeCartQty(r.key, -1); paintCart(); sheet(picked); } } else if (a === 'more') { const id = picked; away(() => openProductDetailModal(id)); } else if (a === 'cart') { close('go'); switchTab('cart'); } });
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-hl]'); if (!b) return; const a = b.dataset.hl; if (a === 'close') close(); else if (a === 'unpick') unpick(); else if (a === 'add') add(picked); else if (a === 'less') { const r = lines().find((x) => x.p.id === picked); if (r) { changeCartQty(r.key, -1); paintCart(); sheet(picked); } } else if (a === 'more' && !preview) { const id = picked; away(() => openProductDetailModal(id)); } else if (a === 'cart') { close('go'); switchTab('cart'); } });
     root.querySelector('select').addEventListener('change', (e) => { const [i, ...n] = e.target.value.split('|'), name = n.join('|'); e.target.value = ''; e.target.blur(); unpick(); if (+i === at) engine?.goSection(name); else enter(+i, name); });
     addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('popstate', onBack);
   }
   // Bosh sahifadagi eshik.
   const gateHtml = () => (available() ? `<button type="button" class="hl-gate" data-hall-open><span class="hl-gate-pic" aria-hidden="true"><i></i><i></i><i></i></span><span><b>${say('Do‘konga kiring', 'Зайдите в магазин')}</b><small>${say('3D zal: yurib tanlang', '3D зал: ходите и выбирайте')}</small></span>${svg('go')}</button>` : '');
   doc.addEventListener('click', (e) => { if (e.target.closest?.('[data-hall-open]')) open(); });
-  return { setAccess, isPaid, available, open, close, gateHtml, plan, isOpen: () => !!root, engine: () => engine, until: () => until };
+  return { setAccess, sale: () => sale, isPaid, enough, available, open, close, gateHtml, plan, isOpen: () => !!root, engine: () => engine, until: () => until };
 })();

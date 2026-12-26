@@ -4376,6 +4376,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
             sub(settings, tr('To‘lov', 'Оплата'), () => openPaymentSettingsPage()),
             sub(settings, tr('Dizayn', 'Дизайн'), () => openDesignSettings()),
             sub(canManageDomainsPage(), tr('Domen', 'Домен'), () => openDomainsSettingsPage()),
+            sub(canOpenHallPage(), tr('3D zal', '3D зал'), () => openPage('HALL_SETTINGS', 'nav-profile')),
             sub(true, tr('Web login va parol', 'Логин и пароль'), () => openShopWebCredentials()),
           ]),
           group('users-round', tr('Jamoa', 'Команда'), [
@@ -4614,6 +4615,10 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         case 'SETTINGS': renderSettingsPage(container); break;
         case 'ORDER_PAUSE_SETTINGS': renderOrderPauseSettingsPage(container); break;
         case 'DOMAINS_SETTINGS': renderDomainsSettingsPage(container); break;
+        case 'HALL_SETTINGS':
+          renderPageShell(container, tr('3D zal', '3D зал'), canOpenHallPage() ? '<div id="fc-hall-host"></div>' : '', { onBack: "openPage('SETTINGS','nav-profile')" });
+          if (canOpenHallPage()) window.UHallAdmin.mount(document.getElementById('fc-hall-host'));
+          break;
         case 'DASHBOARD': renderDashboardPage(container); break;
         case 'FAVORITES': renderFavoritesPage(container); break;
         case 'STOREFRONT_INFO': renderStorefrontInfoPage(container); break;
@@ -6087,6 +6092,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function canManageDomainsPage() {
       return staffRole === 'OWNER' || (staffRole === 'STAFF' && hasPermission('domains.manage'));
     }
+    function canOpenHallPage() { return isUserAnAdmin && isAdminMode && hasPermission('shop.settings.manage') && window.UHallAdmin?.visible() === true; }
     function openDomainsSettingsPage() {
       if (!isUserAnAdmin || !isAdminMode || !canManageDomainsPage()) {
         showActionToast(tr("Domenlarni boshqarish huquqingiz yo'q", 'Нет доступа к управлению доменами'), 'error', 2500);
@@ -6136,6 +6142,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         { icon:'rotate-ccw', title:tr('Qaytarish va bekor qilish','Возврат и отмена'), subtitle:tr('Bekor qilish va qaytarish qoidalari','Правила отмены и возврата'), onclick:'openOrderPolicySettingsPage()' },
         { icon:'file-lock-2', title:tr('Huquqiy hujjatlar','Правовые документы'), subtitle:tr('Shartlar va maxfiylik hujjatlari','Условия и конфиденциальность'), onclick:'openLegalSettingsPage()' },
         ...(canManageDomainsPage() ? [{ icon:'globe-2', title:tr('Domenlar','Домены'), subtitle:tr('UStorE subdomeni va shaxsiy domen','Субдомен UStorE и собственный домен'), onclick:'openDomainsSettingsPage()' }] : []),
+        ...(canOpenHallPage() ? [{ icon:'box', title:tr('3D zal','3D зал'), subtitle:tr('Mijoz do‘kon ichida yurib tanlaydi','Покупатель ходит по магазину'), onclick:"openPage('HALL_SETTINGS','nav-profile')" }] : []),
         { icon:'palette', title:tr('Dizayn','Дизайн'), subtitle:tr('Storefront uslubi va ranglari','Стиль и цвета витрины'), onclick:'openDesignSettings()' },
         { icon:'bot', title:tr('Bot /start xabari','Сообщение бота /start'), subtitle:tr('Birinchi xabar va rasm','Первое сообщение и изображение'), onclick:"activePopupModal='START_MESSAGE'; render();" },
       ];
@@ -22162,6 +22169,7 @@ if (activePopupModal === 'LOGO_CROP') {
       if (['REPORTS','DASHBOARD'].includes(page)) return hasPermission('reports.view');
       if (['MARKETING_HUB','MARKETING_SETTINGS','BANNERS','BUNDLES','PROMO_CODES','DISCOUNT_TIERS','REWARD_RULES','FEATURED_CATEGORIES','ABANDONED_CARTS'].includes(page)) return hasPermission('marketing.manage');
       if (['SETTINGS','DESIGN','FULFILLMENT'].includes(page)) return hasPermission('shop.settings.manage');
+      if (page === 'HALL_SETTINGS') return hasPermission('shop.settings.manage');
       if (page === 'DOMAINS_SETTINGS') return staffRole === 'OWNER' || (staffRole === 'STAFF' && canViewAuditLog && hasPermission('domains.manage'));
       if (page === 'STAFF') return staffRole === 'OWNER' || hasPermission('staff.permissions.manage');
       if (page === 'ROLES') return staffRole === 'OWNER';
@@ -22544,7 +22552,7 @@ if (activePopupModal === 'LOGO_CROP') {
         designSettings = bootData.designSettings || { themeId: 'minimal', colors: {} };
         shopOpen = bootData.shopOpen !== false;
         shopSetup = bootData.setup || null;
-        window.UHall?.setAccess(bootData.hallUntil);
+        window.UHall?.setAccess(bootData.hallUntil, bootData);
         if (bootData.shopStyle) {
           shopStyle = { ...shopStyle, ...bootData.shopStyle };
           localStorage.setItem(scopedKey('shopStyle'), JSON.stringify(shopStyle));
