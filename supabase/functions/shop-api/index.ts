@@ -3844,6 +3844,8 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
   get_admin_products: 'products.manage',
   get_admin_product_editor: 'products.manage',
   add_product: 'products.manage',
+  update_product: 'products.manage',
+  quick_save_products: 'products.manage',
   edit_product_field: 'products.manage',
   toggle_product_visibility: 'products.manage',
   toggle_featured: 'products.manage',

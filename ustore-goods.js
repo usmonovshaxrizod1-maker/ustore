@@ -20,7 +20,7 @@ window.UGoods = (() => {
 
   const FILTERS = () => [
     ['ALL', say('Hammasi', 'Все'), () => true],
-    ['LOW', say('Kam qoldi', 'Мало'), (p) => p.stock > 0 && p.stock <= 5],
+    ['LOW', say('Kam qoldi', 'Мало'), (p) => p.stock > 0 && p.stock <= shopLowStockThreshold],
     ['OUT', say('Tugagan', 'Закончились'), (p) => !(p.stock > 0)],
     ['NOPIC', say('Rasmsiz', 'Без фото'), (p) => !p.img && !productVariants(p).some((v) => v.img || v.colorImg)],
     ['NOPRICE', say('Narxsiz', 'Без цены'), (p) => !(p.price > 0)],
@@ -60,7 +60,7 @@ window.UGoods = (() => {
   const offOf = (p) => (p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
 
   function rowHtml(p) {
-    const vars = productVariants(p).length, off = offOf(p), low = p.stock <= 0 ? 'is-out' : p.stock <= 5 ? 'is-low' : '';
+    const vars = productVariants(p).length, off = offOf(p), low = p.stock <= 0 ? 'is-out' : p.stock <= shopLowStockThreshold ? 'is-low' : '';
     return `<div class="gd-row${p.isVisible === false ? ' is-hidden' : ''}${state.picked.has(String(p.id)) ? ' is-picked' : ''}" data-id="${p.id}" draggable="${can()}">
       ${can() ? `<label class="gd-tick"><input type="checkbox" ${state.picked.has(String(p.id)) ? 'checked' : ''} aria-label="${esc(p.name)}"><i></i></label>` : ''}
       <button type="button" class="gd-main" data-gd="edit">${thumb(picOf(p))}
@@ -593,5 +593,5 @@ window.UGoods = (() => {
 
   function sync() { paintBar(); }
   function show(filter) { state.filter = filter; state.cat = null; state.q = ''; if (activePage || currentTab !== 'categories') switchTab('categories'); const s = doc.getElementById('gd-search'); if (s) s.value = ''; paint(); }
-  return { render, paint, sync, show, openEditor, openPaste: () => window.UPaste?.open(), closeSheet, sheet, pickCategory, run, pathOf, spaced, isOn: can };
+  return { render, paint, sync, show, openEditor, openPaste: () => window.UPaste?.open(), closeSheet, sheet, pickCategory, run, pathOf, spaced, inside: (cat, parent) => subtree(parent).has(String(cat)), isOn: can };
 })();

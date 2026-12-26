@@ -18,12 +18,13 @@ window.UAdmin = (() => {
   /* ---------- Menyu ---------- */
 
   const DESIGN_PAGES = ['DESIGN_SETTINGS', 'DESIGN_CUSTOM'];
+  const MARKETING_PAGES = ['MARKETING_HUB', 'MARKETING_SETTINGS', 'PROMO_CODES', 'PROMO_USAGE', 'BUNDLES', 'DISCOUNT_TIERS', 'TIER_GROUP_DETAIL', 'PERSONAL_DISCOUNTS', 'PERSONAL_DISCOUNT_DETAIL', 'REWARD_RULES', 'BANNERS', 'ABANDONED_CARTS'];
   function activeKey() {
-    if (activePage) return DESIGN_PAGES.includes(activePage) ? 'design' : 'more';
+    if (activePage) return MARKETING_PAGES.includes(activePage) ? 'mk' : 'shop';
     if (currentTab === 'home') return 'dash';
     if (currentTab === 'orders') return 'orders';
     if (currentTab === 'categories' || currentTab === 'warehouse') return 'products';
-    return 'more';
+    return 'shop';
   }
 
   function newOrderCount() {
@@ -37,18 +38,17 @@ window.UAdmin = (() => {
     ];
     if (can('orders.view')) items.push({ key: 'orders', icon: 'package', label: say('Buyurtmalar', 'Заказы'), badge: newOrderCount(), run: () => switchTab('orders') });
     items.push({ key: 'products', icon: 'boxes', label: say('Tovarlar', 'Товары'), run: () => switchTab('categories') });
-    if (can('shop.settings.manage')) items.push({ key: 'design', icon: 'palette', label: say('Dizayn', 'Дизайн'), dot: !!draft, run: () => openDesignSettings() });
-    items.push({ key: 'more', icon: 'layout-grid', label: say('Yana', 'Ещё'), run: () => switchTab('profile') });
+    if (can('marketing.manage')) items.push({ key: 'mk', icon: 'megaphone', label: say('Marketing', 'Маркетинг'), run: () => openMarketingHubPage() });
+    items.push({ key: 'shop', icon: 'store', label: say('Do‘kon', 'Магазин'), dot: !!draft, run: () => switchTab('profile') });
     return items;
   }
 
   // Keng ekranda yon panelda joy ko'p: ko'p ishlatiladigan bo'limlar ham turadi.
   function sideItems() {
     const items = [];
-    if (can('marketing.manage')) items.push({ key: 'mk', icon: 'megaphone', label: say('Marketing', 'Маркетинг'), run: () => openMarketingHubPage(), page: 'MARKETING_HUB' });
     if (can('reports.view')) items.push({ key: 'rp', icon: 'bar-chart-3', label: say('Hisobotlar', 'Отчёты'), run: () => openReportsPage(), page: 'REPORTS' });
     if (can('support.manage')) items.push({ key: 'sp', icon: 'messages-square', label: say('Yordam', 'Помощь'), run: () => openAdminSupportOrUserSupport(), page: 'SUPPORT' });
-    if (can('shop.settings.manage')) items.push({ key: 'st', icon: 'settings-2', label: say('Sozlamalar', 'Настройки'), run: () => openShopParams(), page: 'SETTINGS' });
+    if (can('shop.settings.manage')) items.push({ key: 'design', icon: 'palette', label: say('Dizayn', 'Дизайн'), run: () => openDesignSettings(), page: 'DESIGN_SETTINGS' });
     return items;
   }
 
@@ -71,7 +71,7 @@ window.UAdmin = (() => {
     }
     const button = (item, on, extra = '') => `<button type="button" data-admin-nav="${item.key}" class="${extra}${on ? ' is-on' : ''}"${on ? ' aria-current="page"' : ''}><span><i data-lucide="${item.icon}"></i>${item.badge ? `<b>${item.badge > 99 ? '99+' : item.badge}</b>` : ''}${item.dot ? '<em></em>' : ''}</span><small>${esc(item.label)}</small></button>`;
     nav.innerHTML = `<div class="uc-admin-brand"><img src="${esc(squareLogo() || art('store'))}" alt=""><span>${esc(shopDisplayName())}</span></div>
-      <div class="uc-admin-main">${main.map((item) => button(item, item.key === active && !(item.key === 'more' && sidePage))).join('')}</div>
+      <div class="uc-admin-main">${main.map((item) => button(item, item.key === active && !(item.key === 'shop' && sidePage))).join('')}</div>
       <div class="uc-admin-side">${side.map((item) => button(item, item.key === sidePage)).join('')}</div>
       <button type="button" data-admin-nav="view" class="uc-admin-view"><span><i data-lucide="eye"></i></span><small>${say('Do‘konni ko‘rish', 'Открыть магазин')}</small></button>`;
     safeCreateIcons();
@@ -111,39 +111,9 @@ window.UAdmin = (() => {
     if (!dashboardLiteData) void loadAdminCommandCenterData(false);
   }
 
-  /* ---------- "Yana" ---------- */
+  /* ---------- "Do'kon": hamma sozlama bitta sahifada (ustore-desk.js) ---------- */
 
-  function tile(image, label, action, badge = '') {
-    return `<button type="button" onclick="${action}"><img src="${art(image)}" alt="" loading="lazy" width="64" height="64"><b>${esc(label)}</b>${badge ? `<em>${esc(badge)}</em>` : ''}</button>`;
-  }
-
-  function renderMore(container) {
-    const staff = staffRole === 'OWNER' || can('staff.manage') || can('staff.permissions.manage');
-    const tiles = [
-      can('marketing.manage') ? tile('gift', say('Marketing', 'Маркетинг'), 'openMarketingHubPage()') : '',
-      can('reports.view') ? tile('stats', say('Hisobotlar', 'Отчёты'), 'openReportsPage()') : '',
-      can('reports.view') ? tile('heart', say('Mijozlar', 'Клиенты'), "openReportsPage();setReportsTab('CUSTOMERS')") : '',
-      can('support.manage') ? tile('chat', say('Yordam', 'Помощь'), 'openAdminSupportOrUserSupport()', profileSupportNeedsBadge() ? '!' : '') : '',
-      can('shop.settings.manage') ? tile('store', say('Sozlamalar', 'Настройки'), 'openShopParams()') : '',
-      can('marketing.manage') ? tile('bag', say('Tashlab ketilgan savatlar', 'Брошенные корзины'), 'openAbandonedCartsPage()') : '',
-      staff ? tile('crown', say('Xodimlar', 'Сотрудники'), 'openStaffPage()') : '',
-      canViewAuditLog ? tile('search', say('Amallar jurnali', 'Журнал действий'), 'openAuditLogPage()') : '',
-      canManageDomainsPage() ? tile('box', say('Domen', 'Домен'), 'openDomainsSettingsPage()') : '',
-      tile('check', say('Web login va parol', 'Логин и пароль'), 'openShopWebCredentials()'),
-    ].join('');
-    container.innerHTML = `<div class="uc-more space-y-4">
-      <section class="fc-profile-card">
-        <div class="fc-profile-avatar">${currentProfileAvatarHtml()}</div>
-        <div class="fc-profile-copy"><h2>${esc(currentProfileDisplayName())}</h2>${currentUser.phone && currentUser.phone !== '+998' ? `<p class="fc-profile-phone">${esc(currentUser.phone)}</p>` : ''}</div>
-        <div class="fc-profile-actions">
-          <button type="button" onclick="activePopupModal='REGISTRATION'; render();" class="fc-btn fc-btn-icon" title="${say('Tahrirlash', 'Изменить')}" aria-label="${say('Tahrirlash', 'Изменить')}"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-          ${browserBridge?.authenticated ? `<button type="button" onclick="performWebProfileSignOut()" class="fc-btn fc-btn-icon" title="${say('Chiqish', 'Выйти')}" aria-label="${say('Chiqish', 'Выйти')}"><i data-lucide="log-out" class="w-4 h-4"></i></button>` : ''}
-        </div>
-      </section>
-      ${typeof renderPendingInviteBannerHtml === 'function' ? renderPendingInviteBannerHtml() : ''}
-      <div class="uc-tiles">${tiles}</div>
-    </div>`;
-  }
+  const renderMore = (container) => window.UDesk.renderShop(container);
 
   /* ---------- Dizayn qoralamasi ---------- */
 

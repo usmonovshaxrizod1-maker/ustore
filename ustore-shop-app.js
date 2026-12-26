@@ -6156,6 +6156,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
 
     function renderSettingsPage(container) {
+      if (window.UDesk) return window.UDesk.renderShop(container);
       const rows = [
         { icon:'store', title:tr("Do'kon ma'lumotlari",'Информация о магазине'), subtitle:tr('Nomi, manzil, xarita va aloqa ma’lumotlari','Название, адрес, карта и контакты'), onclick:'openShopInfoModal()' },
         { icon:'pause-circle', title:tr('Buyurtmalarni qabul qilish','Приём заказов'), subtitle:tr('Vaqtincha to‘xtatish va mijozga izoh','Пауза и комментарий для клиента'), status:ordersPaused?`<span data-off>${tr('To‘xtatilgan','Пауза')}</span>`:tr('Faol','Активно'), onclick:'openOrderPauseSettingsPage()' },
@@ -10265,6 +10266,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         container.innerHTML = window.UGlass ? `<div class="py-16 text-center text-sm text-gray-500">${window.UGlass.loader(tr("Buyurtmalar yuklanmoqda...", "Заказы загружаются..."))}</div>` : `<div class="py-16 text-center text-sm text-gray-500"><div class="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>${tr("Buyurtmalar yuklanmoqda...", "Заказы загружаются...")}</div>`;
         return;
       }
+      if (isAdminMode && isUserAnAdmin && window.UDesk) return window.UDesk.renderOrders(container);
       if (isAdminMode && isUserAnAdmin) {
         // ADMIN ORDERS VIEW
         const periodOrders = filterOrdersBySelectedDate(orders);
@@ -10450,6 +10452,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         container.innerHTML = `<div class="fc-empty-state"><i data-lucide="shield-alert" class="w-7 h-7"></i><p>${tr("Bu bo'lim sizning vazifangizga kirmaydi.",'Этот раздел не входит в ваши задачи.')}</p></div>`;
         return;
       }
+      if (window.UDesk?.renderStock(container)) return;
       const tabs = [
         { key: 'HOLAT', label: tr('Holat', 'Состояние'), icon: 'activity' },
         ...(hasPermission('stock.manage') ? [{ key: 'QOLDIQ', label: tr('Qoldiq', 'Остаток'), icon: 'package' }] : []),
@@ -15307,6 +15310,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       }
     }
     function renderMarketingHubPage(container) {
+      if (window.UDesk) return window.UDesk.renderMarketing(container);
       const items = [
         { key: 'featured', icon: 'folder-heart', tone: 'cyan', title: tr('Bosh sahifa kataloglari', 'Каталоги на главной'), onclick: 'openFeaturedCategoriesPage()', count: featuredCategories.length },
         { key: 'banners', icon: 'image', tone: 'blue', title: tr('Bannerlar', 'Баннеры'), onclick: 'openBannersPage()' },
