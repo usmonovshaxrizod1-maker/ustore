@@ -24,7 +24,7 @@ function block(src, startNeedle, endNeedle, limit = 4000) {
 // (toggle_featured / toggleProductFeatured).
 test('add_product (single manual add) creates new products unpinned (is_featured:false), not auto-featured', () => {
   const b = block(shopApi, 'case "add_product": {', 'case "get_excel_template_url":');
-  assert.match(b, /is_featured: false, sort_order: nextSortOrder,/);
+  assert.match(b, /is_featured: payload\.isFeatured === true, sort_order: nextSortOrder,/);
   assert.doesNotMatch(b, /is_featured: true/);
 });
 

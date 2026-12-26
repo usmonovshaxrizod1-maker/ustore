@@ -134,7 +134,7 @@ test('backend thumb_img ni qabul qiladi, tekshiradi va katalogda qaytaradi', () 
   const api = fs.readFileSync(path.join(__dirname, '..', 'supabase', 'functions', 'shop-api', 'index.ts'), 'utf8');
   // Xuddi asosiy rasm kabi tozalanadi (ixtiyoriy URL qabul qilinmaydi).
   assert.match(api, /thumb_img: normalizeProductImageUrl\(thumbImg\) \|\| null/);
-  assert.match(api, /dbUpdate\.thumb_img = normalizeProductImageUrl\(payload\.thumbImg\) \|\| null;/);
+  assert.match(api, /dbUpdate\.thumb_img = normalizeProductImageUrl\(nextThumb\) \|\| null;/);
   assert.match(api, /select\("id,sku,name,name_ru,price,old_price,stock,category_id,status,img,thumb_img,/,
     'katalog so\'rovi yangi ustunni ham olishi kerak');
   const appJs = fs.readFileSync(path.join(__dirname, '..', 'ustore-shop-app.js'), 'utf8');

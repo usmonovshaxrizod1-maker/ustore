@@ -111,7 +111,7 @@ test('server keeps old managed-image cleanup off the URL save response path and 
   assert.match(server, /async function cleanupManagedImageIfUnreferenced/);
   assert.match(server, /productStoragePathFromUrl\(url, supabaseUrl, shopId, "images"\)/);
   assert.match(server, /managedImageUrlStillReferenced\(db, shopId, url\)/);
-  assert.match(server, /EdgeRuntime\.waitUntil\(cleanupManagedImageIfUnreferenced\(db, shopId, current\.img, SUPABASE_URL, "old-product-image"\)\)/);
+  assert.match(server, /EdgeRuntime\.waitUntil\(Promise\.all\(Array\.from\(new Set\(droppedImages\)\)\.map\(\(url\) =>\s*cleanupManagedImageIfUnreferenced\(db, shopId, url, SUPABASE_URL, "old-product-image"\)/);
 });
 
 // NOTE: the old "migration NNN does X" tests that lived here (and at
@@ -1271,7 +1271,7 @@ test('v2.6 save latency: add/edit product and categories persist UZ immediately 
     assert.match(block, new RegExp(`EdgeRuntime\\.waitUntil\\(${helper}`));
   }
   const editStart = server.indexOf('case "edit_product_field"');
-  const edit = server.slice(editStart, editStart + 9000);
+  const edit = server.slice(editStart, editStart + 11000);
   assert.match(edit, /pendingProductTranslation/);
   assert.match(edit, /EdgeRuntime\.waitUntil\(translateProductInBackground/);
 });

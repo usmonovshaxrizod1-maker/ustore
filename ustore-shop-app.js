@@ -674,6 +674,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         // 041: kartochkalar uchun kichik nusxa. Eski mahsulotlarda null —
         // shunda kartochka avtomatik asosiy rasmga (img) qaytadi.
         thumbImg: r.thumb_img || null,
+        images: Array.isArray(r.images) ? r.images : [], attrs: r.attributes && typeof r.attributes === 'object' ? r.attributes : {},
         desc: r.description, descRu: r.description_ru || null,
         isFeatured: r.is_featured, isVisible: r.is_visible !== false, sortOrder: r.sort_order,
         sizes: legacySizes, variants,
@@ -4506,6 +4507,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       if (preserveSnapshot && lastRenderedUiKey === uiKeyBeforeRender) restoreShopRenderState(preserveSnapshot);
       if (typeof ShopVitrina !== 'undefined') ShopVitrina.afterRender();
       window.UAdmin?.sync();
+      window.UGoods?.sync();
       window.UPremium?.afterRender();
       applyShopMotion();
       if (authReady) {
@@ -8072,6 +8074,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     // 2. CATEGORIES TAB
     function renderCategories(container) {
+      if (window.UGoods && isAdminMode && isUserAnAdmin) return window.UGoods.render(container);
       warmCatalogBranch(adminCatParentId);
       const currentCat = categories.find(c => c.id === adminCatParentId);
       const subCats = categories.filter(c => c.parentId === adminCatParentId).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
@@ -20239,6 +20242,7 @@ if (activePopupModal === 'LOGO_CROP') {
     function addSelectedSizesToCart(productId) { addSizedItemsToCart(productId, selectedSizeQtys); selectedSizeQtys={}; }
 
     function openProductDetailModal(id) {
+      if (window.UGoods?.isOn()) return window.UGoods.openEditor(id);
       activePopupModal = null;
       selectedProductModal = products.find(p => p.id === id);
       selectedSizeQtys = {};
@@ -20271,6 +20275,7 @@ if (activePopupModal === 'LOGO_CROP') {
 
     function openEditFieldModal(prodId, fieldName) {
       if (!canManageProducts()) return;
+      if (window.UGoods) return window.UGoods.openEditor(prodId);
       selectedProductModal = products.find(p => p.id === prodId);
       editingFieldData = fieldName;
       initializeTempImageEditor((fieldName === 'img' && selectedProductModal) ? selectedProductModal.img : null);
@@ -20901,6 +20906,7 @@ if (activePopupModal === 'LOGO_CROP') {
 
     function openAddProductModal() {
       if (!canManageProducts()) return;
+      if (window.UGoods) return window.UGoods.openEditor(null);
       initializeTempImageEditor(null);
       resetProductFormDraft();
       variantBuilderRows = [];

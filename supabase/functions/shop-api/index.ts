@@ -142,6 +142,9 @@ async function managedImageUrlStillReferenced(db: any, shopId: string, rawUrl: s
     if (error) { console.error(`[image-ref:${table}.${column}]`, error); return true; }
     if ((data || []).length) return true;
   }
+  const { data: galleryRows, error: galleryError } = await db.from("products").select("id").eq("shop_id", shopId).contains("images", [rawUrl]).limit(1);
+  if (galleryError) { console.error("[image-ref:products.images]", galleryError); return true; }
+  if ((galleryRows || []).length) return true;
   for (const key of ["img", "colorImg"]) {
     const { data, error } = await db.from("products").select("id").eq("shop_id", shopId).contains("variants", [{ [key]: rawUrl }]).limit(1);
     if (error) { console.error(`[image-ref:products.variants.${key}]`, error); return true; }
@@ -171,6 +174,22 @@ function normalizeProductImageUrl(value: unknown): string | null {
     throw new Error("invalid_image_url");
   }
 }
+// Asosiy rasmdan tashqari yana ko'pi bilan 2 ta rasm (jami 3 ta).
+function cleanProductImages(value: unknown): string[] {
+  const urls = (Array.isArray(value) ? value : []).map((item) => normalizeProductImageUrl(item)).filter((item): item is string => !!item);
+  return Array.from(new Set(urls)).slice(0, 2);
+}
+// Xususiyatlar: { "Mato": "Paxta" }. Ko'pi bilan 24 ta, bo'shlari saqlanmaydi.
+function cleanProductAttributes(value: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  for (const [rawKey, rawValue] of Object.entries(value as Record<string, unknown>)) {
+    const key = nullableText(rawKey, 40), text = nullableText(rawValue, 120);
+    if (key && text && key !== "__proto__" && Object.keys(out).length < 24) out[key] = text;
+  }
+  return out;
+}
+const PRODUCT_BADGES = ["NEW", "TOP", "RECOMMENDED", "PROMO"];
 function categoryVisualKind(value: unknown): 'legacy' | 'image' {
   if (value === undefined || value === null) return 'legacy';
   if (value === 'legacy' || value === 'image') return value;
@@ -1507,7 +1526,7 @@ async function resolveShopContext(db: any, req: Request, body: any, masterKey: s
 
 async function publicWebCatalog(db: any, shopId: string, includeHidden = false) {
   const [prodRes, catRes] = await Promise.all([
-    db.from("products").select("id,sku,name,name_ru,price,old_price,stock,category_id,status,is_visible,img,thumb_img,description,description_ru,is_featured,sort_order,sizes,variants,badge,created_at,sold_count")
+    db.from("products").select("id,sku,name,name_ru,price,old_price,stock,category_id,status,is_visible,img,thumb_img,images,attributes,description,description_ru,is_featured,sort_order,sizes,variants,badge,created_at,sold_count")
       .eq("shop_id", shopId).neq("status", "DELETED").order("sort_order", { ascending: true }),
     db.from("categories").select("id,name,name_ru,parent_id,img,icon_id,icon_color,icon_type,icon_emoji,sort_order")
       .eq("shop_id", shopId).is("deleted_at", null).order("sort_order", { ascending: true }),
@@ -5032,7 +5051,7 @@ Deno.serve(async (req: Request) => {
       // jadvallarini to'g'ridan-to'g'ri o'qimaydi, shu action orqali oladi.
       case "get_catalog": {
         const [prodRes, catRes] = await Promise.all([
-          db.from("products").select("id,sku,name,name_ru,price,old_price,stock,category_id,status,img,thumb_img,description,description_ru,is_featured,is_visible,sort_order,sizes,variants,sold_count,created_at,import_batch_id,badge").eq("shop_id", shopId).neq("status", "DELETED").order("sort_order", { ascending: true }),
+          db.from("products").select("id,sku,name,name_ru,price,old_price,stock,category_id,status,img,thumb_img,images,attributes,description,description_ru,is_featured,is_visible,sort_order,sizes,variants,sold_count,created_at,import_batch_id,badge").eq("shop_id", shopId).neq("status", "DELETED").order("sort_order", { ascending: true }),
           db.from("categories").select("id,name,name_ru,parent_id,img,icon_id,icon_color,icon_type,icon_emoji,sort_order").eq("shop_id", shopId).is("deleted_at", null).order("sort_order", { ascending: true }),
         ]);
         if (prodRes.error) throw prodRes.error;
@@ -6251,7 +6270,9 @@ Deno.serve(async (req: Request) => {
             old_price: Number(oldPrice) > numericPrice ? Number(oldPrice) : null,
             stock: finalStock, description: finalDesc,
             description_ru: null, img: finalImg, thumb_img: normalizeProductImageUrl(thumbImg) || null, category_id: categoryId ?? null,
-            status: finalStock > 0 ? "ACTIVE" : "OUT_OF_STOCK", is_featured: false, sort_order: nextSortOrder,
+            status: finalStock > 0 ? "ACTIVE" : "OUT_OF_STOCK", is_featured: payload.isFeatured === true, sort_order: nextSortOrder,
+            is_visible: payload.isVisible !== false, badge: PRODUCT_BADGES.includes(String(payload.badge)) ? String(payload.badge) : null,
+            images: cleanProductImages(payload.images), attributes: cleanProductAttributes(payload.attrs),
             variants: variantsWithSku, sizes: legacySizesFromVariants(variantsWithSku || []),
             translation_status: "PENDING", translation_hash: null,
           };
@@ -6678,9 +6699,80 @@ Deno.serve(async (req: Request) => {
       case "bulk_add_products":
         return json({ error: "use_bulk_import_products" }, 400);
 
+      // "Ko'p tovarni birdan kiritish": matndan o'qilgan tovarlar. Katalog avval
+      // bulk_create_categories bilan ochiladi. Narxi yo'q tovar yashirin saqlanadi.
+      // productId berilgan qator yangi tovar emas, borini to'ldiradi (narx va qoldiqqa tegmaydi).
+      case "quick_save_products": {
+        await requirePermission('products.manage');
+        const rows: any[] = Array.isArray(payload.rows) ? payload.rows : [];
+        if (!rows.length || rows.length > 100) return json({ error: "invalid_rows" }, 400);
+        const categoryIds = Array.from(new Set(rows.map((r) => r?.categoryId).filter(Boolean).map(String)));
+        if (categoryIds.length) {
+          const { data: found, error } = await db.from("categories").select("id").eq("shop_id", shopId).is("deleted_at", null).in("id", categoryIds);
+          if (error) throw error;
+          if ((found || []).length !== categoryIds.length) return json({ error: "target_category_not_found" }, 400);
+        }
+        const fresh = rows.filter((r) => !r?.productId), known = rows.filter((r) => r?.productId);
+        for (const row of fresh) {
+          const price = Number(row?.price ?? 0), stock = Number(row?.stock ?? 0);
+          if (!nullableText(row?.name, 250) || !Number.isFinite(price) || price < 0 || !Number.isInteger(stock) || stock < 0) return json({ error: "invalid_product" }, 400);
+        }
+        const saved: any[] = [];
+        if (fresh.length) {
+          const productLimit = await getProductLimit(db, shopId);
+          if (productLimit !== null && await countActiveProducts(db, shopId) + fresh.length > productLimit) return json({ error: `product_limit_reached:${productLimit}` }, 400);
+          const prepared = fresh.map((row) => { const vars = cleanVariants(row.variants); validateVariantUniqueness(vars); return { row, vars }; });
+          const skus = await allocateGlobalSkus(db, shopId, prepared.reduce((n, x) => n + 1 + x.vars.length, 0));
+          const { data: maxRow } = await db.from("products").select("sort_order").eq("shop_id", shopId).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+          let nextSort = (maxRow?.sort_order || 0) + 1;
+          const dbRows = prepared.map(({ row, vars }) => {
+            const sku = skus.shift()!, price = Number(row.price ?? 0), name = nullableText(row.name, 250)!;
+            const withSku = vars.length ? vars.map((v) => ({ ...v, sku: skus.shift()! })) : null;
+            const stock = withSku ? withSku.reduce((s, v) => s + v.qty, 0) : Number(row.stock ?? 0);
+            return {
+              shop_id: shopId, sku, name, name_ru: null, price, old_price: Number(row.oldPrice) > price ? Number(row.oldPrice) : null,
+              stock, status: stock > 0 ? "ACTIVE" : "OUT_OF_STOCK", description: nullableText(row.desc, 5000) || name, description_ru: null,
+              img: null, category_id: row.categoryId ? String(row.categoryId) : null, is_featured: false, is_visible: price > 0,
+              sort_order: nextSort++, variants: withSku, sizes: legacySizesFromVariants(withSku || []),
+              images: [], attributes: cleanProductAttributes(row.attrs), translation_status: "PENDING",
+            };
+          });
+          const { data, error } = await db.from("products").insert(dbRows).select();
+          if (error) throw error;
+          saved.push(...(data || []));
+        }
+        for (const row of known) {
+          const update: Record<string, unknown> = {};
+          if (row.categoryId) update.category_id = String(row.categoryId);
+          if (nullableText(row.desc, 5000)) update.description = nullableText(row.desc, 5000);
+          if (row.attrs) update.attributes = cleanProductAttributes(row.attrs);
+          if (!Object.keys(update).length) continue;
+          if (update.description) { update.description_ru = null; update.translation_status = "PENDING"; update.translation_hash = null; }
+          const { data, error } = await db.from("products").update(update).eq("shop_id", shopId).eq("id", String(row.productId)).neq("status", "DELETED").select().maybeSingle();
+          if (error) throw error;
+          if (data) saved.push(data);
+        }
+        const translate = saved.filter((p) => p.translation_status === "PENDING");
+        EdgeRuntime.waitUntil((async () => {
+          for (const p of translate) await translateProductInBackground(db, shopId, String(p.id), p.name, p.description, await translationHashOf(p.name, p.description));
+        })().catch((e) => console.error("quick products translation error", e)));
+        auditLater("PRODUCTS_QUICK_SAVED", "product", null, { created: fresh.length, filled: known.length });
+        return json({ products: saved, count: saved.length });
+      }
+
+      // "update_product": bitta oynada hamma maydon birga saqlanadi ({ productId, patch }).
+      // "edit_product_field": eski, bittalab saqlash. Ikkalasi bitta tekshiruvdan o'tadi.
+      case "update_product":
       case "edit_product_field": {
         await requirePermission('products.manage');
-        const { productId, field, value, oldPrice, field2, value2, imageUpload, variantImageUploads } = payload;
+        const patch: Record<string, any> | null = action === "update_product" ? (payload.patch && typeof payload.patch === "object" ? payload.patch : {}) : null;
+        const { productId, field, value, field2, value2, imageUpload, variantImageUploads } = payload;
+        const oldPrice = patch ? patch.oldPrice : payload.oldPrice;
+        const nextThumb = patch ? patch.thumbImg : payload.thumbImg;
+        // Variantlar qoldiqdan oldin: variantlar olib tashlansa oddiy qoldiq yoziladi.
+        const PATCH_ORDER = ["name", "nameRu", "desc", "descRu", "categoryId", "badge", "img", "images", "attrs", "price", "variants", "stock", "isVisible", "isFeatured"];
+        const touched = patch ? PATCH_ORDER.filter((key) => patch[key] !== undefined && !(key === "price" && Array.isArray(patch.variants) && patch.variants.length)) : [field, field2].filter(Boolean);
+        if (patch && !touched.length) return json({ error: "invalid_product" }, 400);
         const { data: current, error: curErr } = await db.from("products").select("*").eq("shop_id", shopId).eq("id", productId).maybeSingle();
         if (curErr || !current) return json({ error: "product_not_found" }, 404);
         const dbUpdate: Record<string, unknown> = {};
@@ -6704,7 +6796,11 @@ Deno.serve(async (req: Request) => {
         // "img" field cleanup pattern further down).
         const removedVariantImageUrls: string[] = [];
         async function applyField(f: string, v: any) {
-          if (f === "name") dbUpdate.name = nullableText(v, 250);
+          if (f === "name") { dbUpdate.name = nullableText(v, 250); if (patch && !dbUpdate.name) throw new Error("invalid_product"); }
+          else if (f === "images") dbUpdate.images = cleanProductImages(v);
+          else if (f === "attrs") dbUpdate.attributes = cleanProductAttributes(v);
+          else if (f === "isVisible") dbUpdate.is_visible = v !== false;
+          else if (f === "isFeatured") dbUpdate.is_featured = v === true;
           else if (f === "nameRu") dbUpdate.name_ru = nullableText(v, 250);
           else if (f === "price") {
             const price = Number(v); if (!Number.isFinite(price) || price < 0) throw new Error("invalid_price");
@@ -6713,10 +6809,10 @@ Deno.serve(async (req: Request) => {
           } else if (f === "categoryId") {
             dbUpdate.category_id = v ? String(v) : null;
           } else if (f === "badge") {
-            const allowedBadges = ["NEW", "TOP", "RECOMMENDED", "PROMO"];
-            dbUpdate.badge = v && allowedBadges.includes(String(v)) ? String(v) : null;
+            dbUpdate.badge = v && PRODUCT_BADGES.includes(String(v)) ? String(v) : null;
           } else if (f === "stock") {
-            if (Array.isArray(current.variants) && current.variants.length) throw new Error("variant_stock_use_variants");
+            const variantsNow = dbUpdate.variants !== undefined ? dbUpdate.variants as any[] | null : current.variants;
+            if (Array.isArray(variantsNow) && variantsNow.length) throw new Error("variant_stock_use_variants");
             const n = Number.parseInt(String(v), 10); if (!Number.isInteger(n) || n < 0) throw new Error("invalid_stock");
             dbUpdate.stock = n; dbUpdate.status = n > 0 ? "ACTIVE" : "OUT_OF_STOCK";
           } else if (f === "desc") dbUpdate.description = nullableText(v, 5000) || "";
@@ -6730,7 +6826,7 @@ Deno.serve(async (req: Request) => {
             // yuklanmagan bo'lsa (masalan tashqi URL kiritilgan bo'lsa)
             // ataylab null qilinadi — shunda kartochka yangi asosiy rasmga
             // qaytadi, eskisiga emas.
-            dbUpdate.thumb_img = normalizeProductImageUrl(payload.thumbImg) || null;
+            dbUpdate.thumb_img = normalizeProductImageUrl(nextThumb) || null;
           }
           else if (f === "sizes" || f === "variants") {
             let rawVariants = f === "sizes" ? cleanVariants(null, v) : cleanVariants(v, null);
@@ -6794,10 +6890,13 @@ Deno.serve(async (req: Request) => {
         }
         let data: any;
         try {
-          await applyField(field, effectiveValue);
-          if (field2) await applyField(field2, value2);
+          if (patch) { for (const key of touched) await applyField(key, patch[key]); }
+          else {
+            await applyField(field, effectiveValue);
+            if (field2) await applyField(field2, value2);
+          }
           let pendingProductTranslation: { name: string; desc: string | null; hash: string } | null = null;
-          if (field === "name" || field === "desc" || field2 === "name" || field2 === "desc") {
+          if (touched.includes("name") || touched.includes("desc")) {
             const finalName = (dbUpdate.name !== undefined ? dbUpdate.name : current.name) as string;
             const finalDesc = (dbUpdate.description !== undefined ? dbUpdate.description : current.description) as string | null;
             const nextHash = await translationHashOf(finalName, finalDesc);
@@ -6816,8 +6915,13 @@ Deno.serve(async (req: Request) => {
           if (paths.length) await db.storage.from("images").remove(paths).catch(() => {});
           throw e;
         }
-        if ((field === "img" || field2 === "img") && current.img && current.img !== data.img) {
-          EdgeRuntime.waitUntil(cleanupManagedImageIfUnreferenced(db, shopId, current.img, SUPABASE_URL, "old-product-image"));
+        const droppedImages = [
+          ...(touched.includes("img") ? [current.img, current.thumb_img] : []),
+          ...(touched.includes("images") && Array.isArray(current.images) ? current.images : []),
+        ].filter((url) => url && ![data.img, data.thumb_img, ...(data.images || [])].includes(url));
+        if (droppedImages.length) {
+          EdgeRuntime.waitUntil(Promise.all(Array.from(new Set(droppedImages)).map((url) =>
+            cleanupManagedImageIfUnreferenced(db, shopId, url, SUPABASE_URL, "old-product-image"))).then(() => {}));
         }
         if (removedVariantImageUrls.length) {
           EdgeRuntime.waitUntil(Promise.all(removedVariantImageUrls.map((url) =>
@@ -6829,7 +6933,7 @@ Deno.serve(async (req: Request) => {
             shop_id: shopId, product_id: String(productId), old_price: priceChangeToLog.from, new_price: priceChangeToLog.to, changed_by: tgId,
           }).then(({ error }: any) => { if (error) console.error("price history log error", error); }));
         }
-        const stockFieldTouched = [field, field2].includes("stock") || [field, field2].includes("sizes") || [field, field2].includes("variants");
+        const stockFieldTouched = touched.includes("stock") || touched.includes("sizes") || touched.includes("variants");
         if (stockFieldTouched && Number(current.stock) !== Number(data.stock)) {
           EdgeRuntime.waitUntil(db.from("stock_movements").insert({
             shop_id: shopId, product_id: String(productId), prior_stock: Number(current.stock) || 0,
@@ -6839,7 +6943,7 @@ Deno.serve(async (req: Request) => {
         }
         if (stockFieldTouched) await triggerRestockTransitions(db, shopId, current, data, BOT_TOKEN);
         if (priceChangeToLog || stockFieldTouched) EdgeRuntime.waitUntil(validateAndPauseBundles(db, shopId, BOT_TOKEN, [String(productId)]).catch((e: any) => console.error("[BUNDLE_AUTO_PAUSE_FAILED]", e)));
-        auditLater("PRODUCT_UPDATED", "product", productId, { field, field2: field2 || null });
+        auditLater("PRODUCT_UPDATED", "product", productId, patch ? { fields: touched } : { field, field2: field2 || null });
         return json({ product: data });
       }
 
@@ -6894,7 +6998,7 @@ Deno.serve(async (req: Request) => {
           shop_id: shopId, sku: baseSku, name: `${original.name} — nusxa`, name_ru: original.name_ru ? `${original.name_ru} — копия` : null,
           price: original.price, old_price: original.old_price, stock: Number(original.stock) || 0,
           description: original.description, description_ru: original.description_ru,
-          img: duplicatedImg, category_id: original.category_id,
+          img: duplicatedImg, category_id: original.category_id, images: original.images || [], attributes: original.attributes || {},
           status: Number(original.stock) > 0 ? "ACTIVE" : "OUT_OF_STOCK", is_featured: false, sort_order: (maxRow?.sort_order || 0) + 1,
           variants: newVariants, sizes: legacySizesFromVariants(newVariants || []),
         };

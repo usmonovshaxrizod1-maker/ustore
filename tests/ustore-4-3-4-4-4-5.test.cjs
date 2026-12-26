@@ -60,8 +60,8 @@ test('the "Chegirmali" filter only shows products with a real active discount (o
 test('a product can carry at most ONE badge (server whitelists exactly 4 values or null) — never an accumulating array, matching the "don\'t clutter the card" requirement', () => {
   const start = shopApi.indexOf('else if (f === "badge")');
   const block = shopApi.slice(start, start + 250);
-  assert.match(block, /const allowedBadges = \["NEW", "TOP", "RECOMMENDED", "PROMO"\];/);
-  assert.match(block, /dbUpdate\.badge = v && allowedBadges\.includes\(String\(v\)\) \? String\(v\) : null;/);
+  assert.match(shopApi, /const PRODUCT_BADGES = \["NEW", "TOP", "RECOMMENDED", "PROMO"\];/);
+  assert.match(block, /dbUpdate\.badge = v && PRODUCT_BADGES\.includes\(String\(v\)\) \? String\(v\) : null;/);
   assert.doesNotMatch(shopApi, /badges:\s*\[/, 'must never model this as a badges array');
 });
 
