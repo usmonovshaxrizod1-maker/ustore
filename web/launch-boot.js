@@ -23,11 +23,15 @@
 
   // Nothing in a shop can load before its address is resolved: ask right away,
   // while the app's own files are still downloading. tenant.js uses this once.
+  const functionUrl = (name) => {
+    const { SUPABASE_URL, SUPABASE_REGION } = globalThis.APP_CONFIG;
+    const url = new URL(`/functions/v1/${name}`, SUPABASE_URL);
+    if (SUPABASE_REGION) url.searchParams.set('forceFunctionRegion', SUPABASE_REGION);
+    return url;
+  };
   if (isShop) {
     try {
-      const { SUPABASE_URL, SUPABASE_REGION } = globalThis.APP_CONFIG;
-      const endpoint = new URL('/functions/v1/shop-api', SUPABASE_URL);
-      if (SUPABASE_REGION) endpoint.searchParams.set('forceFunctionRegion', SUPABASE_REGION);
+      const endpoint = functionUrl('shop-api');
       if (endpoint.protocol === 'https:') globalThis.__USTORE_TENANT_REQUEST__ = {
         hostname: host, at: Date.now(),
         response: globalThis.fetch(endpoint.href, {
@@ -36,6 +40,10 @@
         }).catch(() => null),
       };
     } catch (_) {}
+  } else if (isCentral && /^\/platform\/(?!login)/.test(globalThis.location?.pathname || '')) {
+    // An unused server function falls asleep and needs seconds to wake: do that
+    // while the sign-in check is still running. OPTIONS reads and changes nothing.
+    try { globalThis.fetch(functionUrl('platform-api').href, { method: 'OPTIONS', credentials: 'omit' }).catch(() => {}); } catch (_) {}
   }
 
   try { document.documentElement.dataset.ustoreHost = isShop ? 'shop' : 'platform'; } catch (_) {}

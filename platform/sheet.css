@@ -65,7 +65,7 @@ html :is(#app, body) :is(.st-shop, .st-plan, .st-act, .st-task, .plat-shop-nav-r
   border-color: #fff; box-shadow: 0 18px 30px -6px rgba(40,48,68,.26), 0 0 0 1px rgba(31,92,230,.2), inset 0 1.5px 0 #fff;
 }
 /* Sozlamalar va profil qatorlari */
-html :is(#app, body) :is(.plat-admin-settings-list > button, .st-logins > button) { border: 1px solid var(--sh-edge); background: var(--sh-panel); box-shadow: var(--sh-lift); -webkit-backdrop-filter: var(--sh-frost); backdrop-filter: var(--sh-frost); }
+html :is(#app, body) :is(.plat-admin-settings-list > button, .plat-admin-settings-list.st-grid > button, .st-logins > button, .plat-my-requests-home-link) { border: 1px solid var(--sh-edge); background: var(--sh-panel); box-shadow: var(--sh-lift); -webkit-backdrop-filter: var(--sh-frost); backdrop-filter: var(--sh-frost); }
 html :is(#app, body) .st-links > button { border: 1px solid rgba(255,255,255,.94); background: var(--sh-btn); box-shadow: var(--sh-btn-shadow); border-radius: 99px; }
 html :is(#app, body) .st-shop-new { background: var(--sh-pane); border: 2px dashed rgba(31,92,230,.34); }
 /* Karta ichidagi kichik bo'laklar */
@@ -97,6 +97,10 @@ html :is(#app, body) :is(input:not([type="checkbox"]):not([type="radio"]):not([t
   box-shadow: 0 0 0 1px rgba(60,70,95,.13), inset 0 1px 3px rgba(40,48,68,.11);
 }
 html :is(#app, body) :is(input, textarea, select):focus { box-shadow: 0 0 0 3px rgba(31,92,230,.28), inset 0 1px 3px rgba(40,48,68,.11); }
+
+html :is(#app, body) label.plat-admin-search { background: rgba(255,255,255,.6); border: 1px solid var(--sh-edge); box-shadow: 0 0 0 1px rgba(60,70,95,.13), inset 0 1px 3px rgba(40,48,68,.11); }
+html :is(#app, body) label.plat-admin-search input { background: none !important; border: 0 !important; box-shadow: none !important; }
+html :is(#app, body) .plat-admin-request-card > .plat-admin-request-mid { background: var(--sh-pane); }
 
 /* ---------- Menyu va sarlavha ---------- */
 html :is(#app, body) :is(.plat-header, .plat-page-header), html body.plat-admin-mode .plat-header {
