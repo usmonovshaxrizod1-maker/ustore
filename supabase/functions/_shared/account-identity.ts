@@ -49,3 +49,16 @@ export async function ensureTelegramAccount(db: any, telegramUserId: string, dis
   await linkTelegramRecords(db, subject, id);
   return id;
 }
+
+// Google bilan kirgan, Telegrami hali yo'q odam ham ishlay oladi: unga ichki raqam beriladi.
+// Telegram ulanganda baza hamma yozuvni haqiqiy raqamga ko'chiradi (ustore_move_person).
+export const LOCAL_PERSON_FROM = 800000000000000;
+export const LOCAL_BOT_FROM = 900000000000000;
+export const isLocalId = (id: unknown) => Number(id) >= LOCAL_PERSON_FROM;
+
+export async function localPersonId(db: any, accountId: string): Promise<string> {
+  const { data, error } = await db.rpc("ustore_local_person", { p_account: accountId });
+  if (error) throw error;
+  if (!isLocalId(data)) throw new Error("local_person_failed");
+  return String(data);
+}

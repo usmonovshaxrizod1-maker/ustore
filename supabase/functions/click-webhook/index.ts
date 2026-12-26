@@ -29,6 +29,57 @@ function clickReply(error: number, error_note: string, extra: Record<string, unk
   return json({ error, error_note, ...extra });
 }
 
+declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
+
+async function platformPayment(db: any, server: { url: string; key: string }, f: any) {
+  const serviceId = String(Deno.env.get("USTORE_CLICK_SERVICE_ID") || "").trim(), secret = String(Deno.env.get("USTORE_CLICK_SECRET_KEY") || "").trim();
+  if (!serviceId || !secret || f.serviceId !== serviceId) return clickReply(-8, "Error in request from click");
+  const fields = { clickTransId: f.clickTransId, serviceId, merchantTransId: f.merchantTransId, amount: f.amountStr, action: f.action, signTime: f.signTime };
+  const sign = f.action === "0" ? computeClickPrepareSign(secret, fields) : computeClickCompleteSign(secret, { ...fields, merchantPrepareId: f.merchantPrepareIdIn });
+  if (sign.toLowerCase() !== f.signString.toLowerCase()) return clickReply(-1, "SIGN CHECK FAILED!");
+  const requestId = f.merchantTransId.slice(4), amount = Number(f.amountStr);
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) return clickReply(-5, "User does not exist");
+  const { data: payment } = await db.from("platform_payments").select("id,request_id,amount,state")
+    .eq("provider", "CLICK").eq("external_id", f.clickTransId).maybeSingle();
+  if (payment && (String(payment.request_id) !== requestId || Math.abs(Number(payment.amount) - amount) > 0.01)) return clickReply(-6, "Transaction does not exist");
+  const answer = (extra: Record<string, unknown>) => clickReply(0, "Success", { click_trans_id: f.clickTransId, merchant_trans_id: f.merchantTransId, ...extra });
+
+  if (f.action === "0") {
+    if (payment?.state === "CANCELLED") return clickReply(-9, "Transaction cancelled");
+    if (payment?.state === "CONFIRMED") return clickReply(-4, "Already paid");
+    if (payment) return answer({ merchant_prepare_id: payment.id });
+    const { data: request } = await db.from("subscription_requests")
+      .select("id,status,payment_claimed_at,total_price_snapshot,tariff_price_snapshot").eq("id", requestId).maybeSingle();
+    if (!request || request.status !== "NEW") return clickReply(-5, "User does not exist");
+    if (request.payment_claimed_at) return clickReply(-4, "Already paid");
+    if (!Number.isFinite(amount) || Math.abs(amount - Number(request.total_price_snapshot ?? request.tariff_price_snapshot)) > 0.01) return clickReply(-2, "Incorrect parameter amount");
+    const { data: created, error } = await db.from("platform_payments").insert({ request_id: requestId, external_id: f.clickTransId, amount }).select("id").single();
+    if (error || !created) return clickReply(-8, "Error in request from click");
+    // To'lov yakunlanguncha bir soatlik qoralama tozalagich arizani o'chirib yubormasin.
+    await db.from("subscription_requests").update({ payment_deadline_at: new Date(Date.now() + 24 * 3600 * 1000).toISOString() }).eq("id", requestId);
+    return answer({ merchant_prepare_id: created.id });
+  }
+
+  if (!payment || String(payment.id) !== f.merchantPrepareIdIn) return clickReply(-6, "Transaction does not exist");
+  if (payment.state === "CANCELLED") return clickReply(-9, "Transaction cancelled");
+  if (payment.state === "CONFIRMED") return clickReply(-4, "Already paid");
+  if (f.incomingError < 0) {
+    await db.from("platform_payments").update({ state: "CANCELLED" }).eq("id", payment.id).eq("state", "PREPARED");
+    return clickReply(-9, "Transaction cancelled");
+  }
+  const paidAt = new Date().toISOString();
+  const { data: done, error } = await db.from("platform_payments").update({ state: "CONFIRMED", confirmed_at: paidAt }).eq("id", payment.id).eq("state", "PREPARED").select("id");
+  if (error || !done?.length) return clickReply(-8, "Error in request from click");
+  await db.from("subscription_requests").update({ payment_claimed_at: paidAt, payment_method: "CLICK" }).eq("id", requestId).is("payment_claimed_at", null);
+  // Pul yozildi. Do'kon ochish orqada ketadi; uzilib qolsa ariza adminda "to'langan" bo'lib turadi.
+  EdgeRuntime.waitUntil(fetch(`${server.url}/functions/v1/platform-api`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-ustore-internal": server.key, authorization: `Bearer ${server.key}` },
+    body: JSON.stringify({ action: "platform_payment_done", payload: { requestId } }),
+  }).then(async (r) => { if (!r.ok) console.error("[PLATFORM_PAYMENT_OPEN_FAILED]", { requestId, body: await r.text() }); })
+    .catch((e) => console.error("[PLATFORM_PAYMENT_OPEN_FAILED]", { requestId, message: e?.message || e })));
+  return answer({ merchant_confirm_id: payment.id });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return clickReply(-8, "Error in request from click");
@@ -59,6 +110,13 @@ Deno.serve(async (req: Request) => {
   const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const BOT_TOKEN_MASTER_KEY = Deno.env.get("USTORE_BOT_TOKEN_MASTER_KEY")!;
   const db = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+
+  // UStorE'ning o'z obunasi uchun to'lov: do'konlarning ulanishlariga aralashmaydi.
+  if (merchantTransId.startsWith("UST-")) {
+    return await platformPayment(db, { url: SUPABASE_URL, key: SERVICE_ROLE_KEY }, {
+      clickTransId, serviceId, merchantTransId, amountStr, action, incomingError, signTime, signString, merchantPrepareIdIn,
+    });
+  }
 
   const { data: conn } = await db.from("click_connections")
     .select("shop_id,secret_key_ciphertext,secret_key_iv")

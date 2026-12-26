@@ -4,7 +4,7 @@ import {
   beginGoogleLogin,
   exchangeGoogleLogin,
   googleIdentityStatus,
-  hasTelegramIdentity,
+  
   isGoogleClientId,
   issueGoogleLinkTicket,
   linkGoogleIdentity,
@@ -239,9 +239,6 @@ Deno.serve(async (req: Request) => {
       if (!origin || origin !== centralAuthOrigin()) return respond({ error: { code: "FORBIDDEN", message: "Central auth origin required", retryable: false } }, 403);
       const session = await resolveSession(db, bearer(req), false);
       if (!session) return respond({ error: { code: "SESSION_EXPIRED", message: "Session expired", retryable: false } }, 401);
-      // Shop customers are keyed by Telegram ID, so a Google-only account adds Telegram first.
-      if (!(await hasTelegramIdentity(db, session.accountId)))
-        return respond({ error: { code: "FORBIDDEN", message: "TELEGRAM_REQUIRED", retryable: false } }, 403);
       const result = await authorizeOriginAuthHandoff(db, { state: String(payload.state || ""), accountId: session.accountId, sessionId: session.sessionId });
       if (!result.ok) {
         const mapped = originHandoffError(result.result);

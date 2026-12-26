@@ -187,6 +187,8 @@ html :is(#app, body) .buy-receipt { justify-self: center; display: inline-flex; 
 .buy-receipt small { color: #67728c; font-weight: 500; }
 .buy-terms { margin: -6px 0 0; text-align: center; font-size: .84rem; color: #525f7a; }
 .buy-terms a { color: #1f5ce6; }
+.pay-wait { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 12px; border-radius: 50%; background: #e9f0ff; color: #1f5ce6; }
+.plat-shop-status-row b { font-weight: 800; }
 .buy-service { display: grid; gap: 14px; }
 .buy-service h2 { margin: 0; font-size: 1.2rem; }
 .buy-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -199,3 +201,5 @@ html :is(#app, body) .buy .st-name-field input[type="number"] { min-height: 52px
 html :is(#app, body) .buy .plat-domain-input-wrap { display: flex; align-items: center; gap: 6px; }
 html :is(#app, body) .buy .plat-domain-input-wrap input { flex: 1; min-width: 0; }
 html :is(#app, body) .buy .plat-domain-suffix, html :is(#app, body) .buy .plat-domain-del-btn { position: static; transform: none; flex: none; }
+.plat-shop-created-user + .plat-link-primary { margin-bottom: 14px; }
+body.plat-admin-mode #app .plat-content { background: transparent; }

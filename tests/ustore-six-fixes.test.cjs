@@ -29,9 +29,9 @@ test('SIX-1 provisioning verifies the bot then applies requested name, bio/descr
   assert.match(sync, /profile\.jpg/);
   assert.doesNotMatch(sync, /setMyUsername|changeUsername|setUsername/i);
 
-  const provision = block(platformApi, 'case "platform_provision_shop_from_request"', 'case "platform_connect_bot"', 26000);
+  const provision = block(platformApi, 'case "platform_provision_shop_from_request"', 'case "platform_connect_bot"', 30000);
   assert.match(provision, /telegramApi\(botToken, "getMe", \{\}\)/);
-  assert.match(provision, /syncRequestedBotProfile\(db, botToken, reqRow, shopId\)/);
+  assert.match(provision, /syncRequestedBotProfile\(db, botToken, reqRow, opened\.shopId\)/);
   assert.match(platform, /Ulanish va sozlash/);
 });
 

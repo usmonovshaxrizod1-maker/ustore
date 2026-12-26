@@ -7396,6 +7396,19 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       renderAdminCommandCenterOverlay();
     }
 
+    // Obuna 3 kundan kam qolganda yoki muddat o'tganda do'kon egasi bosh ekranda ko'radi.
+    function subscriptionDueHtml(left) {
+      if (left === null || left === undefined || left > 3) return '';
+      const grace = Math.max(0, 7 + left);
+      const text = left > 0 ? tr(`Obuna ${left} kundan keyin tugaydi.`, `Подписка закончится через ${left} дн.`)
+        : grace > 0 ? tr(`Do‘kon yana ${grace} kun ishlaydi. Bu kunlar yangi muddatdan olinadi.`, `Магазин проработает ещё ${grace} дн. Эти дни вычтутся из нового срока.`)
+        : tr('Do‘kon bugun muzlatiladi.', 'Сегодня магазин будет заморожен.');
+      return `<div class="ud-due ${left > 0 ? '' : 'is-late'}"><i data-lucide="calendar-clock" class="w-5 h-5"></i><span><b>${left > 0 ? tr('Obunani uzaytiring', 'Продлите подписку') : tr('To‘lov vaqti keldi', 'Пора оплатить')}</b>${text}</span><button type="button" onclick="openSubscriptionPayment()">${tr('To‘lash', 'Оплатить')}</button></div>`;
+    }
+    function openSubscriptionPayment() {
+      const url = 'https://ustr.uz/platform/app';
+      if (tg?.openLink && tg.initData) tg.openLink(url); else window.open(url, '_blank', 'noopener');
+    }
     function renderAdminCommandCenterOverlay() {
       let root = document.getElementById('fc-admin-command-center-root');
       const inline = !!root?.classList.contains('uc-dash-inline');
@@ -7420,6 +7433,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const orderBuckets = d?.orders || {};
       const loading = !d;
       const udStyle = dashboardStyle();
+      const dueHtml = subscriptionDueHtml(d?.subscriptionDaysLeft);
       const udBody = udStyle === 'klassik' ? '' : window.UDashboards.render(udStyle, {
         tr, money, loading, salesToday, ordersToday, avgOrder,
         newCustomers: Number(d?.customers?.new30d || 0),
@@ -7427,7 +7441,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         repeat: Number(d?.customers?.repeat || 0),
         week: Number(d?.sales?.week || 0),
         series: ordersLoaded ? adminSevenDaySalesSeries() : (hasPermission('orders.view') ? null : []),
-        errorHtml: adminCommandCenterError ? `<div class="fc-command-inline-error"><i data-lucide="wifi-off" class="w-4 h-4"></i><span>${escapeHtml(adminCommandCenterError)}</span><button onclick="loadAdminCommandCenterData(true)">${tr('Qayta urinish','Повторить')}</button></div>` : '',
+        errorHtml: dueHtml + (adminCommandCenterError ? `<div class="fc-command-inline-error"><i data-lucide="wifi-off" class="w-4 h-4"></i><span>${escapeHtml(adminCommandCenterError)}</span><button onclick="loadAdminCommandCenterData(true)">${tr('Qayta urinish','Повторить')}</button></div>` : ''),
         setup: adminOnboardingSteps().map(step => ({ title:step.title, done:step.done, onclick:`adminOnboardingAction('${step.action}')` })),
         actions: actionCards.map(card => ({ count:Number(c[card.key]||0), label:card.label, icon:card.icon, onclick:`adminCommandCenterAction('${card.action}')` })),
         buckets: orderBuckets,
@@ -7446,6 +7460,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const nextMarkup = `<div class="fc-command-backdrop" onclick="if(event.target===this) closeAdminCommandCenter()"><section class="fc-command-panel" role="dialog" aria-modal="true" aria-label="${tr('Boshqaruv markazi','Центр управления')}" data-ud="${udStyle}" onclick="event.stopPropagation()">
         <header class="fc-command-header"><div><span class="fc-command-shop">${escapeHtml(shopDisplayName())}</span><span class="fc-command-kicker">${tr('Boshqaruv markazi','Центр управления')}</span></div>${window.UDashboards ? window.UDashboards.picker(udStyle, uiLang, tr) : ''}<div class="fc-command-view-actions"><button type="button" onclick="adminCommandCenterOpenAdminPanel()" class="fc-command-view-btn is-admin" title="${tr('Admin sifatida ko‘rish','Открыть как администратор')}"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>${tr('Admin sifatida','Как админ')}</span></button><button type="button" onclick="adminCommandCenterOpenStorefront()" class="fc-command-view-btn is-store" title="${tr('User sifatida ko‘rish','Открыть как пользователь')}"><i data-lucide="store" class="w-4 h-4"></i><span>${tr('User sifatida','Как пользователь')}</span></button></div></header>
         <div class="fc-command-scroll">${udBody || `
+          ${dueHtml}
           <div class="fc-command-intro"><h2>${tr('Xayrli kun','Добрый день')} ${ICON_SPARKLES}</h2><p>${tr("Bugungi do'kon holati va e'tiboringizni talab qiladigan ishlar.",'Состояние магазина и задачи, требующие вашего внимания сегодня.')}</p></div>
           ${adminCommandCenterError ? `<div class="fc-command-inline-error"><i data-lucide="wifi-off" class="w-4 h-4"></i><span>${escapeHtml(adminCommandCenterError)}</span><button onclick="loadAdminCommandCenterData(true)">${tr('Qayta urinish','Повторить')}</button></div>`:''}
           ${renderAdminOnboardingHtml()}

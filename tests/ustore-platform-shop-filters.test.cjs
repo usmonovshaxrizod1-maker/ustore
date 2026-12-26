@@ -29,7 +29,7 @@ function fixture(shops) {
     const statusIcon = () => '';
     ${declaration('myShopStatusFilter', true)}
     ${declaration('myShopStatusFilters', true)}
-    ${['getFilteredMyShops', 'renderMyShopStatusFilters', 'renderFilteredShopsEmpty', 'setMyShopStatusFilter', 'shopAvatarHtml', 'shopAvatarClass', 'renderShopCard', 'renderMyShopsTab', 'renderLandingHero'].map(n => declaration(n)).join('\n')}
+    ${['getFilteredMyShops', 'renderMyShopStatusFilters', 'renderFilteredShopsEmpty', 'setMyShopStatusFilter', 'shopAvatarHtml', 'shopAvatarClass', 'shopOpenUrl', 'graceLeft', 'graceNoticeHtml', 'renderShopCard', 'renderMyShopsTab', 'renderLandingHero'].map(n => declaration(n)).join('\n')}
   `, context);
   return { context, run: code => vm.runInContext(code, context) };
 }

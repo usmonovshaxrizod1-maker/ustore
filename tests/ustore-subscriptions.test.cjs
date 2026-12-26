@@ -386,7 +386,7 @@ test('awaitingProvisioning/shopCreated are DERIVED fields (never a stored status
 
   const block = actionBlock('platform_list_subscription_requests');
   assert.match(block, /\.select\(SUBSCRIPTION_REQUEST_SELECT\)/);
-  assert.match(block, /requests: \(data \|\| \[\]\)\.map\(mapSubscriptionRequest\)/);
+  assert.match(block, /requests: await withShopState\(db, \(data \|\| \[\]\)\.map\(mapSubscriptionRequest\)\)/);
 });
 
 // 2026-08-27, billing_period-band: UPGRADE endi so'rovning o'z
@@ -395,22 +395,16 @@ test('awaitingProvisioning/shopCreated are DERIVED fields (never a stored status
 // alohida xabar bilan farqlaydi — asosiy idempotentlik/branching
 // invariantlari o'zgarishsiz.
 test('platform_approve_subscription_request is idempotent (refuses to re-process a request that is not currently NEW — an UPGRADE approval has a real side effect that must never double-fire) and branches correctly: UPGRADE applies the tariff immediately via applyTariffToShop using the request\'s own duration_days/billing_period, NEW_SHOP does not touch shop_settings at all and just tells the customer to wait', () => {
-  const block = actionBlock('platform_approve_subscription_request');
-  assert.match(block, /if \(reqRow\.status !== "NEW"\) return json\(\{ error: "request_not_pending" \}, 409\);/);
-  assert.match(block, /if \(reqRow\.kind === "UPGRADE"\) \{/);
-  assert.match(block, /const durationDays = Number\(reqRow\.duration_days \|\| 30\);/);
-  // 2026-08-28, 054-migratsiya: qiymat-asosli proratsiya — endi haqiqiy
-  // to'langan summa (tariff_price_snapshot) va billing_period ham
-  // applyTariffToShop'ga uzatiladi (jonli tarif narxiga emas, shu bilan
-  // keyingi CHANGE'lar aynan shu to'lov asosida to'g'ri hisoblanadi).
-  assert.match(block, /await applyTariffToShop\(db, reqRow\.shop_id, reqRow\.tariff_id, \{\s*\n\s*durationDays, billingPeriod: reqRow\.billing_period, paidAmount: Number\(reqRow\.tariff_price_snapshot\), isExtend, allowFirstBonus: true,\s*\n\s*\}\);/);
-  assert.match(block, /reqRow\.upgrade_action === "EXTEND"/, 'EXTEND and CHANGE must get distinct customer-facing messages');
-  // 2026-08-28, 058-migratsiya (application/payment provisioning): NEW_SHOP
-  // tasdiqlangach endi "24 soat ichida ulanadi" degan noaniq va'da o'rniga
-  // aniq "Do'kon qo'shish" bosqichi ochiladi (renderRequestProvisioningBody,
-  // platform_provision_shop_from_request) — admin ariza ma'lumotlaridan
-  // (nomi/egasi/tarif) darhol, real vaqtda do'konni yaratadi.
-  assert.match(block, /"✅ To'lovingiz tasdiqlandi\. Yangi do'konni yaratish bosqichi ochildi\."/, 'NEW_SHOP approval must point at the new explicit provisioning stage, not a vague 24h promise');
+  assert.match(actionBlock('platform_approve_subscription_request'), /requirePlatformSuperAdmin\(\);\s*const result = await approvePaidRequest\(/);
+  const start = platformApi.indexOf('async function approvePaidRequest('), block = platformApi.slice(start, platformApi.indexOf('\n}\n', start));
+  assert.match(block, /if \(reqRow\.status !== "NEW"\) return \{ error: "request_not_pending", status: 409 \};/);
+  assert.match(block, /if \(!reqRow\.payment_claimed_at\) return \{ error: "payment_not_claimed", status: 409 \};/);
+  assert.match(block, /\.eq\("id", requestId\)\.eq\("status", "NEW"\)\.select\("id"\)/, 'two clicks at once must not apply the tariff twice');
+  assert.match(block, /if \(reqRow\.kind !== "UPGRADE"\) return await openShopForRequest\(/, 'a new shop opens right after approval');
+  assert.match(block, /durationDays: Number\(reqRow\.duration_days \|\| 30\)/);
+  assert.match(block, /paidAmount: Number\(reqRow\.tariff_price_snapshot\), isExtend, allowFirstBonus: true/);
+  assert.match(block, /reqRow\.upgrade_action === "EXTEND"/);
+  assert.match(block, /ustore_reactivate_shop/, 'a shop frozen for non-payment reopens once paid');
 });
 
 test('platform_reject_subscription_request requires a reason (mirrors shop-level reject_payment_receipt exactly) and never touches shop_settings/product_limit for either kind', () => {
@@ -751,7 +745,7 @@ test('platform_admin_list_notification_templates/platform_update_notification_te
   assert.match(actionBlock('platform_admin_list_notification_templates'), /requirePlatformSuperAdmin\(\);/);
   const updateBlock = actionBlock('platform_update_notification_template');
   assert.match(updateBlock, /requirePlatformSuperAdmin\(\);/);
-  assert.match(updateBlock, /const validTypes = \["EXPIRY_7D", "EXPIRY_3D", "EXPIRY_1D", "FROZEN", "GRACE_7D", "GRACE_1D", "VISITOR_1D", "VISITOR_3D", "VISITOR_7D", "REACTIVATED", "TERMINATED"\];/);
+  assert.match(updateBlock, /const validTypes = \["EXPIRY_7D", "EXPIRY_3D", "EXPIRY_1D", "OVERDUE", "FROZEN", "GRACE_30D", "GRACE_7D", "GRACE_1D", "VISITOR_1D", "VISITOR_3D", "VISITOR_7D", "REACTIVATED", "TERMINATED"\];/);
   assert.match(updateBlock, /if \(!validTypes\.includes\(type\)\) return json\(\{ error: "invalid_template_type" \}, 400\);/);
   assert.ok(updateBlock.includes('if (imageUrlRaw && !/^https:\\/\\//i.test(imageUrlRaw)) return json({ error: "invalid_image_url" }, 400);'), 'notification image URL must be HTTPS-only');
   assert.match(updateBlock, /if \(payload\.imageUpload\) \{/);
@@ -793,9 +787,10 @@ test('the admin gets a "Telegram bildirishnomalari" CRUD section (edit body/imag
 test('paying states the Terms/Privacy consent next to the button (no checkbox) and always sends it to the server', () => {
   const pay = platformApp.slice(platformApp.indexOf('function renderPaymentBody()'), platformApp.indexOf('function selectCardPayment()'));
   assert.match(pay, /To‘ladim/);
-  assert.match(pay, /buy-terms[\s\S]*openTermsPage\('PAYMENT'\)[\s\S]*openPrivacyPage\('PAYMENT'\)[\s\S]*rozisiz/);
+  assert.match(platformApp, /function payTermsHtml\(\)[\s\S]{0,40}buy-terms[\s\S]*openTermsPage\('PAYMENT'\)[\s\S]*openPrivacyPage\('PAYMENT'\)[\s\S]*rozisiz/);
   assert.doesNotMatch(platformApp, /plat-consent-checkbox/);
-  const submitStart = platformApp.indexOf('async function submitSubscriptionRequest');
+  const submitStart = platformApp.indexOf('async function sendSubscriptionRequest');
+  assert.match(pay, /autoClick && !selectedPaymentMethodType \? payTermsHtml\(\)/, 'a one-tap payment shows the terms before the tap');
   assert.match(platformApp.slice(submitStart, platformApp.indexOf('\n  }', submitStart)), /consentAccepted: true,/, 'the server re-validates the flag');
 });
 
@@ -997,7 +992,7 @@ test('Telegram notification copy matches spec section 25 verbatim for the key me
   // vague "24 soat ichida ulanadi" promise was replaced by an explicit
   // provisioning stage (see the platform_approve_subscription_request test
   // above) — this is the real current NEW_SHOP-approval customer message.
-  assert.match(platformApi, /"✅ To'lovingiz tasdiqlandi\. Yangi do'konni yaratish bosqichi ochildi\."/);
+  assert.match(platformApi, /do'koni ochildi!\\nSayt: https:/, 'NEW_SHOP approval opens the shop at once and sends its address');
 
   // manual freeze no longer builds its own message text — it delegates to
   // the shared template engine (see the dedicated platform_freeze_shop test
@@ -1119,7 +1114,7 @@ test('platform_list_subscription_requests now also selects and returns payment_c
   assert.match(platformApi, /paymentClaimedAt: r\.payment_claimed_at \|\| null,/);
   const block = actionBlock('platform_list_subscription_requests');
   assert.match(block, /\.select\(SUBSCRIPTION_REQUEST_SELECT\)/);
-  assert.match(block, /requests: \(data \|\| \[\]\)\.map\(mapSubscriptionRequest\)/);
+  assert.match(block, /requests: await withShopState\(db, \(data \|\| \[\]\)\.map\(mapSubscriptionRequest\)\)/);
 });
 
 test('submitSubscriptionRequest() frontend no longer alert-blocks on a missing receiptFile, and the payment page submit button is no longer disabled by receipt absence — only consent/card/in-flight still gate it', () => {
@@ -1568,7 +1563,9 @@ test('the requests search box filters client-side (no new backend call) over req
 test('one tap on a payment method opens it: no warning window, and the admin-entered URL never lands inside inline JS', () => {
   assert.doesNotMatch(platformApp, /ExternalPaymentWarning|externalPaymentWarningChecked|Chekni saqlab turing/);
   const start = platformApp.indexOf('async function openExternalPaymentDirect(methodId)');
-  const body = platformApp.slice(start, platformApp.indexOf('\n  }', start) + 4);
+  const body = platformApp.slice(start, platformApp.indexOf('\n  }', start) + 4).replace('await payWithClick(m)', 'payWithClick(m)');
+  const auto = platformApp.slice(platformApp.indexOf('async function payWithClick('));
+  assert.ok(auto.indexOf('window.open') < auto.indexOf('await '), 'the automatic payment window also opens inside the tap');
   assert.match(body, /platformPaymentMethods\.find\(\(x\) => x\.id === methodId\)/);
   assert.ok(body.indexOf('window.open') < body.indexOf('await '), 'the window must open inside the tap itself or the browser blocks it');
   assert.doesNotMatch(platformApp, /onclick="[^"]*\$\{m\.paymentUrl\}/);

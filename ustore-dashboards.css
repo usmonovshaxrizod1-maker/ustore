@@ -219,3 +219,9 @@
 @media(prefers-reduced-motion:reduce){
   .ud *,.ud>*{animation:none!important}
 }
+.ud-due{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:12px 14px;border-radius:18px;background:#fff6e2;color:#6b4300;font-size:13px;line-height:1.35}
+.ud-due.is-late{background:#ffeceb;color:#8a1c14}
+.ud-due>svg{flex:none}
+.ud-due span{flex:1;min-width:0}
+.ud-due b{display:block;font-size:14px}
+.ud-due button{flex:none;min-height:40px;padding:0 16px;border:0;border-radius:12px;background:#16213d;color:#fff;font-weight:800}

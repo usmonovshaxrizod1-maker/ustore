@@ -47,8 +47,8 @@ test('4.3: the shop-setup guide points at the shop\'s OWN bot (t.me/<botUsername
   const start = platformApp.indexOf('function renderGuideShopSetupBody');
   const end = platformApp.indexOf('function renderProfileTab');
   const block = platformApp.slice(start, end);
-  assert.match(block, /myShop\?\.botUsername/);
-  assert.match(block, /href="https:\/\/t\.me\/\$\{escapeHtml\(myShop\.botUsername\)\}"/);
+  assert.match(block, /myShop && shopOpenUrl\(myShop\)/);
+  assert.match(platformApp, /function shopOpenUrl\(s\) \{ return s\.siteUrl \|\| \(s\.botUsername \? `https:\/\/t\.me\/\$\{s\.botUsername\}` : ''\); \}/);
   assert.match(block, /onclick="openPage\('TARIFFS'\)">Tarif tanlab boshlash/);
 });
 

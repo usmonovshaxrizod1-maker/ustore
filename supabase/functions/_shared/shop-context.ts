@@ -1,4 +1,4 @@
-import { decryptBotToken } from './bot-token-crypto.ts';
+import { shopBotToken } from './bot-token-crypto.ts';
 import { verifyTelegramInitData } from './telegram.ts';
 import { resolveSession } from './web-auth.ts';
 
@@ -77,7 +77,7 @@ export async function authenticateTelegramShopTenant(tenant: ShopTenantContext, 
 > {
   let botToken = '';
   try {
-    botToken = await decryptBotToken(masterKey, tenant.tokenCiphertext, tenant.tokenIv);
+    botToken = await shopBotToken(masterKey, tenant.tokenCiphertext, tenant.tokenIv);
   } catch (error) {
     console.error('[SHOP_CONTEXT_BOT_TOKEN_DECRYPT_FAILED]', { shopId: tenant.shopId, code: (error as any)?.code || 'unknown' });
     return { ok: false, error: 'bot_token_decrypt_failed', status: 500 };

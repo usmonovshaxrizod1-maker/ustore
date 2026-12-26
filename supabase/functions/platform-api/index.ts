@@ -14,10 +14,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.116.0";
 import JSZip from "npm:jszip@3.10.1";
 import { encryptBotToken, decryptBotToken } from "../_shared/bot-token-crypto.ts";
-import { SHOP_FREEZE_DAYS } from "../_shared/lifecycle-constants.ts";
+import { SHOP_FREEZE_DAYS, usedGraceMs } from "../_shared/lifecycle-constants.ts";
 import { json, corsHeaders } from "../_shared/http.ts";
 import { verifyTelegramInitData, telegramWebhookSecret, telegramApi } from "../_shared/telegram.ts";
-import { ensureTelegramAccount } from "../_shared/account-identity.ts";
+import { ensureTelegramAccount, isLocalId, LOCAL_BOT_FROM, localPersonId } from "../_shared/account-identity.ts";
 import { approveTelegramWebChallenge } from "../_shared/web-telegram-auth.ts";
 import { changeLogin, issueInitialCredentials, resetCredentialsForTelegram, setCredentialsPasswordForTelegram, resolveSession } from "../_shared/web-auth.ts";
 import { googleIdentityStatus, unlinkGoogleIdentity } from "../_shared/google-oidc.ts";
@@ -174,13 +174,14 @@ async function resolvePlatformWebPrincipal(db: any, req: Request, superAdminTele
   if (identityError) throw identityError;
   // Existing platform ownership/subscription rows are Telegram-keyed. Never
   // guess when an account has no Telegram proof or an ambiguous mapping.
-  // A Google-only account has no Telegram yet: it gets an empty cabinet (tgId "").
+  // A Google-only account has no Telegram yet: it works under a local number until Telegram is linked.
   let tgId = "";
   if (identities && identities.length === 0) {
     const { data: google, error: googleError } = await db.from("account_identities")
       .select("provider_subject").eq("account_id", session.accountId).eq("provider", "GOOGLE").limit(1);
     if (googleError) throw googleError;
     if (!google?.length) throw new Error("forbidden:telegram_identity_required");
+    tgId = await localPersonId(db, session.accountId);
   } else {
     if (!identities || identities.length !== 1 || !/^\d{5,20}$/.test(String(identities[0]?.provider_subject || ""))) {
       throw new Error("forbidden:telegram_identity_required");
@@ -195,7 +196,7 @@ async function resolvePlatformWebPrincipal(db: any, req: Request, superAdminTele
     authMode: "web",
     tgId,
     accountId: String(session.accountId),
-    displayName: String(account.display_name || (tgId ? `ustore.${tgId.slice(-6)}` : "Google foydalanuvchi")),
+    displayName: String(account.display_name || (isLocalId(tgId) ? "Google foydalanuvchi" : `ustore.${tgId.slice(-6)}`)),
     // Important: shop OWNER/MANAGER/STAFF membership is intentionally absent
     // from this decision. Platform Super Admin is a separate server authority.
     isPlatformSuperAdmin: superAdminTelegramId !== "" && tgId === superAdminTelegramId,
@@ -241,6 +242,15 @@ async function countShopOrdersToday(db: any, shopId: string): Promise<number> {
 // do'konlarim" ro'yxati (tarif oshirish oqimi) VA boot() ikkalasi ham shundan
 // foydalanadi. shop_memberships orqali (owner_telegram_id degan ustun yo'q —
 // egalik shu jadvalda saqlanadi), username qo'lda yozdirilmaydi.
+// Do'konning ishlab turgan sayti: asosiy manzil, bo'lmasa bepul *.ustr.uz manzili.
+async function shopSites(db: any, shopIds: string[]): Promise<Map<string, string>> {
+  const sites = new Map<string, string>();
+  if (!shopIds.length) return sites;
+  const { data } = await db.from("shop_domains").select("shop_id,hostname,is_primary").in("shop_id", shopIds).eq("status", "ACTIVE").order("is_primary", { ascending: false });
+  for (const row of data || []) if (!sites.has(row.shop_id)) sites.set(row.shop_id, `https://${row.hostname}`);
+  return sites;
+}
+
 async function listMyShops(db: any, telegramUserId: string): Promise<any[]> {
   const { data: memberships } = await db.from("shop_memberships")
     .select("shop_id").eq("telegram_user_id", telegramUserId).eq("role", "OWNER").eq("status", "ACTIVE");
@@ -248,13 +258,14 @@ async function listMyShops(db: any, telegramUserId: string): Promise<any[]> {
   if (!shopIds.length) return [];
   const [{ data: shops }, { data: bots }, { data: settings }] = await Promise.all([
     db.from("shops").select("id,public_code,status").in("id", shopIds),
-    db.from("shop_bots").select("shop_id,bot_username").in("shop_id", shopIds),
+    db.from("shop_bots").select("shop_id,bot_username,telegram_bot_id").in("shop_id", shopIds),
     // 2026-08-27: name/logo_url qo'shildi — USER platform Do'konlarim/Dashboard
     // kartalarida haqiqiy do'kon nomi/logotipi ko'rsatilishi kerak (fake
     // ma'lumot taqiqlangan), bular allaqachon shop-app o'zi to'ldiradigan
     // ustunlar — yangi jadval/ustun kerak emas.
     db.from("shop_settings").select("shop_id,tariff_id,product_limit,subscription_expires_at,name,logo_url,lifecycle_reason,lifecycle_changed_at,frozen_at").in("shop_id", shopIds),
   ]);
+  const siteByShop = await shopSites(db, shopIds);
   const tariffIds = Array.from(new Set((settings || []).map((s: any) => s.tariff_id).filter(Boolean)));
   const { data: tariffRows } = tariffIds.length
     ? await db.from("tariffs").select("id,name").in("id", tariffIds)
@@ -271,6 +282,8 @@ async function listMyShops(db: any, telegramUserId: string): Promise<any[]> {
       id: s.id, publicCode: s.public_code, status: s.status,
       shopName: st?.name || null, logoUrl: st?.logo_url || null,
       botUsername: botByShop.get(s.id)?.bot_username || null,
+      botConnected: Number(botByShop.get(s.id)?.telegram_bot_id || LOCAL_BOT_FROM) < LOCAL_BOT_FROM,
+      siteUrl: siteByShop.get(s.id) || null,
       tariffId: st?.tariff_id || null,
       tariffName: st?.tariff_id ? (tariffNameById.get(st.tariff_id) || null) : null,
       productLimit: st?.product_limit ?? null,
@@ -351,7 +364,8 @@ async function applyTariffToShop(
     convertedDays = newDailyRate > 0 ? Math.floor(remainingValue / newDailyRate) : 0;
   }
 
-  const paidEndBaseMs = isExtend && Number.isFinite(oldPaidEndMs) && oldPaidEndMs > now ? oldPaidEndMs : now;
+  // Muddat o'tgach tekin ishlagan kunlar (7 tagacha) yangi muddatdan olinadi.
+  const paidEndBaseMs = isExtend && Number.isFinite(oldPaidEndMs) && oldPaidEndMs > now ? oldPaidEndMs : now - usedGraceMs(oldExpiresAt, now);
   const extraPaidDays = isExtend ? durationDays : (durationDays + convertedDays);
   const newPaidEndMs = paidEndBaseMs + extraPaidDays * 24 * 3600 * 1000;
 
@@ -399,6 +413,92 @@ async function applyTariffToShop(
   return { bonusDaysApplied: bonusDays, expiresAt, convertedDays, remainingValue };
 }
 
+async function tellOwner(botToken: string, chatId: unknown, text: string): Promise<void> {
+  if (!chatId || isLocalId(chatId)) return; // Telegrami yo'q odam xabarni kabinetida ko'radi
+  try { await telegramApi(botToken, "sendMessage", { chat_id: String(chatId), text }); }
+  catch (e) { console.error("owner notify error", (e as any)?.message || e); }
+}
+
+// To'lovi tasdiqlangan arizaga do'kon ochadi: bot shart emas, sayt shu zahoti ishlaydi.
+// Yarim yo'lda uzilsa qayta chaqirish xavfsiz: ikkinchi do'kon ochilmaydi.
+async function openShopForRequest(db: any, platformBotToken: string, reqRow: any, actorType: "ADMIN" | "SYSTEM", actorId: string | null) {
+  const { data: opened, error: openErr } = await db.rpc("ustore_open_shop_for_request", { p_request: reqRow.id });
+  if (openErr) throw openErr;
+  const shopId = String(opened);
+  const shopName = String(reqRow.requested_shop_name || "").trim();
+  const subdomain = await ensureShopSubdomain(db, shopId, shopName);
+  const { data: settings, error: settingsErr } = await db.from("shop_settings")
+    .select("tariff_id,subscription_expires_at,current_period_bonus_days").eq("shop_id", shopId).maybeSingle();
+  if (settingsErr) throw settingsErr;
+  let bonusDaysApplied = Number(settings?.current_period_bonus_days || 0);
+  let expiresAt = settings?.subscription_expires_at || null;
+  if (!expiresAt) {
+    const applied = await applyTariffToShop(db, shopId, reqRow.tariff_id, {
+      durationDays: Number(reqRow.duration_days || 30), billingPeriod: reqRow.billing_period,
+      paidAmount: Number(reqRow.tariff_price_snapshot), isExtend: false, allowFirstBonus: true,
+    });
+    bonusDaysApplied = applied.bonusDaysApplied;
+    expiresAt = applied.expiresAt;
+  }
+  const { error: activateErr } = await db.from("shops").update({ status: "ACTIVE" }).eq("id", shopId).eq("status", "PROVISIONING");
+  if (activateErr) throw activateErr;
+  const { data: first, error: finalizeErr } = await db.from("subscription_requests")
+    .update({ applied_shop_id: shopId, applied_at: new Date().toISOString() }).eq("id", reqRow.id).is("applied_at", null).select("id");
+  if (finalizeErr) throw finalizeErr;
+  if (first?.length) {
+    try {
+      await appendSubscriptionRequestHistory(db, reqRow.id, "SHOP_CREATED", actorType, actorId, { shopId, shopName, bonusDaysApplied, expiresAt });
+    } catch (e) { console.error("shop created history error", e); }
+    const text = `🎉 ${shopName} do'koni ochildi!\nSayt: https://${subdomain.hostname}${bonusDaysApplied ? `\n🎁 +${bonusDaysApplied} kun bonus.` : ""}\n\nTelegram botni keyinroq biz ulab beramiz.`;
+    const requestedBy = reqRow.requested_by_user_id || reqRow.requester_telegram_id;
+    EdgeRuntime.waitUntil(Promise.all([
+      tellOwner(platformBotToken, reqRow.owner_telegram_id, text),
+      String(requestedBy) === String(reqRow.owner_telegram_id) ? null : tellOwner(platformBotToken, requestedBy, `✅ ${shopName} do'koni ochildi.`),
+    ]));
+  }
+  return { shopId, subdomain, bonusDaysApplied, expiresAt };
+}
+
+// Admin tasdig'i ham, avtomatik to'lov ham shu bitta yo'ldan o'tadi.
+async function approvePaidRequest(db: any, platformBotToken: string, requestId: string, actorType: "ADMIN" | "SYSTEM", actorId: string | null): Promise<any> {
+  const { data: reqRow, error: reqErr } = await db.from("subscription_requests").select("*").eq("id", requestId).maybeSingle();
+  if (reqErr) throw reqErr;
+  if (!reqRow) return { error: "request_not_found", status: 404 };
+  if (reqRow.status !== "NEW") return { error: "request_not_pending", status: 409 };
+  if (!reqRow.payment_claimed_at) return { error: "payment_not_claimed", status: 409 };
+  // Shartli yangilash: ikki marta bosilsa ham tarif ikki marta qo'shilmaydi.
+  const { data: claimed, error: updErr } = await db.from("subscription_requests").update({
+    status: "APPROVED", reviewed_at: new Date().toISOString(), reviewed_by: actorId || "AUTO",
+  }).eq("id", requestId).eq("status", "NEW").select("id");
+  if (updErr) throw updErr;
+  if (!claimed?.length) return { error: "request_not_pending", status: 409 };
+  try { await appendSubscriptionRequestHistory(db, requestId, "PAYMENT_APPROVED", actorType, actorId, {}); }
+  catch (e) { console.error("approval history error", e); }
+
+  if (reqRow.kind !== "UPGRADE") return await openShopForRequest(db, platformBotToken, { ...reqRow, status: "APPROVED" }, actorType, actorId);
+
+  const isExtend = reqRow.upgrade_action === "EXTEND";
+  // Qiymat-asosli hisob: haqiqatan to'langan summa (tariff_price_snapshot), jonli tarif narxi EMAS.
+  const { bonusDaysApplied, expiresAt, convertedDays } = await applyTariffToShop(db, reqRow.shop_id, reqRow.tariff_id, {
+    durationDays: Number(reqRow.duration_days || 30), billingPeriod: reqRow.billing_period,
+    paidAmount: Number(reqRow.tariff_price_snapshot), isExtend, allowFirstBonus: true,
+  });
+  // Muzlatilgan do'kon to'lovdan keyin o'zi ochiladi (boshqa sabab bilan muzlatilgan bo'lsa, admin hal qiladi).
+  const { data: frozen } = await db.from("shop_settings").select("lifecycle_reason").eq("shop_id", reqRow.shop_id).maybeSingle();
+  if (String(frozen?.lifecycle_reason || "") === "Obuna muddati tugadi") {
+    const { error } = await db.rpc("ustore_reactivate_shop", { p_shop_id: reqRow.shop_id });
+    if (error && !String(error.message || "").includes("shop_not_frozen")) console.error("reactivate after payment error", error);
+  }
+  const periodLabel = reqRow.billing_period === "ANNUAL" ? "yillik" : "oylik";
+  const until = new Date(expiresAt).toLocaleDateString("uz-UZ");
+  EdgeRuntime.waitUntil(tellOwner(platformBotToken, reqRow.requester_telegram_id, isExtend
+    ? `✅ Obunangiz uzaytirildi (${periodLabel}).\nYangi tugash sanasi: ${until}.`
+    : bonusDaysApplied
+      ? `🎉 Tarifingiz faollashdi: ${reqRow.tariff_name_snapshot}.\n🎁 Birinchi obunada +${bonusDaysApplied} kun bonus qo'shildi. Rahmat!`
+      : `✅ ${reqRow.tariff_name_snapshot} tarifiga o'tdingiz.${convertedDays > 0 ? `\nEski tarifdan qolgan qiymat ${convertedDays} kunga aylantirilib, yangi muddatga qo'shildi.` : ""}\nYangi tugash sanasi: ${until}.`));
+  return { shopId: reqRow.shop_id, expiresAt };
+}
+
 // Dry-run — HECH NARSA yozmaydi, faqat platform_confirm_payment_claim'dan
 // OLDIN mijozga "tarif almashtirsam nima bo'ladi" preview'ini ko'rsatish
 // uchun (spec: "plan-change preview screen"). Xuddi applyTariffToShop bilan
@@ -425,7 +525,8 @@ async function previewTariffChange(
     const newDailyRate = paidAmount / durationDays;
     convertedDays = newDailyRate > 0 ? Math.floor(remainingValue / newDailyRate) : 0;
   }
-  const paidEndBaseMs = isExtend && Number.isFinite(oldPaidEndMs) && oldPaidEndMs > now ? oldPaidEndMs : now;
+  // Muddat o'tgach tekin ishlagan kunlar (7 tagacha) yangi muddatdan olinadi.
+  const paidEndBaseMs = isExtend && Number.isFinite(oldPaidEndMs) && oldPaidEndMs > now ? oldPaidEndMs : now - usedGraceMs(oldExpiresAt, now);
   const extraPaidDays = isExtend ? durationDays : (durationDays + convertedDays);
   const newPaidEndMs = paidEndBaseMs + extraPaidDays * 24 * 3600 * 1000;
   let carriedBonusDays = 0;
@@ -1063,6 +1164,16 @@ function mapSubscriptionRequest(r: any) {
 
 const SUBSCRIPTION_REQUEST_SELECT = "id,requester_telegram_id,requested_by_user_id,owner_telegram_id,requested_shop_name,requester_username,requester_first_name,kind,shop_id,tariff_id,tariff_name_snapshot,tariff_price_snapshot,total_price_snapshot,web_submission_key,subscription_request_addons(*),tariff_product_limit_snapshot,billing_period,duration_days,upgrade_action,status,receipt_storage_path,receipt_uploaded_at,receipt_source,payment_method,payment_method_id,payment_claimed_at,payment_deadline_at,receipt_requested_at,reject_reason,reviewed_at,reviewed_by,created_at,applied_shop_id,applied_at,requested_bot_name,requested_bot_bio,bot_photo_storage_path,bot_photo_uploaded_at";
 
+async function withShopState(db: any, requests: any[]): Promise<any[]> {
+  const shopIds = Array.from(new Set(requests.filter((r) => r.kind === "NEW_SHOP").map((r) => r.appliedShopId).filter(Boolean))) as string[];
+  if (!shopIds.length) return requests;
+  const [{ data: bots }, sites] = await Promise.all([
+    db.from("shop_bots").select("shop_id,telegram_bot_id").in("shop_id", shopIds), shopSites(db, shopIds),
+  ]);
+  const real = new Set((bots || []).filter((b: any) => Number(b.telegram_bot_id) < LOCAL_BOT_FROM).map((b: any) => b.shop_id));
+  return requests.map((r) => shopIds.includes(r.appliedShopId) ? { ...r, botConnected: real.has(r.appliedShopId), siteUrl: sites.get(r.appliedShopId) || null } : r);
+}
+
 async function listMySubscriptionRequests(db: any, tgId: string, limit = 100): Promise<any[]> {
   await purgeExpiredPaymentDrafts(db);
   const { data, error } = await db.from("subscription_requests")
@@ -1071,7 +1182,7 @@ async function listMySubscriptionRequests(db: any, tgId: string, limit = 100): P
     .order("created_at", { ascending: false })
     .limit(limit);
   if (error) throw error;
-  return (data || []).map(mapSubscriptionRequest);
+  return await withShopState(db, (data || []).map(mapSubscriptionRequest));
 }
 
 async function storeTelegramSubscriptionReceipt(
@@ -1362,6 +1473,24 @@ Deno.serve(async (req: Request) => {
   // because the current platform ownership/subscription schema is Telegram-keyed.
   // Shop roles NEVER grant platform Super Admin authority.
   if (!PLATFORM_BOT_TOKEN) return json({ error: "platform_bot_not_configured" }, 500);
+  // Click to'lovi tasdiqlandi: faqat o'z serverimiz (click-webhook) service kaliti bilan chaqiradi.
+  if (action === "platform_payment_done") {
+    if (!SERVICE_ROLE_KEY || req.headers.get("x-ustore-internal") !== SERVICE_ROLE_KEY) return json({ error: "forbidden" }, 403);
+    try {
+      const { data: paid } = await db.from("platform_payments").select("id").eq("request_id", String(payload.requestId || "")).eq("state", "CONFIRMED").limit(1);
+      if (!paid?.length) return json({ error: "payment_not_found" }, 409);
+      const result = await approvePaidRequest(db, PLATFORM_BOT_TOKEN, String(payload.requestId), "SYSTEM", null);
+      return result.error ? json({ error: result.error }, result.status) : json({ ok: true, ...result });
+    } catch (e) {
+      console.error("[PLATFORM_PAYMENT_DONE_FAILED]", (e as any)?.message || e);
+      return json({ error: "NETWORK_ERROR" }, 500);
+    }
+  }
+  const clickPlatform = (() => {
+    const serviceId = String(Deno.env.get("USTORE_CLICK_SERVICE_ID") || "").trim(), merchantId = String(Deno.env.get("USTORE_CLICK_MERCHANT_ID") || "").trim();
+    return serviceId && merchantId && Deno.env.get("USTORE_CLICK_SECRET_KEY") ? { serviceId, merchantId } : null;
+  })();
+
   const requestedClientMode = String(body?.clientMode || "telegram").toLowerCase();
   let authMode: "telegram" | "web" = "telegram";
   let tgId = "";
@@ -1404,10 +1533,8 @@ Deno.serve(async (req: Request) => {
     if (!isPlatformSuperAdmin) throw new Error("forbidden:not_platform_super_admin");
   }
 
-  // Everything else in the cabinet is keyed by Telegram ID; never run it with an empty one.
-  if (authMode === "web" && !tgId && action !== "platform_boot" && action !== "platform_google_status") {
-    return json({ error: "forbidden:telegram_link_required" }, 403);
-  }
+  // Everything in the cabinet is keyed by this number; never run it with an empty one.
+  if (!tgId) return json({ error: "forbidden:telegram_link_required" }, 403);
 
   const TELEGRAM_REAUTH_ACTIONS = new Set([
     "platform_prepare_web_credentials",
@@ -1781,7 +1908,7 @@ Deno.serve(async (req: Request) => {
             const uzumConn = uzumConnByShop.get(s.id);
             return {
               id: s.id, publicCode: s.public_code, status: s.status, createdAt: s.created_at,
-              botId: bot?.telegram_bot_id ? String(bot.telegram_bot_id) : null,
+              botId: bot?.telegram_bot_id && Number(bot.telegram_bot_id) < LOCAL_BOT_FROM ? String(bot.telegram_bot_id) : null,
               botUsername: bot?.bot_username || null, botName: bot?.bot_name || null,
               botStatus: bot?.status || null, botConnectedAt: bot?.created_at || null,
               ownerTelegramId: owner?.telegram_user_id ? String(owner.telegram_user_id) : null,
@@ -2026,22 +2153,6 @@ Deno.serve(async (req: Request) => {
       // ---- SaaS obuna tizimi, 2-bosqich: boot, mening do'konlarim, --------
       // ---- so'rov yuborish/ko'rish/tasdiqlash/rad etish, dashboard --------
       case "platform_boot": {
-        if (!tgId) {
-          const [{ data: tariffRows }, lifecycleSettings, landingSlides] = await Promise.all([
-            db.from("tariffs").select("id,name,price,product_limit,is_popular,features").eq("is_active", true).order("sort_order").order("price"),
-            loadLifecycleSettings(db),
-            listLandingSlides(db).catch(() => []),
-          ]);
-          return json({
-            landingSlides, isSuperAdmin: false, authMode,
-            platformActor: { accountId, displayName: verifiedDisplayName, telegramUserId: "", telegramLinked: false, platformRole: "USER" },
-            myShops: [], myRequests: [], lifecycleSettings, ownerNotifications: [],
-            tariffs: (tariffRows || []).map((t: any) => ({
-              id: t.id, name: t.name, price: Number(t.price), productLimit: t.product_limit, isPopular: t.is_popular === true,
-              features: Array.isArray(t.features) ? t.features : [],
-            })),
-          });
-        }
         // Ochiq — har qanday tasdiqlangan Telegram foydalanuvchi (yangi
         // tashrif buyuruvchi ham) chaqiradi, frontend shunga qarab
         // landing/dashboard'ni tanlaydi.
@@ -2058,7 +2169,7 @@ Deno.serve(async (req: Request) => {
         // narsa qayta yozilmaydi — shu bilan "birinchi tashrif" ma'nosi
         // saqlanadi). Xato bo'lsa jim yutiladi — bu asosiy boot oqimini
         // hech qachon to'xtatmasin.
-        if (!myShops.length) {
+        if (!myShops.length && !isLocalId(tgId)) {
           // EdgeRuntime.waitUntil — javobni sekinlashtirmaydi (kutilmaydi),
           // lekin oddiy await'siz promise'dan farqli, isolate javobdan keyin
           // yopib qo'yilsa ham yozuv HAQIQATAN bajarilishini kafolatlaydi.
@@ -2081,7 +2192,7 @@ Deno.serve(async (req: Request) => {
             accountId,
             displayName: verifiedDisplayName,
             telegramUserId: tgId,
-            telegramLinked: true,
+            telegramLinked: !isLocalId(tgId),
             platformRole: isPlatformSuperAdmin ? "SUPER_ADMIN" : "USER",
           },
           myShops,
@@ -2680,7 +2791,7 @@ Deno.serve(async (req: Request) => {
         if (status && ["NEW", "APPROVED", "REJECTED"].includes(status)) q = q.eq("status", status);
         const { data, error } = await q;
         if (error) throw error;
-        return json({ requests: (data || []).map(mapSubscriptionRequest) });
+        return json({ requests: await withShopState(db, (data || []).map(mapSubscriptionRequest)) });
       }
 
       case "platform_admin_update_addon_status": {
@@ -2719,49 +2830,8 @@ Deno.serve(async (req: Request) => {
 
       case "platform_approve_subscription_request": {
         requirePlatformSuperAdmin();
-        const requestId = String(payload.requestId || "");
-        const { data: reqRow, error: reqErr } = await db.from("subscription_requests").select("*").eq("id", requestId).maybeSingle();
-        if (reqErr) throw reqErr;
-        if (!reqRow) return json({ error: "request_not_found" }, 404);
-        // Idempotentlik — allaqachon tasdiqlangan/rad etilgan so'rov ikkinchi
-        // marta ishlov berilmasin (UPGRADE'da bu real yon ta'sirga ega).
-        if (reqRow.status !== "NEW") return json({ error: "request_not_pending" }, 409);
-        if (!reqRow.payment_claimed_at) return json({ error: "payment_not_claimed" }, 409);
-
-        const reviewedAt = new Date().toISOString();
-        const { error: updErr } = await db.from("subscription_requests").update({
-          status: "APPROVED", reviewed_at: reviewedAt, reviewed_by: tgId,
-        }).eq("id", requestId);
-        if (updErr) throw updErr;
-        try { await appendSubscriptionRequestHistory(db, requestId, "PAYMENT_APPROVED", "ADMIN", tgId, {}); }
-        catch (e) { console.error("approval history error", e); }
-
-        let customerMessage: string;
-        if (reqRow.kind === "UPGRADE") {
-          const durationDays = Number(reqRow.duration_days || 30);
-          const isExtend = reqRow.upgrade_action === "EXTEND";
-          // 2026-08-28, 054-migratsiya: qiymat-asosli proratsiya — haqiqatan
-          // to'langan summa (tariff_price_snapshot) uzatiladi, jonli tarif
-          // narxi EMAS (keyin tarif narxi o'zgarsa ham bu to'lov o'zgarmaydi).
-          const { bonusDaysApplied, expiresAt, convertedDays } = await applyTariffToShop(db, reqRow.shop_id, reqRow.tariff_id, {
-            durationDays, billingPeriod: reqRow.billing_period, paidAmount: Number(reqRow.tariff_price_snapshot), isExtend, allowFirstBonus: true,
-          });
-          const periodLabel = reqRow.billing_period === "ANNUAL" ? "yillik" : "oylik";
-          customerMessage = isExtend
-            ? `✅ Obunangiz uzaytirildi (${periodLabel}).\nYangi tugash sanasi: ${new Date(expiresAt).toLocaleDateString("uz-UZ")}.`
-            : bonusDaysApplied
-              ? `🎉 Tarifingiz faollashdi: ${reqRow.tariff_name_snapshot}.\n🎁 Birinchi obunada +${bonusDaysApplied} kun bonus qo'shildi. Rahmat!`
-              : `✅ ${reqRow.tariff_name_snapshot} tarifiga o'tdingiz.${convertedDays > 0 ? `\nEski tarifdan qolgan qiymat ${convertedDays} kunga aylantirilib, yangi muddatga qo'shildi.` : ''}\nYangi tugash sanasi: ${new Date(expiresAt).toLocaleDateString("uz-UZ")}.`;
-        } else {
-          customerMessage = "✅ To'lovingiz tasdiqlandi. Yangi do'konni yaratish bosqichi ochildi.";
-        }
-        EdgeRuntime.waitUntil((async () => {
-          try {
-            await telegramApi(PLATFORM_BOT_TOKEN, "sendMessage", { chat_id: String(reqRow.requester_telegram_id), text: customerMessage });
-          } catch (e) { console.error("subscription approve customer notify error", e); }
-        })());
-
-        return json({ ok: true });
+        const result = await approvePaidRequest(db, PLATFORM_BOT_TOKEN, String(payload.requestId || ""), "ADMIN", tgId);
+        return result.error ? json({ error: result.error }, result.status) : json({ ok: true, ...result });
       }
 
       case "platform_reject_subscription_request": {
@@ -2794,151 +2864,85 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true });
       }
 
+      // Do'kon tasdiqlash bilan o'zi ochiladi. Bu yerda bot ulanadi; token berilmasa,
+      // yarim qolgan ochilish oxiriga yetkaziladi.
       case "platform_provision_shop_from_request": {
         requirePlatformSuperAdmin();
         const requestId = String(payload.requestId || "");
         const botToken = String(payload.botToken || "").trim();
         if (!requestId) return json({ error: "request_id_required" }, 400);
-        if (!botTokenLooksValid(botToken)) return json({ error: "invalid_bot_token_format" }, 400);
-
+        if (botToken && !botTokenLooksValid(botToken)) return json({ error: "invalid_bot_token_format" }, 400);
         const { data: reqRow, error: reqErr } = await db.from("subscription_requests")
           .select("*").eq("id", requestId).maybeSingle();
         if (reqErr) throw reqErr;
         if (!reqRow) return json({ error: "request_not_found" }, 404);
         if (reqRow.kind !== "NEW_SHOP") return json({ error: "not_new_shop_request" }, 409);
         if (reqRow.status !== "APPROVED") return json({ error: "payment_not_approved" }, 409);
-        if (reqRow.applied_at) return json({ error: "shop_already_created", shopId: reqRow.applied_shop_id }, 409);
-        const ownerTelegramId = String(reqRow.owner_telegram_id || "");
-        const requestedShopName = String(reqRow.requested_shop_name || "").trim();
-        if (!/^\d{5,15}$/.test(ownerTelegramId) || !requestedShopName) return json({ error: "request_provisioning_data_missing" }, 409);
+
+        const opened = await openShopForRequest(db, PLATFORM_BOT_TOKEN, reqRow, "ADMIN", tgId);
+        if (!botToken) return json({ ok: true, status: "ACTIVE", ...opened });
 
         let me: any;
-        try {
-          const res = await telegramApi(botToken, "getMe", {});
-          me = res.result;
-        } catch (e) {
+        try { me = (await telegramApi(botToken, "getMe", {})).result; }
+        catch (e) {
           console.error("platform_provision_shop_from_request getMe error", safeBotError(e));
           return json({ error: safeBotError(e) }, 400);
         }
         if (!me?.id) return json({ error: "invalid_bot_token" }, 400);
         const telegramBotId = String(me.id);
-
         const { ciphertext, iv } = await encryptBotToken(BOT_TOKEN_MASTER_KEY, botToken);
-        const tokenLast4 = botToken.slice(-4);
-        let shopId = reqRow.applied_shop_id ? String(reqRow.applied_shop_id) : "";
-        let shopStatus: string | null = null;
-        if (shopId) {
-          const [{ data: shopRow }, { data: botRow }] = await Promise.all([
-            db.from("shops").select("status").eq("id", shopId).maybeSingle(),
-            db.from("shop_bots").select("telegram_bot_id").eq("shop_id", shopId).maybeSingle(),
-          ]);
-          if (!shopRow || String(botRow?.telegram_bot_id || "") !== telegramBotId) return json({ error: "provisioning_bot_mismatch" }, 409);
-          shopStatus = shopRow.status;
+        const { error: attachErr } = await db.rpc("ustore_attach_shop_bot", {
+          p_shop: opened.shopId, p_bot: telegramBotId, p_username: me.username || null, p_name: me.first_name || null,
+          p_ciphertext: ciphertext, p_iv: iv, p_last4: botToken.slice(-4),
+        });
+        if (attachErr) {
+          const m = String(attachErr.message || "");
+          if (m.includes("bot_already_connected")) return json({ error: "bot_already_connected" }, 409);
+          if (m.includes("shop_has_bot")) return json({ error: "provisioning_bot_mismatch" }, 409);
+          throw attachErr;
         }
-
-        if (!shopId) {
-          const { data: provisionResult, error: provisionErr } = await db.rpc("ustore_create_shop_provisioning", {
-            p_owner_telegram_id: ownerTelegramId,
-            p_telegram_bot_id: telegramBotId,
-            p_bot_username: me.username || null,
-            p_bot_name: me.first_name || null,
-            p_token_ciphertext: ciphertext,
-            p_token_iv: iv,
-            p_token_last4: tokenLast4,
-          });
-          if (provisionErr) {
-            const m = String(provisionErr.message || "");
-            if (m.includes("bot_already_connected")) return json({ error: "bot_already_connected" }, 409);
-            throw provisionErr;
-          }
-          shopId = String(provisionResult.shopId);
-          const { error: linkErr } = await db.from("subscription_requests")
-            .update({ applied_shop_id: shopId }).eq("id", requestId).is("applied_at", null);
-          if (linkErr) throw linkErr;
-          shopStatus = "PROVISIONING";
-        }
-
-        const subdomain = await ensureShopSubdomain(db, shopId, requestedShopName);
         let botProfilePhotoSkipped = false;
-        if (shopStatus !== "ACTIVE") {
-          try {
-            const profileSync = await syncRequestedBotProfile(db, botToken, reqRow, shopId);
-            botProfilePhotoSkipped = profileSync.photoSkipped;
-            await telegramApi(botToken, "setChatMenuButton", {
-              menu_button: { type: "web_app", text: "Do'konni ochish", web_app: { url: `${SHOP_MINI_APP_BASE_URL}?bot_id=${encodeURIComponent(telegramBotId)}` } },
-            });
-            const secretToken = await telegramWebhookSecret(botToken);
-            await telegramApi(botToken, "setWebhook", {
-              url: `${SUPABASE_URL}/functions/v1/shop-api?bot_id=${encodeURIComponent(telegramBotId)}`,
-              secret_token: secretToken,
-              allowed_updates: ["message"],
-              drop_pending_updates: false,
-            });
-          } catch (e) {
-            console.error("request provisioning telegram/profile config error", safeBotError(e));
-            return json({ ok: true, shopId, status: "PROVISIONING", error: "telegram_config_failed_retry_available" });
-          }
-          const { error: activateErr } = await db.from("shops").update({ status: "ACTIVE" }).eq("id", shopId);
-          if (activateErr) throw activateErr;
-        }
-
-        const { error: nameErr } = await db.from("shop_settings").update({ name: requestedShopName }).eq("shop_id", shopId);
-        if (nameErr) throw nameErr;
-
-        const { data: existingSettings, error: settingsErr } = await db.from("shop_settings")
-          .select("tariff_id,subscription_expires_at,current_period_bonus_days").eq("shop_id", shopId).maybeSingle();
-        if (settingsErr) throw settingsErr;
-        let bonusDaysApplied = Number(existingSettings?.current_period_bonus_days || 0);
-        let expiresAt = existingSettings?.subscription_expires_at || null;
-        if (!expiresAt) {
-          const applied = await applyTariffToShop(db, shopId, reqRow.tariff_id, {
-            durationDays: Number(reqRow.duration_days || 30),
-            billingPeriod: reqRow.billing_period,
-            paidAmount: Number(reqRow.tariff_price_snapshot),
-            isExtend: false,
-            allowFirstBonus: true,
-          });
-          bonusDaysApplied = applied.bonusDaysApplied;
-          expiresAt = applied.expiresAt;
-        } else if (String(existingSettings?.tariff_id || "") !== String(reqRow.tariff_id)) {
-          return json({ error: "provisioned_shop_subscription_conflict" }, 409);
-        }
-
-        const appliedAt = new Date().toISOString();
-        const { error: finalizeErr } = await db.from("subscription_requests").update({ applied_shop_id: shopId, applied_at: appliedAt }).eq("id", requestId);
-        if (finalizeErr) throw finalizeErr;
         try {
-          await appendSubscriptionRequestHistory(db, requestId, "SHOP_CREATED", "ADMIN", tgId, {
-            shopId, shopName: requestedShopName, ownerTelegramId, telegramBotId, bonusDaysApplied, expiresAt,
-            botProfileSynced: true, botProfilePhotoSkipped,
+          botProfilePhotoSkipped = (await syncRequestedBotProfile(db, botToken, reqRow, opened.shopId)).photoSkipped;
+          await telegramApi(botToken, "setChatMenuButton", {
+            menu_button: { type: "web_app", text: "Do'konni ochish", web_app: { url: `${SHOP_MINI_APP_BASE_URL}?bot_id=${encodeURIComponent(telegramBotId)}` } },
           });
-        } catch (e) { console.error("shop created history error", e); }
+          await telegramApi(botToken, "setWebhook", {
+            url: `${SUPABASE_URL}/functions/v1/shop-api?bot_id=${encodeURIComponent(telegramBotId)}`,
+            secret_token: await telegramWebhookSecret(botToken),
+            allowed_updates: ["message"],
+            drop_pending_updates: false,
+          });
+        } catch (e) {
+          console.error("request provisioning telegram/profile config error", safeBotError(e));
+          return json({ ok: true, status: "ACTIVE", ...opened, error: "telegram_config_failed_retry_available" });
+        }
+        try { await appendSubscriptionRequestHistory(db, requestId, "BOT_CONNECTED", "ADMIN", tgId, { telegramBotId, botUsername: me.username || null }); }
+        catch (e) { console.error("bot connected history error", e); }
+        const shopName = String(reqRow.requested_shop_name || "").trim();
+        EdgeRuntime.waitUntil(Promise.all([
+          tellOwner(botToken, reqRow.owner_telegram_id, `🎉 ${shopName} do'koni boti tayyor! /start tugmasini bosing.`),
+          tellOwner(PLATFORM_BOT_TOKEN, reqRow.owner_telegram_id, `✅ ${shopName}: Telegram bot ulandi.${me.username ? `\nhttps://t.me/${me.username}` : ""}`),
+        ]));
+        return json({ ok: true, status: "ACTIVE", telegramBotId, botProfileSynced: true, botProfilePhotoSkipped, ...opened });
+      }
 
-        EdgeRuntime.waitUntil((async () => {
-          try {
-            await telegramApi(botToken, "sendMessage", {
-              chat_id: ownerTelegramId,
-              text: `🎉 ${requestedShopName} do'koni tayyor! /start tugmasini bosing.${bonusDaysApplied ? `\n🎁 +${bonusDaysApplied} kun bonus qo'shildi.` : ""}`,
-            });
-          } catch (e) { console.error("provisioned shop owner welcome error", e); }
-          try {
-            await telegramApi(PLATFORM_BOT_TOKEN, "sendMessage", {
-              chat_id: ownerTelegramId,
-              text: `✅ ${requestedShopName} UStorE Platform hisobingizga biriktirildi.${me.username ? `\nBot: @${me.username}` : ""}`,
-            });
-          } catch (e) { console.error("platform owner provision notify error", e); }
-          const requestedBy = String(reqRow.requested_by_user_id || reqRow.requester_telegram_id);
-          if (requestedBy !== ownerTelegramId) {
-            try {
-              await telegramApi(PLATFORM_BOT_TOKEN, "sendMessage", {
-                chat_id: requestedBy,
-                text: `✅ ${requestedShopName} do'koni yaratildi va Telegram ID ${ownerTelegramId} egasiga biriktirildi.`,
-              });
-            } catch (e) { console.error("requester provision notify error", e); }
-          }
-        })());
-
-        return json({ ok: true, shopId, status: "ACTIVE", telegramBotId, subdomain, bonusDaysApplied, expiresAt, appliedAt, botProfileSynced: true, botProfilePhotoSkipped });
+      // Click orqali avtomatik to'lov havolasi. Kalitlar Supabase sirlarida turadi; bo'lmasa o'chiq.
+      case "platform_start_auto_payment": {
+        if (!clickPlatform) return json({ error: "auto_payment_unavailable" }, 409);
+        const requestId = String(payload.requestId || "");
+        const { data: reqRow, error: reqErr } = await db.from("subscription_requests")
+          .select("id,status,requested_by_user_id,total_price_snapshot,tariff_price_snapshot,payment_claimed_at").eq("id", requestId).maybeSingle();
+        if (reqErr) throw reqErr;
+        if (!reqRow || String(reqRow.requested_by_user_id) !== tgId) return json({ error: "not_found" }, 404);
+        if (reqRow.status !== "NEW" || reqRow.payment_claimed_at) return json({ error: "request_not_pending" }, 409);
+        const amount = Number(reqRow.total_price_snapshot ?? reqRow.tariff_price_snapshot);
+        const url = new URL("https://my.click.uz/services/pay");
+        url.search = new URLSearchParams({
+          service_id: clickPlatform.serviceId, merchant_id: clickPlatform.merchantId, amount: String(amount),
+          transaction_param: `UST-${requestId}`, return_url: PLATFORM_MINI_APP_URL,
+        }).toString();
+        return json({ ok: true, url: url.href });
       }
 
       // Ikkalasida ham ishlatiladi: UPGRADE tasdiqlashda avtomatik (yuqorida),
@@ -3315,7 +3319,7 @@ Deno.serve(async (req: Request) => {
         try {
           const { data: botRow } = await db.from("shop_bots")
             .select("token_ciphertext,token_iv").eq("shop_id", shopId).maybeSingle();
-          if (botRow) {
+          if (botRow?.token_ciphertext) {
             const botToken = await decryptBotToken(BOT_TOKEN_MASTER_KEY, botRow.token_ciphertext, botRow.token_iv);
             await telegramApi(botToken, "deleteWebhook", {});
             await telegramApi(botToken, "setChatMenuButton", { menu_button: { type: "default" } });
@@ -3442,10 +3446,8 @@ Deno.serve(async (req: Request) => {
           // talab qilmaydi.
           db.from("platform_support_tickets").select("id", { count: "exact", head: true }).eq("status", "OPEN"),
           db.from("platform_support_tickets").select("id,subject,type,requester_first_name,requester_username").eq("status", "OPEN").order("id", { ascending: true }).limit(20),
-          // "Bot ulash" — to'lovi tasdiqlangan, lekin hali do'kon/bot
-          // ulanmagan arizalar (mapSubscriptionRequest'dagi awaitingProvisioning
-          // bilan AYNAN bir xil shart — bu yerda faqat sanoq uchun).
-          db.from("subscription_requests").select("id", { count: "exact", head: true }).eq("kind", "NEW_SHOP").eq("status", "APPROVED").is("applied_at", null),
+          // "Bot ulash" — sayti ochilgan, lekin boti hali ulanmagan do'konlar.
+          db.from("shop_bots").select("id", { count: "exact", head: true }).gte("telegram_bot_id", LOCAL_BOT_FROM),
         ]);
         const totalUsersCount = new Set((ownerRows || []).map((r: any) => String(r.telegram_user_id))).size;
 
@@ -3719,7 +3721,7 @@ Deno.serve(async (req: Request) => {
         const { data, error } = await db.from("platform_settings")
           .select("payment_card_number,payment_card_holder,payment_card_active").eq("id", true).maybeSingle();
         if (error) throw error;
-        return json({ cardNumber: data?.payment_card_number || null, cardHolder: data?.payment_card_holder || null, isActive: data?.payment_card_active !== false });
+        return json({ cardNumber: data?.payment_card_number || null, cardHolder: data?.payment_card_holder || null, isActive: data?.payment_card_active !== false, autoClick: !!clickPlatform });
       }
 
       case "platform_set_payment_info": {
@@ -3933,7 +3935,7 @@ Deno.serve(async (req: Request) => {
       case "platform_update_notification_template": {
         requirePlatformSuperAdmin();
         const type = String(payload.type || "");
-        const validTypes = ["EXPIRY_7D", "EXPIRY_3D", "EXPIRY_1D", "FROZEN", "GRACE_7D", "GRACE_1D", "VISITOR_1D", "VISITOR_3D", "VISITOR_7D", "REACTIVATED", "TERMINATED"];
+        const validTypes = ["EXPIRY_7D", "EXPIRY_3D", "EXPIRY_1D", "OVERDUE", "FROZEN", "GRACE_30D", "GRACE_7D", "GRACE_1D", "VISITOR_1D", "VISITOR_3D", "VISITOR_7D", "REACTIVATED", "TERMINATED"];
         if (!validTypes.includes(type)) return json({ error: "invalid_template_type" }, 400);
         const body = String(payload.body || "").trim().slice(0, 1000);
         if (!body) return json({ error: "body_required" }, 400);
@@ -3977,7 +3979,7 @@ Deno.serve(async (req: Request) => {
       case "platform_send_test_notification": {
         requirePlatformSuperAdmin();
         const type = String(payload.type || "");
-        const validTypes = ["EXPIRY_7D", "EXPIRY_3D", "EXPIRY_1D", "FROZEN", "GRACE_7D", "GRACE_1D", "VISITOR_1D", "VISITOR_3D", "VISITOR_7D", "REACTIVATED", "TERMINATED"];
+        const validTypes = ["EXPIRY_7D", "EXPIRY_3D", "EXPIRY_1D", "OVERDUE", "FROZEN", "GRACE_30D", "GRACE_7D", "GRACE_1D", "VISITOR_1D", "VISITOR_3D", "VISITOR_7D", "REACTIVATED", "TERMINATED"];
         if (!validTypes.includes(type)) return json({ error: "invalid_template_type" }, 400);
         const { data: tpl, error: tplErr } = await db.from("notification_templates")
           .select("body,image_url,image_storage_path").eq("type", type).maybeSingle();

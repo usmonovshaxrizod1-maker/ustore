@@ -114,33 +114,31 @@ test('new-shop checkout takes the name from the form and the owner from the sign
 test('approved NEW_SHOP opens an explicit provisioning stage instead of silently ending the request', () => {
   // The next-step block is the one place that offers provisioning after approval.
   assert.match(app, /onclick="openRequestProvisioning\('\$\{r\.id\}'\)">\$\{pIcon\('shop',16\)\} Botni ulash/);
-  assert.match(app, /Do'kon qo'shish/);
+  assert.match(app, /onclick="finishShopOpening\('\$\{r\.id\}'\)"/, 'an interrupted opening can be finished without a bot token');
   assert.match(app, /function renderRequestProvisioningBody/);
-  for (const field of ["Do'kon nomi",'Owner Telegram ID','Tarif','Davr',"To'langan summa",'Obuna muddati','Bonus kunlar','Ariza ID']) {
+  for (const field of ["Do'kon nomi",'Owner Telegram ID','Tarif','Davr',"To'langan summa",'Obuna muddati','Ariza ID']) {
     assert.ok(app.includes(field), `missing provisioning field: ${field}`);
   }
 });
 
 test('request provisioning takes owner/shop/tariff from DB, links membership through existing atomic RPC, and finalizes request', () => {
-  const b = actionBlock('platform_provision_shop_from_request');
-  assert.match(b, /const ownerTelegramId = String\(reqRow\.owner_telegram_id/);
-  assert.match(b, /const requestedShopName = String\(reqRow\.requested_shop_name/);
-  assert.match(b, /p_owner_telegram_id: ownerTelegramId/);
+  const start = api.indexOf('async function openShopForRequest('), b = api.slice(start, api.indexOf('\n}\n', start));
+  assert.match(b, /rpc\("ustore_open_shop_for_request", \{ p_request: reqRow\.id \}\)/);
   assert.match(b, /applyTariffToShop\(db, shopId, reqRow\.tariff_id/);
-  assert.match(b, /update\(\{ applied_shop_id: shopId, applied_at: appliedAt \}\)/);
-  assert.match(b, /appendSubscriptionRequestHistory\(db, requestId, "SHOP_CREATED"/);
+  assert.match(b, /applied_shop_id: shopId, applied_at: new Date\(\)\.toISOString\(\) \}\)\.eq\("id", reqRow\.id\)\.is\("applied_at", null\)/);
+  assert.match(b, /appendSubscriptionRequestHistory\(db, reqRow\.id, "SHOP_CREATED"/);
 });
 
 test('provisioning retry reuses applied_shop_id and does not call the create RPC again when a shop already exists', () => {
-  const b = actionBlock('platform_provision_shop_from_request');
-  assert.match(b, /let shopId = reqRow\.applied_shop_id \? String\(reqRow\.applied_shop_id\) : ""/);
-  assert.match(b, /if \(!shopId\) \{[\s\S]*ustore_create_shop_provisioning/);
-  assert.doesNotMatch(b, /if \(!shopId \|\| shopStatus === "PROVISIONING"\)/);
+  const sql = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'supabase/migrations/20261227050000_shop_without_bot.sql'), 'utf8');
+  assert.match(sql, /where id=p_request for update;/);
+  assert.match(sql, /if r\.applied_shop_id is not null then return r\.applied_shop_id; end if;/);
+  assert.match(actionBlock('platform_provision_shop_from_request'), /await openShopForRequest\(db, PLATFORM_BOT_TOKEN, reqRow, "ADMIN", tgId\)/);
 });
 
 test('provisioned shop records exact owner in admin detail and appears through existing membership-based My Shops', () => {
   assert.match(app, /<h2>Do'kon yaratildi<\/h2>/);
-  assert.match(app, /Egasi: Telegram ID/);
+  assert.match(app, /Egasi: \$\{personIdText\(/);
   assert.match(api, /listMyShops\(db, tgId\)/);
   const rpc = fs.readFileSync(path.join(root, 'supabase', 'migrations', '009_platform_provisioning.sql'), 'utf8');
   assert.match(rpc, /insert into public\.shop_memberships \(shop_id, telegram_user_id, role, status\)[\s\S]*p_owner_telegram_id, 'OWNER', 'ACTIVE'/);

@@ -26,7 +26,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.116.0";
 import { telegramApi } from "../_shared/telegram.ts";
 import { json, corsHeaders } from "../_shared/http.ts";
-import { SHOP_FREEZE_DAYS } from "../_shared/lifecycle-constants.ts";
+import { PAYMENT_GRACE_DAYS, SHOP_FREEZE_DAYS } from "../_shared/lifecycle-constants.ts";
 
 function daysFromNowIso(days: number): string {
   return new Date(Date.now() + days * 24 * 3600 * 1000).toISOString();
@@ -66,7 +66,7 @@ async function notifyOwner(db: any, botToken: string, shopId: string, text: stri
   try {
     const { data: membership } = await db.from("shop_memberships")
       .select("telegram_user_id").eq("shop_id", shopId).eq("role", "OWNER").eq("status", "ACTIVE").maybeSingle();
-    if (!membership?.telegram_user_id) return { sent: false, recipient: null, error: "owner_not_found" };
+    if (!membership?.telegram_user_id || Number(membership.telegram_user_id) >= 800000000000000) return { sent: false, recipient: null, error: "owner_not_found" };
     recipient = String(membership.telegram_user_id);
     if (imageUrl) await telegramApi(botToken, "sendPhoto", { chat_id: recipient, photo: imageUrl, caption: text });
     else await telegramApi(botToken, "sendMessage", { chat_id: recipient, text });
@@ -190,10 +190,26 @@ Deno.serve(async (req: Request) => {
   let visitorReminder3dCount = 0;
   let visitorReminder7dCount = 0;
 
-  // ---- 1) Muddati o'tgan ACTIVE do'konlarni muzlatish ----------------------
+  // ---- 0) Muddat tugadi, lekin 7 kun hali o'tmagan: har kuni bitta ogohlantirish
+  let warnedOverdueCount = 0;
+  {
+    const { data: overdue } = await db.from("shop_settings").select("shop_id,name,subscription_expires_at")
+      .not("subscription_expires_at", "is", null).lt("subscription_expires_at", nowIso).gte("subscription_expires_at", daysFromNowIso(-PAYMENT_GRACE_DAYS));
+    const ids = (overdue || []).map((r: any) => r.shop_id);
+    const active = ids.length ? new Set(((await db.from("shops").select("id").in("id", ids).eq("status", "ACTIVE")).data || []).map((s: any) => s.id)) : new Set();
+    for (const r of overdue || []) {
+      if (!active.has(r.shop_id)) continue;
+      const day = Math.floor((Date.now() - new Date(r.subscription_expires_at).getTime()) / 864e5);
+      if (await sendTemplatedNotification(db, PLATFORM_BOT_TOKEN, r.shop_id, "OVERDUE", `${r.subscription_expires_at}#${day}`, templates, {
+        SHOP_NAME: r.name || "Do'koningiz", DAYS_LEFT: String(PAYMENT_GRACE_DAYS - day),
+      })) warnedOverdueCount++;
+    }
+  }
+
+  // ---- 1) Muddati 7 kundan ko'p o'tgan ACTIVE do'konlarni muzlatish --------
   if (autoFreezeOnExpiry) {
     const { data: expiredSettings, error } = await db.from("shop_settings")
-      .select("shop_id,name,subscription_expires_at").not("subscription_expires_at", "is", null).lt("subscription_expires_at", nowIso);
+      .select("shop_id,name,subscription_expires_at").not("subscription_expires_at", "is", null).lt("subscription_expires_at", daysFromNowIso(-PAYMENT_GRACE_DAYS));
     if (error) return json({ error: "expired_query_failed" }, 500);
     const shopIds = (expiredSettings || []).map((r: any) => r.shop_id);
     if (shopIds.length) {
@@ -268,7 +284,9 @@ Deno.serve(async (req: Request) => {
       if (!frozenShopIds.has(r.shop_id)) continue;
       const graceDeadlineIso = r.frozen_delete_at || new Date(new Date(r.frozen_at).getTime() + retentionDays * 24 * 3600 * 1000).toISOString();
       const placeholders = { SHOP_NAME: r.name || "Do'koningiz", RETENTION_DAYS_LEFT: "" };
-      if (isWithinDayWindow(graceDeadlineIso, 7)) {
+      if (isWithinDayWindow(graceDeadlineIso, 30)) {
+        await sendTemplatedNotification(db, PLATFORM_BOT_TOKEN, r.shop_id, "GRACE_30D", graceDeadlineIso, templates, { ...placeholders, RETENTION_DAYS_LEFT: "30" });
+      } else if (isWithinDayWindow(graceDeadlineIso, 7)) {
         if (await sendTemplatedNotification(db, PLATFORM_BOT_TOKEN, r.shop_id, "GRACE_7D", graceDeadlineIso, templates, { ...placeholders, RETENTION_DAYS_LEFT: "7" })) warnedGrace7dCount++;
       } else if (isWithinDayWindow(graceDeadlineIso, 1)) {
         if (await sendTemplatedNotification(db, PLATFORM_BOT_TOKEN, r.shop_id, "GRACE_1D", graceDeadlineIso, templates, { ...placeholders, RETENTION_DAYS_LEFT: "1" })) warnedGrace1dCount++;
@@ -324,7 +342,7 @@ Deno.serve(async (req: Request) => {
   }
 
   return json({
-    frozenCount, warned7dCount, warned3dCount, warned1dCount, warnedGrace7dCount, warnedGrace1dCount,
+    frozenCount, warnedOverdueCount, warned7dCount, warned3dCount, warned1dCount, warnedGrace7dCount, warnedGrace1dCount,
     freezeExpiredTaskCount,
     visitorReminder1dCount, visitorReminder3dCount, visitorReminder7dCount,
   });

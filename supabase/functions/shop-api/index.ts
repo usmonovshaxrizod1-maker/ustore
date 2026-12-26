@@ -15,7 +15,7 @@
 // ============================================================================
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.116.0";
-import { decryptBotToken, encryptBotToken } from "../_shared/bot-token-crypto.ts";
+import { decryptBotToken, encryptBotToken, shopBotToken } from "../_shared/bot-token-crypto.ts";
 import { json, corsHeaders } from "../_shared/http.ts";
 import { normalizeGuestCheckout, createGuestTrackingCode, guestTrackingProjection, guestRateKey } from "../_shared/guest-checkout.ts";
 import { recoverCheckoutAttempt } from "../_shared/checkout-recovery.ts";
@@ -36,7 +36,7 @@ import type { Permission } from "../_shared/permissions.ts";
 import { handleShopDomainAction, requireDomainManager, resolveActiveDomainRoute } from "../_shared/shop-domains.ts";
 import { listShopReviews, manageReview, readReviews, reviewPhotoUpload, saveReview } from "../_shared/reviews.ts";
 import { isShopOpen, readShopSetup, setupMissing } from "../_shared/shop-setup.ts";
-import { ensureTelegramAccount } from "../_shared/account-identity.ts";
+import { ensureTelegramAccount, localPersonId } from "../_shared/account-identity.ts";
 import { issueInitialCredentials, resetCredentialsForTelegram, setCredentialsPasswordForTelegram, changeLogin } from "../_shared/web-auth.ts";
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
@@ -1678,8 +1678,8 @@ async function resolveWebShopPrincipal(db: any, shopId: string, accountId: strin
   const { data: identity, error: identityError } = await db.from("account_identities")
     .select("provider_subject").eq("account_id", accountId).eq("provider", "TELEGRAM").maybeSingle();
   if (identityError) throw identityError;
-  if (!identity?.provider_subject) return { ok: false as const, error: "telegram_identity_required", status: 409 };
-  const tgId = String(identity.provider_subject);
+  // Google bilan kirgan mijoz ham xarid qiladi: Telegram ulanguncha ichki raqam ishlaydi.
+  const tgId = identity?.provider_subject ? String(identity.provider_subject) : await localPersonId(db, accountId);
   // The same server-verified Telegram identity grants platform Super Admin
   // access in platform-api and the Telegram Mini App. Keep web shop access in
   // sync without trusting a browser-supplied role or creating a membership.
@@ -2285,8 +2285,7 @@ async function handleWebPrivateShopAction(db: any, shopId: string, principal: an
     if (!replayed) {
       EdgeRuntime.waitUntil((async () => {
         try {
-          if (!tenant?.tokenCiphertext || !tenant?.tokenIv) throw new Error("missing_tenant_bot_token");
-          const botToken = await decryptBotToken(masterKey, tenant.tokenCiphertext, tenant.tokenIv);
+          const botToken = await shopBotToken(masterKey, tenant?.tokenCiphertext, tenant?.tokenIv);
           await Promise.allSettled([
             backgroundNotifyOrder(db, shopId, botToken, "", mappedOrder, contactName, phone, regionLabelForSnapshot(selected.regionKey), district, address, paymentSnapshot.label || paymentMethod),
             notifyOrderCreatedCustomer(botToken, mappedOrder),
@@ -2531,8 +2530,7 @@ async function handleWebPrivateShopAction(db: any, shopId: string, principal: an
     if (action === "web_order_confirm_received" && orderRow?.payment_status === "PAID") {
       EdgeRuntime.waitUntil((async () => {
         try {
-          if (!tenant?.tokenCiphertext || !tenant?.tokenIv) throw new Error("missing_tenant_bot_token");
-          const botToken = await decryptBotToken(masterKey, tenant.tokenCiphertext, tenant.tokenIv);
+          const botToken = await shopBotToken(masterKey, tenant?.tokenCiphertext, tenant?.tokenIv);
           await checkAndIssueRewards(db, shopId, String(orderRow.tg_id), Number(orderRow.id), Number(orderRow.payable_total || 0), botToken);
         } catch (error: any) {
           console.error("[WEB_ORDER_REWARD_BACKGROUND_FAILED]", { shopId, orderId, code: error?.code || "unknown" });
@@ -2620,8 +2618,7 @@ async function handleWebPrivateShopAction(db: any, shopId: string, principal: an
     if (!replayed) {
       EdgeRuntime.waitUntil((async () => {
         try {
-          if (!tenant?.tokenCiphertext || !tenant?.tokenIv) throw new Error("missing_tenant_bot_token");
-          const botToken = await decryptBotToken(masterKey, tenant.tokenCiphertext, tenant.tokenIv);
+          const botToken = await shopBotToken(masterKey, tenant?.tokenCiphertext, tenant?.tokenIv);
           await notifySupportAdmins(db, shopId, botToken, "", { ...sent.thread, message: body || "📷 Rasm yuborildi / Отправлено изображение" });
         } catch (error: any) {
           console.error("[WEB_SUPPORT_ADMIN_NOTIFY_FAILED]", { shopId, ticketId: sent?.thread?.id || threadId, code: error?.code || "unknown" });
@@ -2775,8 +2772,14 @@ async function shopDisplayNameForMessages(db: any, shopId: string): Promise<stri
 // polling instead (see ustore-shop-app.js's startPolling()). No broadcast
 // channel exists in this codebase anymore.
 
+// Do'kon boti hali ulanmagan bo'lsa, egasi va xodimlarga xabar UStorE botidan boradi.
+function staffBot(botToken: string): string {
+  return botToken || Deno.env.get("USTORE_PLATFORM_BOT_TOKEN") || "";
+}
+
 async function backgroundNotifyOrder(db: any, shopId: string, botToken: string, platformSuperAdminId: string, order: any, fullname: string, phone: string, region: string, district: string, address: string, payMethod: string) {
   try {
+    botToken = staffBot(botToken);
     const shopName = await shopDisplayNameForMessages(db, shopId);
     const source = String(order?.source || "TELEGRAM").toUpperCase() === "WEB" ? "WEB" : "TELEGRAM";
     const sourceLabel = source === "WEB" ? "🌐 Web" : "✈️ Telegram Mini App";
@@ -2920,6 +2923,7 @@ async function triggerRestockTransitions(db: any, shopId: string, before: any, a
 
 async function notifyReceiptAdmins(db: any, shopId: string, botToken: string, platformSuperAdminId: string, orderId: number, path: string): Promise<boolean> {
   try {
+    botToken = staffBot(botToken);
     const { data, error } = await db.storage.from("payment-receipts").createSignedUrl(path, 300);
     if (error || !data?.signedUrl) throw error || new Error("receipt_signed_url_failed");
     const shopName = await shopDisplayNameForMessages(db, shopId);
@@ -2960,6 +2964,7 @@ async function archiveRejectedReceipt(db: any, shopId: string, orderId: number, 
 
 async function notifySupportAdmins(db: any, shopId: string, botToken: string, platformSuperAdminId: string, ticket: any): Promise<void> {
   try {
+    botToken = staffBot(botToken);
     const notifyIds = await adminChatIds(db, shopId, platformSuperAdminId, "support.manage");
     const orderLine = ticket.order_id ? `\n📦 Buyurtma: #${ticket.order_id}` : "";
     const text = `💬 <b>Yangi qo'llab-quvvatlash murojaati</b>\nMijoz: ${ticket.tg_id}${orderLine}\n\n${escapeHtml(String(ticket.message || ""))}`;
@@ -4009,6 +4014,7 @@ Deno.serve(async (req: Request) => {
     // webhook itself), this check just stays as defense in depth.
     const { data: webhookShopRow } = await db.from("shops").select("status").eq("id", botRow.shop_id).maybeSingle();
     if (!webhookShopRow || (webhookShopRow.status !== "ACTIVE" && webhookShopRow.status !== "FROZEN")) return json({ ok: true });
+    if (!botRow.token_ciphertext) return json({ error: "unknown_bot" }, 404);
     const botToken = await decryptBotToken(BOT_TOKEN_MASTER_KEY, botRow.token_ciphertext, botRow.token_iv);
     const expectedSecret = await telegramWebhookSecret(botToken);
     const gotSecret = req.headers.get("x-telegram-bot-api-secret-token") || "";
@@ -4404,7 +4410,7 @@ Deno.serve(async (req: Request) => {
       }
       if (!guest.enabled && action !== 'guest_create_order') return json({ error:'guest_checkout_disabled' },403);
       if (sessionResult.session && action === 'guest_create_order') return json({ error:'already_authenticated' },409);
-      const botToken = action === 'guest_create_order' ? await decryptBotToken(BOT_TOKEN_MASTER_KEY,tenant.tokenCiphertext,tenant.tokenIv) : '';
+      const botToken = action === 'guest_create_order' ? await shopBotToken(BOT_TOKEN_MASTER_KEY,tenant.tokenCiphertext,tenant.tokenIv) : '';
       ctx = { ...tenant, tgId:null, botToken } as unknown as ShopContext;
     } else if (isWebAdminRequest) {
       // Public/customer web actions returned above. Reaching the legacy admin
@@ -4432,7 +4438,7 @@ Deno.serve(async (req: Request) => {
         // Some legacy admin actions (receipt approval/reward notifications)
         // legitimately need the tenant bot server-side. It is never returned
         // to the browser and public 5a projections still never decrypt it.
-        botToken = await decryptBotToken(BOT_TOKEN_MASTER_KEY, tenantResult.tenant.tokenCiphertext, tenantResult.tenant.tokenIv);
+        botToken = await shopBotToken(BOT_TOKEN_MASTER_KEY, tenantResult.tenant.tokenCiphertext, tenantResult.tenant.tokenIv);
       } catch (error: any) {
         console.error("[WEB_ADMIN_BOT_TOKEN_DECRYPT_FAILED]", { shopId: tenantResult.tenant.shopId, code: error?.code || "unknown" });
         return json({ error: "bot_token_decrypt_failed" }, 500);
@@ -7682,7 +7688,7 @@ Deno.serve(async (req: Request) => {
           db.from("orders").select("id", { count: "exact", head: true }).eq("shop_id", shopId).in("status", ["NEW", "PROCESSING"]),
           db.from("products").select("id,name,stock,variants,status,sold_count").eq("shop_id", shopId).neq("status", "DELETED"),
           buildUsersSummaryFast(db, shopId),
-          db.from("shop_settings").select("low_stock_threshold").eq("shop_id", shopId).maybeSingle(),
+          db.from("shop_settings").select("low_stock_threshold,subscription_expires_at").eq("shop_id", shopId).maybeSingle(),
         ]);
         if (ordersAllR.error) throw ordersAllR.error; if (activeR.error) throw activeR.error; if (productsR.error) throw productsR.error;
         const lowStockThreshold = resolveLowStockThreshold(settingsR.data?.low_stock_threshold);
@@ -7765,7 +7771,10 @@ Deno.serve(async (req: Request) => {
         }
         const revenueByProduct = [...revenueByProductMap.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 15);
 
+        const subscriptionEnd = Date.parse(String(settingsR.data?.subscription_expires_at || ""));
         return json({
+          // Faqat do'kon egasiga: necha kun qoldi (0 va undan kam = muddat o'tgan, 7 kunlik ruxsat ichida).
+          subscriptionDaysLeft: (isSuperAdmin || membershipRow?.role === "OWNER") && Number.isFinite(subscriptionEnd) ? Math.ceil((subscriptionEnd - Date.now()) / 86400000) : null,
           sales: {
             today: sumOrders(todayRows), todayCount: todayRows.length,
             week: sumOrders(week7Rows), weekCount: week7Rows.length,

@@ -35,6 +35,12 @@ export async function encryptBotToken(masterKeyB64: string, token: string): Prom
   const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(token));
   return { ciphertext: bytesToBase64(new Uint8Array(cipherBuf)), iv: bytesToBase64(iv) };
 }
+// Boti hali ulanmagan do'konda kalit bo'sh: xato emas, bo'sh satr qaytadi. Bo'sh kalit bilan
+// hech qachon imzo TEKSHIRILMAYDI (verifyTelegramInitData va webhook buni rad etadi).
+export async function shopBotToken(masterKeyB64: string, ciphertextB64: string, ivB64: string): Promise<string> {
+  return ciphertextB64 ? await decryptBotToken(masterKeyB64, ciphertextB64, ivB64) : "";
+}
+
 export async function decryptBotToken(masterKeyB64: string, ciphertextB64: string, ivB64: string): Promise<string> {
   const key = await importMasterKey(masterKeyB64);
   const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(ivB64) }, key, base64ToBytes(ciphertextB64));

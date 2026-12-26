@@ -65,7 +65,7 @@ test('Dashboard\'s new "Action Required" block (spec 34-band) is the FIRST secti
 test('platform_admin_dashboard_summary now additionally computes supportOpenCount (platform_support_tickets where status=OPEN), awaitingBotConnectCount (APPROVED NEW_SHOP requests still missing applied_at — same real signal as awaitingProvisioning), and freezeExpiredCount, plus pushes SUPPORT_WAITING attention items for each open ticket — all purely additive, the 4 pre-existing counters are untouched', () => {
   const block = actionBlock('platform_admin_dashboard_summary');
   assert.match(block, /db\.from\("platform_support_tickets"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("status", "OPEN"\)/);
-  assert.match(block, /db\.from\("subscription_requests"\)\.select\("id", \{ count: "exact", head: true \}\)\.eq\("kind", "NEW_SHOP"\)\.eq\("status", "APPROVED"\)\.is\("applied_at", null\)/);
+  assert.match(block, /db\.from\("shop_bots"\)\.select\("id", \{ count: "exact", head: true \}\)\.gte\("telegram_bot_id", LOCAL_BOT_FROM\)/, 'shops whose site is open but bot is not connected yet');
   assert.match(block, /type: "SUPPORT_WAITING", ticketId: t\.id,/);
   assert.match(block, /supportOpenCount: supportOpenCount \|\| 0,/);
   assert.match(block, /awaitingBotConnectCount: awaitingBotConnectCount \|\| 0,/);

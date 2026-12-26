@@ -20,6 +20,7 @@ export async function verifyTelegramInitData(initData: string, botToken: string,
   | { ok: false; reason: string }
 > {
   try {
+    if (!botToken) return { ok: false, reason: "bot_not_connected" };
     if (!initData) return { ok: false, reason: "missing_init_data" };
     const params = new URLSearchParams(initData);
     if (new Set(params.keys()).size !== Array.from(params.keys()).length) return { ok: false, reason: "duplicate_fields" };
@@ -50,11 +51,13 @@ export async function verifyTelegramInitData(initData: string, botToken: string,
 // storing a second secret anywhere. "ustore:" prefix keeps this namespaced
 // from any other use of the same token elsewhere.
 export async function telegramWebhookSecret(botToken: string): Promise<string> {
+  if (!botToken) throw new Error("bot_not_connected");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`ustore:${botToken}`));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
 }
 
 export async function telegramApi(botToken: string, method: string, payload: any) {
+  if (!botToken) throw new Error("bot_not_connected");
   const res = await fetch(`https://api.telegram.org/bot${botToken}/${method}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

@@ -1059,7 +1059,7 @@
     if (p === 'REQUEST_DETAILS') return pageShell("So'rov tafsilotlari", renderRequestDetailsBody(), { onBack: "switchTab('requests')" });
     if (p === 'MY_REQUESTS') return pageShell("Arizalarim", renderMyRequestsBody(), { onBack: "goHomePage()" });
     if (p === 'MY_REQUEST_DETAILS') return pageShell("Ariza holati", renderMyRequestDetailsBody(), { onBack: "openMyRequests()" });
-    if (p === 'REQUEST_PROVISION') return pageShell("Do'kon qo'shish", renderRequestProvisioningBody(), { onBack: `openRequestDetails('${provisioningRequestId || selectedRequestId || ''}')` });
+    if (p === 'REQUEST_PROVISION') return pageShell('Botni ulash', renderRequestProvisioningBody(), { onBack: `openRequestDetails('${provisioningRequestId || selectedRequestId || ''}')` });
     if (p === 'ADMIN_LANDING_SLIDES') return pageShell('Reklama slayderi', renderAdminLandingSlidesBody(), { onBack: "switchTab('settings')" });
     if (p === 'ADMIN_PAYMENT_SETTINGS') return pageShell("To'lov sozlamalari", renderAdminPaymentSettingsBody(), { onBack: "switchTab('settings')" });
     if (p === 'ADMIN_NOTIFICATION_SETTINGS') return pageShell("Avtomatik xabarlar", renderAdminNotificationSettingsBody(), { onBack: "switchTab('settings')" });
@@ -1718,7 +1718,6 @@
     if (newShopDraftSyncTimer) { clearTimeout(newShopDraftSyncTimer); newShopDraftSyncTimer = null; }
   }
   function startNewShopFlow() {
-    if (blockedUntilTelegram()) return;
     const origin = currentTab;
     resetSubscriptionFlow();
     prepareNewShopIdentity();
@@ -1730,7 +1729,6 @@
     openPage('PAYMENT');
   }
   function startNewShopWithTariff(tariffId) {
-    if (blockedUntilTelegram()) return;
     const origin = currentTab;
     resetSubscriptionFlow();
     const period = tariffBillingPeriod;
@@ -2027,6 +2025,9 @@
         <p class="plat-change-note">${pIcon('info',13)} Hisob qolgan obunangizning to'langan qiymati asosida serverda bajariladi.</p>
       </section>`;
   }
+  function payTermsHtml() {
+    return `<p class="buy-terms">Bossangiz, <a href="#" onclick="event.preventDefault(); openTermsPage('PAYMENT');">shartlar</a> va <a href="#" onclick="event.preventDefault(); openPrivacyPage('PAYMENT');">maxfiylik siyosatiga</a> rozisiz.</p>`;
+  }
   function renderPaymentMethodChoice(m) {
     const type = String(m.methodType || '').toUpperCase();
     const selected = selectedPaymentMethodType === type && selectedPaymentMethodId === m.id;
@@ -2121,13 +2122,13 @@
       ${hasCard || externalMethods.length ? `<div class="buy-methods plat-payment-method-grid">
         ${externalMethods.map(renderPaymentMethodChoice).join('')}
         ${hasCard ? `<button type="button" class="plat-payment-method-choice ${selectedPaymentMethodType === 'CARD' ? 'selected' : ''}" aria-pressed="${selectedPaymentMethodType === 'CARD'}" onclick="selectCardPayment()">${paymentProviderBadge('CARD')}<b>Karta</b></button>` : ''}
-      </div>` : `<div class="plat-payment-empty-methods"><span class="sh-pic"><img src="./img/credit_card.webp" alt=""></span><div><b>To‘lov usuli hali yo‘q</b><small>Yordam bo‘limiga yozing.</small></div></div>`}
+      </div>${paymentInfo?.autoClick && !selectedPaymentMethodType ? payTermsHtml() : ''}` : `<div class="plat-payment-empty-methods"><span class="sh-pic"><img src="./img/credit_card.webp" alt=""></span><div><b>To‘lov usuli hali yo‘q</b><small>Yordam bo‘limiga yozing.</small></div></div>`}
       ${chosen ? `${renderChosenPayment(chosenExternal)}
         <input type="file" id="plat-receipt-input" class="hidden" onchange="onReceiptPicked(event)">
         ${receiptFile ? `<div class="plat-upload-selected">${receiptPreviewUrl ? `<img src="${receiptPreviewUrl}" alt="Chek">` : `<span>${pIcon('file',20)}</span>`}<div><b>Chek qo‘shildi</b></div><button class="plat-upload-remove" onclick="clearReceiptFile()" aria-label="Chekni olib tashlash">×</button></div>`
           : `<button type="button" class="buy-receipt" onclick="document.getElementById('plat-receipt-input').click()">${pIcon('upload',15)} Chek qo‘shish <small>ixtiyoriy</small></button>`}
         <button type="button" class="primary buy-paid plat-payment-submit" ${submittingRequest ? 'disabled' : 'onclick="submitSubscriptionRequest()"'}>${submittingRequest ? '<span class="spinner"></span> Yuborilmoqda...' : `${pIcon('check',16)} To‘ladim`}</button>
-        <p class="buy-terms">Bossangiz, <a href="#" onclick="event.preventDefault(); openTermsPage('PAYMENT');">shartlar</a> va <a href="#" onclick="event.preventDefault(); openPrivacyPage('PAYMENT');">maxfiylik siyosatiga</a> rozisiz.</p>` : ''}
+        ${payTermsHtml()}` : ''}
       ${connectError ? `<div class="notice error">${escapeHtml(connectError)}</div>` : ''}
     </div>`;
   }
@@ -2151,6 +2152,7 @@
   // Usul bosilishi bilan to'lov ilovasi ochiladi: oraliq oyna yo'q.
   async function openExternalPaymentDirect(methodId) {
     const m = platformPaymentMethods.find((x) => x.id === methodId);
+    if (paymentInfo?.autoClick && String(m?.methodType || '').toUpperCase() === 'CLICK') { await payWithClick(m); return; }
     if (!m?.paymentUrl) return;
     selectedPaymentMethodType = String(m.methodType || '').toUpperCase();
     selectedPaymentMethodId = m.id;
@@ -2217,6 +2219,32 @@
       reader.readAsDataURL(file);
     });
   }
+  function subscriptionFormError() {
+    const serviceError = globalThis.UStoreServiceAddons.validate(checkoutServices, flowKind);
+    if (serviceError) return serviceError;
+    if (flowKind !== 'NEW_SHOP') return '';
+    newShopName = String(document.getElementById('plat-new-shop-name')?.value || newShopName || '').trim();
+    newShopOwnerTelegramId = newShopOwnerTelegramId || newShopOwnerId();
+    if (newShopName.length < 2) return "Do'kon nomini kiriting.";
+    return /^\d{5,15}$/.test(newShopOwnerTelegramId) ? '' : 'Akkaunt aniqlanmadi. Qayta kiring.';
+  }
+  async function sendSubscriptionRequest(receiptImageUpload) {
+    return await callPlatformApi('platform_submit_subscription_request', {
+      kind: flowKind, shopId: flowShopId || undefined, tariffId: flowTariffId,
+      requestId: flowKind === 'NEW_SHOP' ? (preparedNewShopRequestId || undefined) : undefined,
+      billingPeriod: tariffBillingPeriod, upgradeAction: flowUpgradeAction || undefined,
+      requesterUsername: (tg?.initDataUnsafe?.user?.username) || null,
+      requesterFirstName: (tg?.initDataUnsafe?.user?.first_name) || null,
+      receiptImageUpload,
+      paymentMethod: selectedPaymentMethodType,
+      paymentMethodId: selectedPaymentMethodId || undefined,
+      consentAccepted: true,
+      addons: buildCheckoutAddonsPayload(),
+      submissionKey: serviceSubmissionKey || (serviceSubmissionKey=globalThis.UStoreServiceAddons.secureUuid()),
+      shopName: flowKind === 'NEW_SHOP' ? newShopName.trim() : undefined,
+      ownerTelegramId: flowKind === 'NEW_SHOP' ? newShopOwnerTelegramId : undefined,
+    });
+  }
   async function submitSubscriptionRequest() {
     if (submittingRequest) return;
     if(resumedSubmittedRequestId){
@@ -2230,14 +2258,8 @@
       finally{submittingRequest=false;rerenderActivePage();}
       return;
     }
-    const serviceError=globalThis.UStoreServiceAddons.validate(checkoutServices,flowKind);
-    if(serviceError){showToast(serviceError,'warning');return;}
-    if (flowKind === 'NEW_SHOP') {
-      newShopName = String(document.getElementById('plat-new-shop-name')?.value || newShopName || '').trim();
-      newShopOwnerTelegramId = newShopOwnerTelegramId || newShopOwnerId();
-      if (newShopName.length < 2) { showToast("Do'kon nomini kiriting.", 'warning'); return; }
-      if (!/^\d{5,15}$/.test(newShopOwnerTelegramId)) { showToast("Telegram akkaunt aniqlanmadi. Qayta kiring.", 'warning'); return; }
-    }
+    const formError = subscriptionFormError();
+    if (formError) { showToast(formError, 'warning'); return; }
     if (!selectedPaymentMethodType) { showToast("Avval to'lov usulini tanlang.", 'warning'); return; }
     if (selectedPaymentMethodType !== 'CARD' && !externalPaymentOpened) { showToast("Avval tanlangan to'lov usuliga o'tib to'lovni amalga oshiring.", 'warning'); return; }
     const hasCard = !!paymentInfo?.cardNumber && paymentInfo?.isActive !== false;
@@ -2253,21 +2275,7 @@
     rerenderActivePage();
     try {
       const receiptImageUpload = receiptFile ? { base64: await fileToBase64(receiptFile), mimeType: receiptFile.type, fileName: receiptFile.name } : undefined;
-      const result = await callPlatformApi('platform_submit_subscription_request', {
-        kind: flowKind, shopId: flowShopId || undefined, tariffId: flowTariffId,
-        requestId: flowKind === 'NEW_SHOP' ? (preparedNewShopRequestId || undefined) : undefined,
-        billingPeriod: tariffBillingPeriod, upgradeAction: flowUpgradeAction || undefined,
-        requesterUsername: (tg?.initDataUnsafe?.user?.username) || null,
-        requesterFirstName: (tg?.initDataUnsafe?.user?.first_name) || null,
-        receiptImageUpload,
-        paymentMethod: selectedPaymentMethodType,
-        paymentMethodId: selectedPaymentMethodId || undefined,
-        consentAccepted: true,
-        addons: buildCheckoutAddonsPayload(),
-        submissionKey: serviceSubmissionKey || (serviceSubmissionKey=globalThis.UStoreServiceAddons.secureUuid()),
-        shopName: flowKind === 'NEW_SHOP' ? newShopName.trim() : undefined,
-        ownerTelegramId: flowKind === 'NEW_SHOP' ? newShopOwnerTelegramId : undefined,
-      });
+      const result = await sendSubscriptionRequest(receiptImageUpload);
       lastSubmittedRequestId = result.requestId;
       lastSubmittedHadReceipt = !!receiptFile;
       paymentClaimConfirmed = !!receiptFile;
@@ -2294,7 +2302,9 @@
       if (receiptPreviewUrl) { try { URL.revokeObjectURL(receiptPreviewUrl); } catch (_) {} }
       receiptPreviewUrl = null;
       try { await loadMyRequests(false); } catch (_) {}
+      autoPayUrl = null;
       openPage('REQUEST_SENT');
+      watchSentRequest();
     } catch (e) {
       connectError = e.message || String(e);
       rerenderActivePage();
@@ -2303,18 +2313,66 @@
     }
   }
 
+  // Natija shu ekranning o'zida chiqadi: sahifa ochiq turganda holat vaqti-vaqti bilan so'raladi.
+  let sentWatch = null;
+  function watchSentRequest() {
+    clearInterval(sentWatch);
+    sentWatch = setInterval(async () => {
+      if (activePage !== 'REQUEST_SENT') { clearInterval(sentWatch); return; }
+      if (document.hidden) return;
+      const before = myRequests.find((x) => x.id === lastSubmittedRequestId)?.status;
+      try { await loadMyRequests(false); } catch (_) { return; }
+      const now = myRequests.find((x) => x.id === lastSubmittedRequestId);
+      if (now && now.status !== before && now.status !== 'NEW') { clearInterval(sentWatch); if (activePage === 'REQUEST_SENT') rerenderActivePage(); }
+    }, autoPayUrl ? 4000 : 15000);
+  }
+  // Click avtomatik: ariza yaratiladi, to'lov oynasi ochiladi, tasdiqni server Click'dan oladi.
+  let autoPayUrl = null;
+  async function payWithClick(method) {
+    if (submittingRequest) return;
+    const error = subscriptionFormError();
+    if (error) { showToast(error, 'warning'); return; }
+    submittingRequest = true;
+    // Brauzer yangi oynani faqat bosish paytida ochadi: bo'sh oyna oldindan ochiladi.
+    const page = tg?.openLink ? null : window.open('', '_blank');
+    try {
+      selectedPaymentMethodType = 'CLICK'; selectedPaymentMethodId = method.id;
+      const requestId = resumedSubmittedRequestId || (await sendSubscriptionRequest()).requestId;
+      const { url } = await callPlatformApi('platform_start_auto_payment', { requestId });
+      lastSubmittedRequestId = requestId; lastSubmittedHadReceipt = false; paymentClaimConfirmed = true; autoPayUrl = url;
+      if (page) { page.opener = null; page.location.href = url; } else if (tg?.openLink) tg.openLink(url);
+      try { await loadMyRequests(false); } catch (_) {}
+      openPage('REQUEST_SENT');
+      watchSentRequest();
+    } catch (e) { page?.close(); showToast(e.message || 'Click ochilmadi. Qayta urinib ko‘ring.', 'error'); }
+    finally { submittingRequest = false; }
+  }
   function renderRequestSentBody() {
     const shop = flowShopId ? myShops.find((s) => s.id === flowShopId) : null;
     const context = flowKind === 'NEW_SHOP'
-      ? "Keyin do‘koningiz ochiladi."
+      ? "Tasdiqlanishi bilan saytingiz o‘zi ochiladi. Botni keyin ulab beramiz."
       : flowUpgradeAction === 'EXTEND'
         ? "Tasdiqlangach obuna muddati mavjud tugash sanasining ustiga qo'shiladi."
         : `Tasdiqlangach ${shop ? escapeHtml(shop.shopName || shop.botUsername || 'do‘kon') : 'do‘kon'} uchun yangi tarif faollashadi.`;
+    const sent = myRequests.find((x) => x.id === lastSubmittedRequestId);
+    if (sent?.status === 'APPROVED' && (flowKind !== 'NEW_SHOP' || sent.shopCreated)) return `
+      <div class="plat-request-success">
+        ${successIcon(`opened:${sent.id}`, 26)}<h2>${flowKind === 'NEW_SHOP' ? 'Do‘koningiz ochildi' : 'To‘lov qabul qilindi'}</h2>
+        ${sent.siteUrl ? `<p>${escapeHtml(siteName(sent.siteUrl))}</p><a class="primary plat-link-primary" href="${escapeHtml(sent.siteUrl)}" target="_blank" rel="noopener">${pIcon('shop',16)} Saytni ochish</a><small>Telegram botni keyin biz ulab beramiz.</small>` : ''}
+        <button class="${sent.siteUrl ? 'secondary' : 'primary'}" onclick="goHomePage()">Bosh sahifa</button>
+      </div>`;
+    if (autoPayUrl) return `
+      <div class="plat-request-success">
+        <span class="pay-wait">${pIcon('clock', 26)}</span><h2>To‘lov kutilmoqda</h2>
+        <p>Click’da to‘lang. ${flowKind === 'NEW_SHOP' ? 'Sayt shu zahoti o‘zi ochiladi.' : 'Obuna o‘zi yangilanadi.'}</p>
+        <a class="primary plat-link-primary" href="${escapeHtml(autoPayUrl)}" target="_blank" rel="noopener">Click’ni ochish</a>
+        <button class="secondary" onclick="goHomePage()">Keyinroq</button>
+      </div>`;
     const needsClaimRetry = !paymentClaimConfirmed;
     return `
       <div class="plat-request-success">
         ${successIcon(`request:${flowShopId || flowKind}:${new Date().toDateString()}`, 26)}<h2>Yuborildi</h2>
-        <p>${needsClaimRetry ? "So'rov yaratildi, lekin vaqtni tasdiqlashda aloqa uzildi. Pastdagi tugmani yana bir marta bosing." : "To‘lovni tekshirib, Telegram orqali xabar beramiz."}</p>
+        <p>${needsClaimRetry ? "So'rov yaratildi, lekin vaqtni tasdiqlashda aloqa uzildi. Pastdagi tugmani yana bir marta bosing." : (needsTelegram() ? 'To‘lovni tekshiryapmiz. Natija shu yerda chiqadi.' : 'To‘lovni tekshirib, Telegram orqali xabar beramiz.')}</p>
         <div class="plat-request-status">${pIcon('clock',15)} Tekshirilmoqda</div>
         ${needsClaimRetry ? `
           <div class="plat-payment-claim-box is-soft">
@@ -2421,8 +2479,25 @@
   // modifikatori), LEKIN logo yo'q (harf-fallback) holatda ESKI kvadrat
   // ko'rinish TO'LIQ saqlanadi — shu sabab bu ikkalasi ALOHIDA klass.
   function shopAvatarClass(s) { return s.logoUrl ? 'is-logo' : ''; }
+  // 800 trillion va undan yuqori raqam: Telegram'i yo'q, Google orqali kirgan odam (server beradi).
+  const personIdText = (id) => !id ? 'Akkaunt ko‘rsatilmagan' : Number(id) >= 8e14 ? 'Google orqali kirgan' : `Telegram ID: ${id}`;
+  const siteName = (url) => String(url || '').replace(/^https:\/\//, '');
+  // Do'konni ochish: avval sayti, sayti hali yoqilmagan bo'lsa boti.
+  function shopOpenUrl(s) { return s.siteUrl || (s.botUsername ? `https://t.me/${s.botUsername}` : ''); }
+  // Muddat tugagach do'kon yana 7 kun ishlaydi. Shu kunlar soni, boshqa holatda null.
+  function graceLeft(s) {
+    const left = daysUntil(s.subscriptionExpiresAt);
+    return s.status === 'ACTIVE' && left !== null && left <= 0 ? Math.max(0, 7 + left) : null;
+  }
+  function graceNoticeHtml(s) {
+    const grace = graceLeft(s);
+    if (grace === null) return '';
+    return `<div class="plat-shop-status-row is-danger">${pIcon('calendar', 14)}<span><b>To‘lov vaqti keldi.</b> Do‘kon ${grace > 0 ? `yana ${grace} kun ishlaydi` : 'bugun muzlatiladi'}. Bu kunlar yangi muddatdan olinadi.</span></div>`;
+  }
   function shopStatusRowHtml(s) {
     const left = daysUntil(s.subscriptionExpiresAt);
+    if (graceLeft(s) !== null) return graceNoticeHtml(s);
+    if (!s.botUsername && s.siteUrl) return `<div class="plat-shop-status-row is-ok">${pIcon('check', 14)}<span>Sayt ishlayapti. Botni biz ulab beramiz.</span></div>`;
     if (!s.botUsername) return `<div class="plat-shop-status-row is-warn">${pIcon('bolt', 14)}<span>Bot ulanmagan</span></div>`;
     if (left !== null && left <= 0) return `<div class="plat-shop-status-row is-danger">${pIcon('calendar', 14)}<span>Obuna tugagan</span></div>`;
     if (left !== null && left <= 7) return `<div class="plat-shop-status-row is-warn">${pIcon('calendar', 14)}<span>Obuna tez orada tugaydi. Uzaytirishni unutmang.</span></div>`;
@@ -2439,8 +2514,8 @@
     const renew = gone ? '' : noPlan
       ? `<button type="button" class="secondary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>`
       : `<button type="button" class="secondary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Uzaytirish</button>`;
-    const address = shop.botUsername && !gone
-      ? `<a class="st-shop-link" href="https://t.me/${escapeHtml(shop.botUsername)}" target="_blank" rel="noopener">@${escapeHtml(shop.botUsername)} ↗</a>`
+    const address = shopOpenUrl(shop) && !gone
+      ? `<a class="st-shop-link" href="${escapeHtml(shopOpenUrl(shop))}" target="_blank" rel="noopener">${escapeHtml(shop.siteUrl ? siteName(shop.siteUrl) : '@' + shop.botUsername)} ↗</a>`
       : `<small class="st-shop-link is-off">${gone ? 'Yopilgan' : 'Bot ulanmoqda'}</small>`;
     return `<article class="st-shop ${ending ? 'is-expiring' : ''} ${gone ? 'is-inactive' : ''}">
       <header class="st-shop-head"><span class="plat-shop-avatar plat-shop-avatar-lg ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><h2>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</h2>${address}</div><span class="status-pill status-${shop.status}">${statusLabel(shop.status)}</span></header>
@@ -2449,6 +2524,7 @@
         <div><small>Mahsulot</small><b>${Number(shop.usedProductCount || 0)}${limit ? `<em>/${limit}</em>` : ''}</b></div>
         <div class="${ending ? 'is-warn' : ''}"><small>Obuna</small><b>${term}</b></div>
       </div>
+      ${graceNoticeHtml(shop)}
       <div class="st-shop-actions"><button type="button" class="primary" onclick="openMyShopManage('${shop.id}')">Boshqarish</button>${renew}</div>
     </article>`;
   }
@@ -2486,20 +2562,21 @@
       ['MY_SHOP_SUB_SUBSCRIPTION', 'diamond', 'Obuna va tarif', shop.tariffName || 'Tarifsiz'],
       ['MY_SHOP_SUB_PAYMENTS', 'wallet', "To'lovlar", 'Tarix'],
       ['MY_SHOP_SUB_ADDONS', 'layers', 'Xizmatlar', 'Tovar, domen'],
-      ['MY_SHOP_SUB_BOT', 'bot', 'Bot', shop.botUsername ? '@'+shop.botUsername : "Ulanmagan"],
+      ['MY_SHOP_SUB_BOT', 'bot', 'Bot', shop.botUsername ? '@'+shop.botUsername : "Ulab beramiz"],
       ['MY_SHOP_SUB_SUPPORT', 'headset', 'Yordam', 'Savol yozish'],
       // An active shop needs no status screen: the pill above already says it.
       ['MY_SHOP_SUB_STATUS', 'lock', "Do'kon holati", statusLabel(shop.status)],
     ].filter(([page]) => page !== 'MY_SHOP_SUB_STATUS' || shop.status !== 'ACTIVE');
     return `
       <section class="st-shop ${warn ? 'is-expiring' : ''}">
-        <header class="st-shop-head"><span class="plat-shop-avatar plat-shop-avatar-lg ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><h2>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</h2><small class="st-shop-link is-off">${shop.botUsername ? '@' + escapeHtml(shop.botUsername) : 'Bot ulanmoqda'}</small></div><span class="status-pill status-${shop.status}">${statusLabel(shop.status)}</span></header>
+        <header class="st-shop-head"><span class="plat-shop-avatar plat-shop-avatar-lg ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><h2>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</h2><small class="st-shop-link is-off">${escapeHtml(shop.siteUrl ? siteName(shop.siteUrl) : shop.botUsername ? '@' + shop.botUsername : 'Bot ulanmoqda')}</small></div><span class="status-pill status-${shop.status}">${statusLabel(shop.status)}</span></header>
         <div class="plat-dashboard-kpis">
           <div><small>Buyurtma</small><b>${Number(shop.ordersToday || 0)}</b></div>
           <div><small>Mahsulot</small><b>${Number(shop.usedProductCount || 0)}${limit ? `<em>/${limit}</em>` : ''}</b></div>
           <div class="${warn ? 'is-warn' : ''}"><small>Obuna</small><b>${left === null ? '—' : left <= 0 ? 'Tugagan' : `${left} kun`}</b></div>
         </div>
-        ${shop.botUsername ? `<div class="st-shop-actions is-one"><a class="primary" href="https://t.me/${escapeHtml(shop.botUsername)}" target="_blank" rel="noopener">${pIcon('shop',16)} Do'konni ochish</a></div>` : ''}
+        ${graceNoticeHtml(shop)}
+        ${shopOpenUrl(shop) ? `<div class="st-shop-actions is-one"><a class="primary" href="${escapeHtml(shopOpenUrl(shop))}" target="_blank" rel="noopener">${pIcon('shop',16)} Do'konni ochish</a></div>` : ''}
       </section>
       <div class="plat-shop-nav-rows st-tiles">
         ${rows.map(([page, icon, title, subtitle]) => `
@@ -2556,7 +2633,7 @@
       </section>
       <section class="plat-shop-detail-card plat-shop-sub-manage">
         <div class="plat-section-heading"><div><h2>Obunani boshqarish</h2><p>${noPlan ? "Tarif tanlab do'kon obunasini faollashtiring." : `Joriy tarif: ${escapeHtml(shop.tariffName || '')}${tariff ? ` · ${money(tariff.price)}/oy` : ''}`}</p></div></div>
-        ${noPlan ? `<button class="primary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>` : `<div class="plat-shop-detail-actions"><button class="primary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Obunani uzaytirish</button><button class="secondary" onclick="startUpgradeFor('${shop.id}')">${pIcon('swap',16)} Tarifni o'zgartirish</button></div><div class="plat-preserve-days-note">${pIcon('check',15)}<span>Qolgan kunlar kuyib ketmaydi.</span></div>`}
+        ${noPlan ? `<button class="primary" onclick="startUpgradeFor('${shop.id}')">${pIcon('diamond',16)} Tarif tanlash</button>` : `<div class="plat-shop-detail-actions"><button class="primary" onclick="startExtendFor('${shop.id}')">${pIcon('calendar',16)} Obunani uzaytirish</button><button class="secondary" onclick="startUpgradeFor('${shop.id}')">${pIcon('swap',16)} Tarifni o'zgartirish</button></div><div class="plat-preserve-days-note">${pIcon('check',15)}<span>${graceLeft(shop) === null ? 'Qolgan kunlar kuyib ketmaydi.' : 'Muddatdan keyin ishlagan kunlar yangi muddatdan olinadi.'}</span></div>`}
       </section>
       <section class="plat-shop-detail-card plat-shop-addons-card">
         <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>
@@ -2587,7 +2664,8 @@
     return `
       <section class="plat-shop-detail-card">
         <div class="plat-section-heading"><div><h2>Do'kon boshqaruvi</h2></div></div>
-        ${shop.botUsername ? `<a class="primary plat-shop-open-main" href="https://t.me/${escapeHtml(shop.botUsername)}" target="_blank" rel="noopener">${pIcon('shop',16)} Do'konni ochish</a>` : `<button class="secondary" disabled>${pIcon('shop',16)} Bot hali ulanmagan</button>`}
+        ${shop.botUsername ? `<a class="primary plat-shop-open-main" href="https://t.me/${escapeHtml(shop.botUsername)}" target="_blank" rel="noopener">${pIcon('bot',16)} Botni ochish</a>` : `<div class="plat-shop-status-row is-warn">${pIcon('clock',14)}<span>Botni biz yaratib ulaymiz. Sayt hozir ham ishlayapti.</span></div>`}
+        ${shop.siteUrl ? `<a class="${shop.botUsername ? 'secondary' : 'primary'} plat-shop-open-main" href="${escapeHtml(shop.siteUrl)}" target="_blank" rel="noopener">${pIcon('shop',16)} Saytni ochish</a>` : ''}
         <div class="plat-shop-detail-info-grid"><div><span>${pIcon('bag',15)}</span><b>Bugungi buyurtmalar</b><strong>${Number(shop.ordersToday || 0)}</strong></div><div><span>${pIcon('chat',15)}</span><b>Jami buyurtmalar</b><strong>${Number(shop.usedOrderCount || 0)}</strong></div></div>
       </section>
     `;
@@ -2805,7 +2883,7 @@
     return `
       <div class="plat-guide-card"><h3>Boshlash uchun 5 qadam</h3><div class="plat-guide-timeline">${[['diamond','Tarif tanlang'],['shop',"Do'kon ma'lumotlari"],['box',"Mahsulot qo'shing"],['truck',"To'lov va yetkazib berish"],['rocket','Savdoni ishga tushiring']].map(([i,t],idx)=>`<div><em>${idx+1}</em><span>${pIcon(i,17)}</span><b>${t}</b></div>`).join('')}</div></div>
       <div class="plat-guide-card"><h3>Muhim sozlamalar</h3>${[['info',"Do'kon ma'lumotlari"],['box','Katalog va mahsulotlar'],['truck','Yetkazib berish parametrlar'],['card','Click / Payme / ekvayring'],['layers','BILLZ integratsiyasi']].map(([i,t])=>`<div class="plat-guide-row"><span>${pIcon(i,17)}</span><b>${t}</b><em>›</em></div>`).join('')}</div>
-      ${myShop?.botUsername ? `<a class="primary plat-link-primary" href="https://t.me/${escapeHtml(myShop.botUsername)}" target="_blank" rel="noopener">Do'konni ochish</a>` : `<button class="primary" onclick="openPage('TARIFFS')">Tarif tanlab boshlash</button>`}
+      ${myShop && shopOpenUrl(myShop) ? `<a class="primary plat-link-primary" href="${escapeHtml(shopOpenUrl(myShop))}" target="_blank" rel="noopener">Do'konni ochish</a>` : `<button class="primary" onclick="openPage('TARIFFS')">Tarif tanlab boshlash</button>`}
       <button class="secondary" onclick="openSupportPage()">${pIcon('headset',16)} Do'kon sozlash bo'yicha yordam</button>
     `;
   }
@@ -2878,7 +2956,6 @@
   }
   // Yordam tabidagi savol maydoni: chat ochiladi va xabar o'sha zahoti ketadi.
   function submitNewSupportMessage() {
-    if (blockedUntilTelegram()) return;
     const field = document.getElementById('plat-support-new-msg');
     const text = (field?.value || '').trim();
     if (!text) { showToast('Savolingizni yozing.', 'warning'); return; }
@@ -2886,12 +2963,10 @@
     openSupportChat().send(text);
   }
   async function openSupportPage(view) {
-    if (blockedUntilTelegram()) return;
     if (view === 'history' && !mySupportTickets.length) await loadMySupportTickets();
     openSupportChat({ showHistory: view === 'history' });
   }
   function openSupportThread(ticketId) {
-    if (blockedUntilTelegram()) return;
     const ticket = mySupportTickets.find((t) => t.id === Number(ticketId));
     openSupportChat({ ticketId, closed: ticket?.status === 'CLOSED', subtitle: ticket ? supportTicketName(ticket) : `Murojaat #${ticketId}` });
   }
@@ -3013,7 +3088,7 @@
       if (!activePage && (currentTab === 'profile' || currentTab === 'settings')) render();
     }).catch(() => { googleAccountRequested = false; });
   }
-  // Google bilan kirgan, Telegram'i hali yo'q akkaunt: kabinet bo'sh, bir bosishda ulanadi.
+  // Google bilan kirgan akkaunt Telegramsiz ham to'liq ishlaydi. Telegram keyin ulanadi: do'kon ham, arizalar ham o'zi ko'chadi.
   function needsTelegram() { return !!browserBridge && browserPlatformActor?.telegramLinked === false; }
   async function linkTelegramAccount() {
     try { await callPlatformApi('web_link_telegram', {}); }
@@ -3027,7 +3102,7 @@
   }
   function renderTelegramLinkCard() {
     if (!needsTelegram()) return '';
-    return `<section class="plat-link-card"><span>${pIcon('send',20)}</span><div><b>Telegram’ni ulang</b><small>Do‘kon ochish, arizalar va xabarlar Telegram orqali ishlaydi.</small></div><button class="primary" onclick="linkTelegramAccount()">Ulash</button></section>`;
+    return `<section class="plat-link-card"><span>${pIcon('send',20)}</span><div><b>Telegram’ni ulang</b><small>Yangi buyurtmalar xabari kelib turadi.</small></div><button class="primary" onclick="linkTelegramAccount()">Ulash</button></section>`;
   }
   async function linkGoogleAccount() {
     if (!browserBridge) { showToast('Brauzerda ustr.uz ga Telegram bilan kiring va Profil bo‘limida «Google akkaunt — Ulash» ni bosing.', 'info'); return; }
@@ -4299,7 +4374,7 @@
     }
   }
   function openMyRequests() {
-    if (isAdminMode || blockedUntilTelegram()) return;
+    if (isAdminMode) return;
     selectedMyRequestId = null;
     openPage('MY_REQUESTS');
     loadMyRequests();
@@ -4374,7 +4449,8 @@
           { label: 'Tarif tanlandi', done: true },
           { label: "To'lov yuborildi", done: !!r.paymentClaimedAt, current: !r.paymentClaimedAt },
           { label: reviewing ? "To'lov tekshirilmoqda" : "To'lov tasdiqlandi", done: approved || r.shopCreated, current: reviewing },
-          { label: "Do'kon yaratildi", done: !!r.shopCreated, current: approved && !r.shopCreated },
+          { label: 'Sayt ochildi', done: !!r.shopCreated, current: approved && !r.shopCreated },
+          { label: 'Bot ulandi', done: !!r.botConnected, current: !!r.shopCreated && !r.botConnected },
         ]
       : [
           { label: "To'lov yuborildi", done: !!r.paymentClaimedAt, current: !r.paymentClaimedAt },
@@ -4414,7 +4490,7 @@
       </section>` : ''}
       ${(isPaymentDraft || needsReceipt) ? renderMyRequestReceiptUpload(r) : r.status === 'NEW' && r.hasReceipt ? `<div class="plat-receipt-sent-state"><span>${pIcon('check',18)}</span><div><b>Chek yuborildi</b><small>To'lovingiz tekshirilmoqda.</small></div></div>` : ''}
       ${r.status === 'REJECTED' && r.rejectReason ? `<div class="notice error">Rad etish sababi: ${escapeHtml(r.rejectReason)}</div>` : ''}
-      ${r.kind === 'NEW_SHOP' && r.shopCreated ? `<div class="plat-shop-created-user"><span>${pIcon('shop',20)}</span><div><b>Do'kon ochildi</b><small>${escapeHtml(r.requestedShopName || requestShopName(r))}</small></div></div>` : ''}
+      ${r.kind === 'NEW_SHOP' && r.shopCreated ? `<div class="plat-shop-created-user"><span>${pIcon('shop',20)}</span><div><b>Do'kon ochildi</b><small>${escapeHtml(siteName(r.siteUrl) || r.requestedShopName || requestShopName(r))}</small></div></div>${r.siteUrl ? `<a class="primary plat-link-primary" href="${escapeHtml(r.siteUrl)}" target="_blank" rel="noopener">${pIcon('shop',16)} Saytni ochish</a>` : ''}` : ''}
       <section class="plat-application-timeline-card"><div class="plat-application-section-title"><span>${pIcon('clock',17)}</span><div><b>Tarix</b></div></div>${requestHistoryLoadingId===r.id && !history.length?`<div class="plat-request-list-loading"><span class="spinner"></span></div>`:renderRequestTimeline(history,r)}</section>`;
   }
 
@@ -4691,8 +4767,16 @@
     if (isNewShop && r.status === 'APPROVED' && !r.shopCreated) {
       return `<section class="plat-next-action is-action">
         <span class="plat-admin-eyebrow">Keyingi amal</span>
-        <h2>${pIcon('shop',18)} Telegram botni ulang</h2>
-        <p>To'lov tasdiqlandi. Arizadagi ma'lumotlar bilan do'konni yarating va botni ulang.</p>
+        <h2>${pIcon('shop',18)} Do'konni oching</h2>
+        <p>To'lov tasdiqlangan, lekin ochilish oxiriga yetmagan.</p>
+        <div class="plat-next-action-buttons"><button class="primary" onclick="finishShopOpening('${r.id}')">${pIcon('shop',16)} Ochish</button></div>
+      </section>`;
+    }
+    if (isNewShop && r.status === 'APPROVED' && !r.botConnected) {
+      return `<section class="plat-next-action is-action">
+        <span class="plat-admin-eyebrow">Keyingi amal</span>
+        <h2>${pIcon('bot',18)} Telegram botni ulang</h2>
+        <p>Sayt ochilgan${r.siteUrl ? `: <a href="${escapeHtml(r.siteUrl)}" target="_blank" rel="noopener">${escapeHtml(siteName(r.siteUrl))}</a>` : ''}. Endi botni ulash qoldi.</p>
         <div class="plat-next-action-buttons"><button class="primary" onclick="openRequestProvisioning('${r.id}')">${pIcon('shop',16)} Botni ulash</button></div>
       </section>`;
     }
@@ -4723,7 +4807,7 @@
     const ds = requestDisplayStatus(r);
     const history = requestHistoryById[r.id] || [];
     const isNewShop = r.kind === 'NEW_SHOP';
-    const requesterIdentity = r.requesterUsername ? '@'+escapeHtml(r.requesterUsername) : 'Telegram ID: '+escapeHtml(r.requestedByUserId || r.requesterTelegramId);
+    const requesterIdentity = r.requesterUsername ? '@'+escapeHtml(r.requesterUsername) : escapeHtml(personIdText(r.requestedByUserId || r.requesterTelegramId));
     const receipt = r.hasReceipt ? `<button type="button" onclick="viewReceipt('${r.id}')">Ko‘rish</button>` : r.receiptRequestedAt ? 'So‘ralgan' : 'Yo‘q';
     return `
       <div class="plat-admin-detail-hero">
@@ -4740,7 +4824,7 @@
         <div><small>Chek</small><b>${receipt}</b></div>
       </section>
       ${r.status === 'REJECTED' && r.rejectReason ? `<div class="notice error">Sabab: ${escapeHtml(r.rejectReason)}</div>` : ''}
-      ${isNewShop && r.shopCreated ? `<section class="plat-provision-stage is-created"><span class="plat-provision-stage-icon">${pIcon('shop',21)}</span><div><h2>Do'kon yaratildi</h2><p><b>${escapeHtml(r.requestedShopName || 'Do\'kon')}</b> · Egasi: Telegram ID ${escapeHtml(r.ownerTelegramId || '—')}</p></div></section>` : ''}
+      ${isNewShop && r.shopCreated ? `<section class="plat-provision-stage is-created"><span class="plat-provision-stage-icon">${pIcon('shop',21)}</span><div><h2>Do'kon yaratildi</h2><p><b>${escapeHtml(r.requestedShopName || 'Do\'kon')}</b> · Egasi: ${personIdText(escapeHtml(r.ownerTelegramId || '—'))}</p></div></section>` : ''}
       ${r.status === 'NEW' && r.receiptRequestedAt && !r.hasReceipt ? `<section class="plat-admin-receipt-wait"><span>${pIcon('file',20)}</span><div><b>To'lovni tasdiqlash uchun chek kerak</b><small>Foydalanuvchidan chek so‘raldi.</small></div></section>` : ''}
       ${r.status === 'NEW' && r.paymentClaimedAt ? `<div class="st-reject"><button class="secondary is-danger" onclick="openRejectPrompt('${r.id}')">Rad etish</button>${rejectingRequestId === r.id ? `<div class="plat-reject-box"><input type="text" id="reject-reason-${r.id}" placeholder="Rad etish sababi"><button class="secondary" onclick="submitReject('${r.id}')">Yuborish</button></div>` : ''}</div>` : ''}
       <details class="st-details"><summary>Batafsil ${pIcon('chevronDown',16)}</summary>
@@ -4758,9 +4842,19 @@
       </details>
     `;
   }
+  async function finishShopOpening(requestId) {
+    if (provisioningSubmitting) return;
+    provisioningSubmitting = true;
+    try {
+      await callPlatformApi('platform_provision_shop_from_request', { requestId });
+      showToast('Do‘kon ochildi.', 'success');
+      await loadRequests(); await reloadAdminShops(); await loadRequestHistory(requestId, false);
+    } catch (e) { showToast(e.message || 'Do‘kon ochilmadi. Qayta urinib ko‘ring.', 'error'); }
+    finally { provisioningSubmitting = false; rerenderActivePage(); }
+  }
   function openRequestProvisioning(requestId) {
     const r = requests.find((x) => x.id === requestId);
-    if (!r || r.kind !== 'NEW_SHOP' || r.status !== 'APPROVED' || r.shopCreated) return;
+    if (!r || r.kind !== 'NEW_SHOP' || r.status !== 'APPROVED' || r.botConnected) return;
     provisioningRequestId = requestId;
     provisioningError = null;
     provisioningSuccess = null;
@@ -4774,7 +4868,7 @@
         <div><small>Do'kon nomi</small><b>${escapeHtml(r.requestedShopName || '—')}</b></div><div><small>Owner Telegram ID</small><b>${escapeHtml(r.ownerTelegramId || '—')}</b></div>
         <div><small>Tarif</small><b>${escapeHtml(r.tariffName)}</b></div><div><small>Davr</small><b>${r.billingPeriod === 'ANNUAL' ? 'Yillik' : 'Oylik'}</b></div>
         <div><small>To'langan summa</small><b>${money(r.totalPrice??r.tariffPrice)}</b></div><div><small>Obuna muddati</small><b>${escapeHtml(String(r.durationDays || 30))} kun</b></div>
-        <div><small>Bonus kunlar</small><b>+7 kun</b></div><div><small>Ariza ID</small><b class="is-code">${escapeHtml(r.id)}</b></div>
+        <div><small>Ariza ID</small><b class="is-code">${escapeHtml(r.id)}</b></div>
       </section>
       <section class="plat-provision-token-card"><div class="plat-application-section-title"><span>${pIcon('bot',17)}</span><div><b>Bot profili avtomatik sozlanadi</b><small>Token tekshirilgach nom, bio/description va JPG profil rasmi Telegram botga avtomatik qo'llanadi. @username o'zgarmaydi.</small></div></div><div class="plat-provision-bot-profile"><div><small>Bot nomi</small><b>${escapeHtml(r.requestedBotName || 'Kiritilmagan')}</b></div><div><small>Bio / tavsif</small><b>${escapeHtml(r.requestedBotBio || 'Kiritilmagan')}</b></div>${r.hasBotPhoto?`<button type="button" class="secondary" onclick="viewBotPhoto('${r.id}')">${pIcon('image',15)} Rasmni ko'rish</button>`:`<small>Profil rasmi kiritilmagan</small>`}</div></section>
       <section class="plat-provision-token-card"><div class="plat-application-section-title"><span>${pIcon('lock',17)}</span><div><b>Telegram bot tokeni</b><small>Token botni tekshirish, ulash va yuqoridagi profilni avtomatik qo'llash uchun ishlatiladi.</small></div></div><label class="plat-field-pro"><span>Bot token</span><input type="password" id="plat-provision-bot-token" autocomplete="off" placeholder="123456789:AA..."></label></section>
@@ -4789,7 +4883,7 @@
     try {
       const result = await callPlatformApi('platform_provision_shop_from_request', { requestId: provisioningRequestId, botToken: token });
       if (result?.error === 'telegram_config_failed_retry_available') {
-        provisioningError = "Do'kon bazada yaratildi, lekin Telegram sozlamasi yakunlanmadi. Shu token bilan yana bir marta urinib ko'ring.";
+        provisioningError = "Bot ulandi, lekin Telegram sozlamasi yakunlanmadi. Shu token bilan yana bir marta urinib ko'ring.";
         return;
       }
       const requestId = provisioningRequestId;
@@ -5431,6 +5525,7 @@
   window.chooseNewShopTariff = chooseNewShopTariff;
   window.toggleAdminStats = toggleAdminStats;
   window.openRequestProvisioning = openRequestProvisioning;
+  window.finishShopOpening = finishShopOpening;
   window.submitRequestProvisioning = submitRequestProvisioning;
   window.setAnalyticsPeriod = setAnalyticsPeriod;
   window.setAdminShopsSearch = setAdminShopsSearch;

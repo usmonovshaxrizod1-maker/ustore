@@ -105,7 +105,7 @@ test('decryptBotToken in platform-api is used ONLY inside platform_terminate_sho
 // exclusive job) is checked precisely below, rather than by banning the
 // shared encryptBotToken function name outright.
 test('shop-api never writes a shop_bots token — it only ever decrypts one for use (least privilege, the reverse of platform-api); it may still reuse the shared encrypt function for OTHER secrets it owns (e.g. a per-shop Billz integration key)', () => {
-  assert.match(shopApi, /import \{ decryptBotToken, encryptBotToken \} from "\.\.\/_shared\/bot-token-crypto\.ts"/);
+  assert.match(shopApi, /import \{ decryptBotToken, encryptBotToken, shopBotToken \} from "\.\.\/_shared\/bot-token-crypto\.ts"/);
   assert.doesNotMatch(shopApi, /from\("shop_bots"\)\.(update|insert|upsert)/, 'shop-api must never write to shop_bots — only platform-api provisions/re-encrypts a shop bot token');
 });
 
@@ -515,7 +515,10 @@ test('pushOrderToBillzInBackground resolves each order item\'s Billz product id 
 test('platform bot token and shop bot tokens are read from genuinely different env vars', () => {
   assert.match(platformApi, /USTORE_PLATFORM_BOT_TOKEN/);
   assert.doesNotMatch(platformApi, /Deno\.env\.get\("TELEGRAM_BOT_TOKEN"\)/, 'must not fall back to any old single-bot env var');
-  assert.doesNotMatch(shopApi, /USTORE_PLATFORM_BOT_TOKEN/, 'shop-api must never read the platform bot token');
+  // 2026-12-27: boti hali yo'q do'konning egasiga xabar UStorE botidan boradi. Bitta joyda, faqat egasi va xodimlar uchun.
+  assert.equal(shopApi.split('USTORE_PLATFORM_BOT_TOKEN').length, 2, 'shop-api reads the platform bot token only in staffBot()');
+  assert.match(shopApi, /function staffBot\(botToken: string\): string \{\s*return botToken \|\| Deno\.env\.get\("USTORE_PLATFORM_BOT_TOKEN"\)/);
+  for (const line of shopApi.split('\n').filter((l) => l.includes('staffBot('))) assert.match(line, /function staffBot|^\s*botToken = staffBot\(botToken\);/);
 });
 
 // ---------------------------------------------------------------------------
