@@ -22361,6 +22361,27 @@ if (activePopupModal === 'LOGO_CROP') {
       if (authReady) render();
     }
 
+    // Admin sahifalari alohida faylda: xaridor ularni umuman yuklamaydi. Ro'yxat
+    // index.html'dagi USTORE_ADMIN_FILES'da; ega oldin kirgan qurilmada u
+    // boot javobini kutmasdan, oldindan yuklana boshlaydi.
+    let adminBundlePromise = null;
+    function ensureAdminBundle() {
+      if (adminBundlePromise) return adminBundlePromise;
+      const files = Array.isArray(window.USTORE_ADMIN_FILES) ? window.USTORE_ADMIN_FILES : [];
+      const split = typeof renderSettingsPage !== 'function';
+      const load = (src) => new Promise((resolve, reject) => {
+        const css = /\.css(\?|$)/.test(src);
+        const el = document.createElement(css ? 'link' : 'script');
+        if (css) { el.rel = 'stylesheet'; el.href = src; } else { el.src = src; el.async = false; }
+        el.onload = resolve;
+        el.onerror = () => reject(new Error('admin_bundle_failed'));
+        document.head.appendChild(el);
+      });
+      adminBundlePromise = Promise.all(files.filter((src) => split || !/ustore-shop-admin/.test(src)).map(load))
+        .catch((error) => { adminBundlePromise = null; throw error; });
+      return adminBundlePromise;
+    }
+
     async function boot() {
       // MUHIM: ilova FAQAT Telegram orqali ochilganda ishlaydi. Bu ataylab
       // shunday qilingan — aks holda oddiy brauzerda ochib, admin bo'lib
@@ -22439,6 +22460,7 @@ if (activePopupModal === 'LOGO_CROP') {
         <div class="fc-boot-skeleton-grid"><span></span><span></span><span></span><span></span></div>
       </div>`;
 
+      if (localStorage.getItem(scopedKey('adminHint')) === '1') ensureAdminBundle().catch(() => {});
       const hadCache = hydrateCatalogCache();
       // Katalog cache darhol xotiraga olinadi, lekin ADMIN/USER roli aniqlanmaguncha
       // hech narsa render qilinmaydi. Shu bilan USER -> ADMIN sakrashi yo'qoladi.
@@ -22470,6 +22492,8 @@ if (activePopupModal === 'LOGO_CROP') {
         pendingStaffInvite = bootData.pendingStaffInvite || null;
         isUserAnAdmin = bootData.isAdmin;
         isAdminMode = isUserAnAdmin;
+        localStorage.setItem(scopedKey('adminHint'), isUserAnAdmin ? '1' : '0');
+        if (isUserAnAdmin) await ensureAdminBundle();
         currentUser.tgId = currentTgId;
         myStatus = {
           isBlocked: !!bootData.isBlocked, blockReason: bootData.blockReason || null,

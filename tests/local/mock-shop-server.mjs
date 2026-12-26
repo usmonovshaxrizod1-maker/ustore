@@ -165,11 +165,13 @@ const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=
 function shopPage(url) {
   const role = url.searchParams.get('role') === 'user' ? 'user' : 'admin';
   const stub = `<script>window.Telegram={WebApp:{initData:'local:${role}',initDataUnsafe:{user:{id:${role === 'admin' ? 1 : 9001},first_name:'Sinov'}},version:'8.0',platform:'web',colorScheme:'light',themeParams:{},ready(){},expand(){},close(){},onEvent(){},offEvent(){},setHeaderColor(){},setBackgroundColor(){},setBottomBarColor(){},disableVerticalSwipes(){},enableClosingConfirmation(){},disableClosingConfirmation(){},showAlert(m,c){alert(m);c&&c()},showConfirm(m,c){c&&c(confirm(m))},openLink(u){open(u)},openTelegramLink(u){open(u)},isVersionAtLeast(){return false},HapticFeedback:{impactOccurred(){},notificationOccurred(){},selectionChanged(){}},BackButton:{show(){},hide(){},onClick(){},offClick(){}},MainButton:{show(){},hide(){},onClick(){},offClick(){},setText(){}}}};</script>`;
-  return fs.readFileSync(path.join(root, 'index.html'), 'utf8')
+  const page = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
     .replace(/<head>/i, `<head>${stub}`)
     .replace(/document\.write\('<script defer src="https:\/\/telegram[^\n]*/, '')
     .replace(/<script defer src="\.\/config\.public\.js[^>]*><\/script>/, `<script>window.APP_CONFIG={SUPABASE_URL:location.origin,SUPABASE_KEY:'local',IMAGES_BUCKET:'images',USTORE_BASE_HOSTNAME:'localhost'};</script>`)
-    .replace(/ustore-shop-app\.min\.js/, 'ustore-shop-app.js').replace(/ustore\.min\.css/, 'ustore.css');
+    ;
+  // ?min=1: saytga chiqadigan siqilgan, bo'lingan fayllarning o'zi.
+  return url.searchParams.get('min') ? page : page.replace(/ustore-shop-app\.min\.js/, 'ustore-shop-app.js').replace(/ustore\.min\.css/, 'ustore.css');
 }
 http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
