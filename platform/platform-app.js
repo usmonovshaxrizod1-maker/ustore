@@ -3286,9 +3286,9 @@
       ${renderAdminActionRequiredCards(s)}
       <h2 class="plat-admin-kpi-heading">Umumiy holat</h2>
       <div class="plat-admin-kpi-grid plat-admin-operational-grid">
-        ${tile('is-primary', 'shop', "Faol do'konlar", s.activeShopsCount, s.expiringSoonCount ? `${s.expiringSoonCount} tasi 7 kunda tugaydi` : '', 'openActiveShopsFromDashboard()')}
-        ${tile('is-warn', 'calendar', 'Muddati tugagan', s.expiredCount, '', "openPage('EXPIRED_SHOPS')")}
-        ${tile('is-neutral', 'user', 'Foydalanuvchilar', s.totalUsersCount, '', 'openAdminOwnersFromDashboard()')}
+        ${tile('is-primary', 'shop', "Faol do'konlar", s.activeShopsCount ?? 0, s.expiringSoonCount ? `${s.expiringSoonCount} tasi 7 kunda tugaydi` : '', 'openActiveShopsFromDashboard()')}
+        ${tile('is-warn', 'calendar', 'Muddati tugagan', s.expiredCount ?? 0, '', "openPage('EXPIRED_SHOPS')")}
+        ${tile('is-neutral', 'user', 'Foydalanuvchilar', s.totalUsersCount ?? 0, '', 'openAdminOwnersFromDashboard()')}
       </div>
       <button type="button" class="st-more" onclick="toggleAdminStats()" aria-expanded="${adminStatsOpen}">${pIcon('chart', 17)} Statistika ${pIcon('chevronDown', 16)}</button>
       ${adminStatsOpen ? renderAnalyticsSection() : ''}

@@ -64,7 +64,7 @@ const ShopVitrina = (() => {
     if (list.length < 3) return '';
     return `<div class="sv-switch fc-home-default-block">
       <span class="is-on">${tr('Vitrina', 'Витрина')}</span>
-      ${window.UZal ? `<button type="button" data-sv="zal">${tr('Zal', 'Зал')} <sup>3D</sup></button>` : ''}
+      ${window.UHall?.available() ? `<button type="button" data-hall-open>${tr('Zal', 'Зал')} <sup>3D</sup></button>` : ''}
       ${shopHomeView.feed ? `<button type="button" data-sv="feed">${tr('Lenta', 'Лента')}</button>` : ''}
     </div>`;
   }
@@ -514,10 +514,6 @@ const ShopVitrina = (() => {
     if (feedEl && (currentTab !== 'home' || activePage || selectedProductModal || !isActive())) closeFeed();
     syncFeed();
     syncCart();
-    if (window.UZal?.isOpen()) {
-      if (currentTab !== 'home' || activePage || selectedProductModal || !isActive()) window.UZal.close(true);
-      else window.UZal.sync();
-    }
   }
 
   /* ---------- Bosishlar ---------- */
@@ -542,7 +538,6 @@ const ShopVitrina = (() => {
       case 'story-close': closeStory(); break;
       case 'story-open': closeStory(); openProductDetailModal(id); break;
       case 'story-campaign': closeStory(); openCampaignDetail(kind, id); break;
-      case 'zal': window.UZal?.open(); break;
       case 'feed': openFeed(); break;
       case 'feed-close': closeFeed(); render(); break;
       case 'feed-add': addToCart(id, event); break;

@@ -4390,7 +4390,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         { items: [
           tab('home', 'house', tr('Bosh sahifa', 'Главная')),
           tab('categories', 'layout-grid', tr('Kataloglar', 'Каталоги')),
-          window.UZal && ShopVitrina.isActive() ? item('box', tr('3D zal', '3D зал'), () => { switchTab('home'); window.UZal.open(); }) : null,
+          window.UHall?.available() ? item('box', tr('3D zal', '3D зал'), () => { switchTab('home'); window.UHall.open(); }) : null,
           tab('cart', 'shopping-bag', tr('Savatcha', 'Корзина'), cartCount || ''),
           tab('orders', 'package', tr('Buyurtmalarim', 'Мои заказы')),
           tab('profile', 'user', tr('Profil', 'Профиль')),
@@ -22544,6 +22544,7 @@ if (activePopupModal === 'LOGO_CROP') {
         designSettings = bootData.designSettings || { themeId: 'minimal', colors: {} };
         shopOpen = bootData.shopOpen !== false;
         shopSetup = bootData.setup || null;
+        window.UHall?.setAccess(bootData.hallUntil);
         if (bootData.shopStyle) {
           shopStyle = { ...shopStyle, ...bootData.shopStyle };
           localStorage.setItem(scopedKey('shopStyle'), JSON.stringify(shopStyle));

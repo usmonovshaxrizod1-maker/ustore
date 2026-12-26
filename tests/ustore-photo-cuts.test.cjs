@@ -28,7 +28,7 @@ test('xizmat alohida buyurtma qilinadi va tasdiqlansa paket ham, 3D zal ham o‘
   const send = (key, patch) => pg.query('select ustore_submit_web_subscription($1,$2,$3,$4)', ['777', key, '[]', JSON.stringify({ kind: 'ADDON_SERVICE', shop_id: shop, tariff_price_snapshot: 0, total_price_snapshot: calc.totalPrice, payment_method: 'CARD', addons: calc.items, ...patch })]);
   await assert.rejects(send('k'.repeat(16), { addons: [], total_price_snapshot: 0 }), /invalid_subscription_addons/); await assert.rejects(send('k'.repeat(16), { kind: 'UPGRADE' }), /invalid_subscription_addons/);
   await send('k'.repeat(16)); await pg.query(`update subscription_requests set status='APPROVED'`); await pg.query(`update subscription_requests set status='APPROVED'`);
-  assert.equal(await one('select cut_credits from shop_settings'), 200); assert.ok(await one(`select hall_until between now()+interval '29 days' and now()+interval '31 days' from shop_settings`));
+  assert.equal(await one('select cut_credits from shop_settings'), 200); assert.ok(await one(`select hall_until between now()+interval '29 days' and now()+interval '31 days' from design_settings`));
   assert.equal(await one(`select count(*)::int from subscription_request_addons where status='COMPLETED'`), 2); await pg.close();
 });
 

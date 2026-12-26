@@ -32,6 +32,7 @@ const NAMES = ['Aziz Karimov', 'Dilnoza Rahimova', 'Jasur Aliyev', 'Malika Yusup
 const REGIONS = [['tashkent_city', 'Toshkent shahri'], ['samarkand', 'Samarqand'], ['fergana', 'Farg‘ona'], ['bukhara', 'Buxoro'], ['andijan', 'Andijon']];
 const sellable = db.products.filter((p) => Number(p.price) > 0);
 db.rewards = [];
+db.hallUntil = new Date(Date.now() + 20 * DAY).toISOString(); // mahalliy sinovda 3D zal yoqilgan
 db.domains = [{ id: 'dom-1', kind: 'SUBDOMAIN', hostname: 'fitcore.ustr.uz', status: 'ACTIVE', dnsStatus: 'VERIFIED', tlsStatus: 'ACTIVE', isPrimary: true, dnsRecords: [] }];
 db.orders = Array.from({ length: 150 }, (_, i) => {
   const ageDays = Math.floor(rnd() ** 1.4 * 75);
@@ -96,7 +97,7 @@ const actions = {
       featuredCategories: (s.featured_category_ids || []).filter((e) => e?.categoryId), customerCancelCutoff: s.customer_cancel_cutoff || 'BEFORE_SHIPPED', customerCancellationEnabled: s.customer_cancellation_enabled !== false, returnRequestsEnabled: s.return_requests_enabled !== false,
       returnWindowDays: s.return_window_days || 7, returnPolicyText: s.return_policy_text, allowDiscountCombining: !!s.allow_discount_combining, maxCombinedDiscountPercent: s.max_combined_discount_percent, hasActivePromoCodes: db.promos.some((x) => x.isActive), customCategoryIcons: [], pendingStaffInvite: null,
       shopContact: { name: s.name, address: s.address, addressRu: s.address_ru, coordinates: s.coordinates, phone: s.phone, phone2: s.phone_2, phone3: s.phone_3, instagram: s.instagram, telegram: s.telegram, facebook: s.facebook, about: s.about, email: s.email, youtube: s.youtube, tiktok: s.tiktok, startMessage: s.start_message, startImageUrl: s.start_image_url, workHours: s.work_hours },
-      lowStockThreshold: s.low_stock_threshold ?? 5, fulfillmentConfig: s.fulfillment_config || {}, designSettings: { themeId: db.design.theme_id || 'minimal', colors: colorsOf(), style: db.design.style || {} }, homeView: homeView(), shopStyle: db.design.style || {}, legalDocuments: [], legalConsentRequired: false, profile: db.profile, shopOpen: db.setup?.open !== false, setup: admin ? db.setup : null };
+      hallUntil: db.hallUntil, hallTried: !!db.hallTried, lowStockThreshold: s.low_stock_threshold ?? 5, fulfillmentConfig: s.fulfillment_config || {}, designSettings: { themeId: db.design.theme_id || 'minimal', colors: colorsOf(), style: db.design.style || {} }, homeView: homeView(), shopStyle: db.design.style || {}, legalDocuments: [], legalConsentRequired: false, profile: db.profile, shopOpen: db.setup?.open !== false, setup: admin ? db.setup : null };
   },
   get_catalog: (p, role) => ({ products: db.products.filter((x) => live(x) && (role === 'admin' || x.is_visible !== false)), categories: db.categories.filter((c) => !c.deleted_at) }),
   edit_product_field({ productId, field, value, ...rest }) { const row = product(productId); if (!row) throw new Error('product_not_found'); row[FIELD[field] || field] = value; for (const [k, v] of Object.entries(rest)) if (FIELD[k]) row[FIELD[k]] = v; if (field === 'stock') row.status = Number(value) > 0 ? 'ACTIVE' : 'OUT_OF_STOCK'; return { product: row }; },
@@ -139,6 +140,7 @@ const actions = {
       weekdaySales: Array.from({ length: 7 }, (_, i) => { const r = ok.filter((o) => (new Date(o.createdAt).getUTCDay() + 6) % 7 === i); return { salesAmount: sum(r), orderCount: r.length }; }),
       comparison: { totalSalesChangePercent: pct(sum(rows), sum(prev)), orderCountChangePercent: pct(rows.length, prev.length), avgOrderChangePercent: 3.1, customersChangePercent: -8, previousSales: sum(prev) } };
   },
+  hall_try() { if (db.hallTried) throw new Error('hall_already_tried'); db.hallTried = true; db.hallUntil = new Date(Date.now() + 3 * DAY).toISOString(); return { ok: true, hallUntil: db.hallUntil }; },
   // Domen: qo'shiladi, ikkinchi tekshiruvda qator topiladi, uchinchisida tayyor bo'ladi.
   domains_list: () => ({ items: db.domains, nameserversReady: db.ns !== false }),
   domains_add: ({ hostname, mode }) => { const domain = { id: uid(), kind: 'CUSTOM', hostname, mode: mode || 'CNAME', status: 'DRAFT', dnsStatus: 'UNKNOWN', tlsStatus: 'UNKNOWN', isPrimary: false, dnsRecords: [] }; db.domains.push(domain); return { domain }; },

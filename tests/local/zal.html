@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>3D zal: jihozlar sinovi</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#111}#s{position:fixed;inset:0}canvas{width:100%;height:100%;display:block}</style><div id="s"></div>
+<script src="/ustore-hall-3d.min.js"></script><script>
+// ?f=ilgich,poyabzal  &n=har turdan nechta tovar  &p=asosiy rang  &dark=1  &q=sifat pog'onasi
+const q = new URLSearchParams(location.search), ART = 'bag.webp box.webp bubbles.webp chat.webp check.webp crown.webp gift.webp heart.webp palette.webp prop-bouquet.webp prop-dumbbell.webp prop-headphones.webp prop-perfume.webp prop-teddy.webp prop-tshirt.webp search.webp stats.webp store.webp tile-amber.webp tile-blue.webp tile-emerald.webp tile-graphite.webp tile-indigo.webp tile-pink.webp tile-teal.webp tile-violet.webp truck.webp'.split(' '), types = (q.get('f') || 'javon,sovutgich,ilgich,poyabzal,vitrina,stol,devor,quti').split(','), n = +q.get('n') || 6;
+const items = types.flatMap((f, i) => Array.from({ length: n }, (_, k) => ({ id: `${f}${k}`, fixture: f, section: f[0].toUpperCase() + f.slice(1), name: `Sinov tovari ${k + 1}`, price: `${(k + 1) * 47} 000`, off: k === 1 ? 20 : 0, img: `/assets/art/${ART[(i * n + k) % ART.length]}` })));
+window.hall = UHallEngine.createHall(document.getElementById('s'), { items, shopName: 'Baraka savat', cashier: 'KASSA', quality: +q.get('q') || 0, look: { primary: `#${q.get('p') || '14532d'}`, dark: q.has('dark') }, onReady: (r) => { window.ready = r; }, onPick: (id) => { window.lastPick = id; }, onFail: (e) => { window.failed = e; } });
+</script>

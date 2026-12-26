@@ -50,6 +50,7 @@ const actions = {
   platform_get_support_messages: () => ({ messages: [] }), platform_admin_list_tariffs: () => ({ tariffs: tariffs.map((t) => ({ ...t, isActive: true })) }),
   platform_list_shops: () => ({ shops: [shop, ...state.shops].map((x) => ({ ...x, ownerName: 'Sinov Ega' })) }), platform_web_credentials_status: () => ({ hasCredentials: false }), platform_google_status: () => ({ linked: false }),
   platform_shop_domains: () => ({ domains: [] }),
+  platform_admin_dashboard_summary: () => ({ activeShopsCount: 1 + state.shops.length, newRequestsCount: state.requests.filter((r) => r.status === 'NEW').length, expiringSoonCount: 1, expiredCount: 0, supportOpenCount: 0, awaitingBotConnectCount: 0, freezeExpiredCount: 0, totalUsersCount: 3, recentShops: [], attentionItems: [] }),
 };
 
 const CONFIG = (extra = '') => `window.APP_CONFIG={SUPABASE_URL:location.origin,SUPABASE_KEY:'local',IMAGES_BUCKET:'images',USTORE_BASE_HOSTNAME:'localhost'${extra}};`;

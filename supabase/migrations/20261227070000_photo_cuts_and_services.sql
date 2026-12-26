@@ -63,7 +63,9 @@ revoke all on function public.ustore_submit_web_subscription(text,text,jsonb,jso
 grant execute on function public.ustore_submit_web_subscription(text,text,jsonb,jsonb,uuid) to service_role;
 
 alter table public.shop_settings add column if not exists cut_credits integer not null default 0 check (cut_credits >= 0);
-alter table public.shop_settings add column if not exists hall_until timestamptz;
+-- 3D zal: muddati va 3 kunlik bepul sinov ishlatilgan vaqti. Do'kon ochilishida design_settings bilan birga o'qiladi.
+alter table public.design_settings add column if not exists hall_until timestamptz;
+alter table public.design_settings add column if not exists hall_tried_at timestamptz;
 
 -- To'lov tasdiqlanishi bilan paket va 3D zal o'zi yoqiladi, admin qo'lda hech narsa qilmaydi.
 create or replace function public.ustore_apply_paid_services() returns trigger language plpgsql security definer set search_path=public as $$
@@ -71,7 +73,8 @@ begin
   if new.status='APPROVED' and old.status is distinct from 'APPROVED' and new.shop_id is not null then
     update shop_settings s set cut_credits=s.cut_credits+100*a.quantity from subscription_request_addons a
       where a.request_id=new.id and a.code='PHOTO_CUTS' and a.status='PENDING' and s.shop_id=new.shop_id;
-    update shop_settings s set hall_until=greatest(now(),coalesce(s.hall_until,now()))+make_interval(days=>30*a.quantity) from subscription_request_addons a
+    insert into design_settings(shop_id) select new.shop_id where exists(select 1 from subscription_request_addons a where a.request_id=new.id and a.code='HALL_3D') on conflict do nothing;
+    update design_settings s set hall_until=greatest(now(),coalesce(s.hall_until,now()))+make_interval(days=>30*a.quantity) from subscription_request_addons a
       where a.request_id=new.id and a.code='HALL_3D' and a.status='PENDING' and s.shop_id=new.shop_id;
     update subscription_request_addons set status='COMPLETED',started_at=now(),completed_at=now(),updated_at=clock_timestamp()
       where request_id=new.id and code in ('PHOTO_CUTS','HALL_3D') and status='PENDING';

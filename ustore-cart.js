@@ -145,5 +145,5 @@ window.UCart = (() => {
   doc.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.ub-order-sheet')) { e.stopImmediatePropagation(); selectedOrderModal = null; render(); } }, true);
   doc.addEventListener('change', (e) => { if (e.target.matches?.('[data-ub-vip]')) toggleVipDiscount(); });
 
-  return { cart: cartPage, orders: ordersPage, order: orderHtml, profile: profilePage, closeSheet, guest };
+  return { cart: cartPage, orders: ordersPage, order: orderHtml, profile: profilePage, closeSheet, guest, rows };
 })();

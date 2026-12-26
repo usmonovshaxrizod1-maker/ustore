@@ -3854,7 +3854,7 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
   set_guest_checkout_config: 'shop.settings.manage',
   set_order_policies: 'shop.settings.manage',
   set_design_settings: 'shop.settings.manage', set_home_view: 'shop.settings.manage', set_shop_logo: 'shop.settings.manage', set_start_message: 'shop.settings.manage',
-  cutout_start: 'products.manage', cutout_accept: 'products.manage', set_sales_goal: 'shop.settings.manage', get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', save_setup: 'shop.settings.manage', open_shop: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
+  hall_try: 'shop.settings.manage', cutout_start: 'products.manage', cutout_accept: 'products.manage', set_sales_goal: 'shop.settings.manage', get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', save_setup: 'shop.settings.manage', open_shop: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
   click_get_status: 'integrations.manage', click_connect: 'integrations.manage', click_disconnect: 'integrations.manage', click_start_test_payment: 'integrations.manage', click_test_progress: 'integrations.manage',
   payme_get_status: 'integrations.manage', payme_connect: 'integrations.manage', payme_disconnect: 'integrations.manage', payme_start_test_payment: 'integrations.manage', payme_test_progress: 'integrations.manage',
   uzum_get_status: 'integrations.manage', uzum_connect: 'integrations.manage', uzum_disconnect: 'integrations.manage',
@@ -5109,6 +5109,7 @@ Deno.serve(async (req: Request) => {
           },
           homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
           shopOpen: isShopOpen(designR.data), setup: isAdmin ? readShopSetup(designR.data) : null,
+          hallUntil: designR.data?.hall_until || null, hallTried: isAdmin ? !!designR.data?.hall_tried_at : undefined,
           legalDocuments: isAdmin ? legalDocuments : legalDocuments.filter((d: any) => d.enabled),
           legalConsentRequired,
           profile: selfRow?.phone ? {
@@ -5285,6 +5286,18 @@ Deno.serve(async (req: Request) => {
         const { error } = await db.from("design_settings").update({ setup }).eq("shop_id", shopId);
         if (error) throw error;
         return json({ ok: true, setup });
+      }
+
+      // 3D zal: bir marta 3 kun bepul. Shart so'rovning o'zida, ikki marta bosilsa ham ikkinchisi ishlamaydi.
+      case "hall_try": {
+        await requirePermission('shop.settings.manage');
+        const until = new Date(Date.now() + 3 * 86400000).toISOString();
+        const { data: row, error } = await db.from("design_settings").update({ hall_until: until, hall_tried_at: new Date().toISOString() })
+          .eq("shop_id", shopId).is("hall_tried_at", null).is("hall_until", null).select("hall_until").maybeSingle();
+        if (error) throw error;
+        if (!row) return json({ error: "hall_already_tried" }, 409);
+        auditLater("HALL_TRIAL_STARTED", "SHOP", shopId, { until });
+        return json({ ok: true, hallUntil: row.hall_until });
       }
 
       case "open_shop": {
