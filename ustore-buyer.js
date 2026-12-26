@@ -64,7 +64,7 @@ window.UBuyer = (() => {
   function card(p, { eager = false, n = 0, cls = '' } = {}) {
     const d = info(p);
     const tag = d.off ? `<em class="u-tag is-off">−${d.off}%</em>` : p.badge ? `<em class="u-tag">${esc(productBadgeLabel(p.badge))}</em>` : '';
-    return `<article class="u-card ${cls}${p.stock > 0 ? '' : ' is-out'}" data-id="${esc(p.id)}">${n ? `<span class="u-num">${n}</span>` : ''}<button type="button" class="u-pic" data-u="open" data-id="${esc(p.id)}" aria-label="${esc(productName(p))}">${pic(d.img, 300, eager)}</button>${tag}${likeHtml(p)}<div class="u-info" data-u="open" data-id="${esc(p.id)}"><b class="u-name">${esc(productName(p))}</b>${priceHtml(d)}</div><div class="u-buy" data-buy="${esc(p.id)}">${buyHtml(p)}</div></article>`;
+    return `<article class="u-card ${cls}${p.stock > 0 ? '' : ' is-out'}" data-id="${esc(p.id)}">${n ? `<span class="u-num">${n}</span>` : ''}<button type="button" class="u-pic" data-u="open" data-id="${esc(p.id)}" aria-label="${esc(productName(p))}">${pic(d.img, 300, eager)}</button>${tag}${likeHtml(p)}<div class="u-info" data-u="open" data-id="${esc(p.id)}"><b class="u-name">${esc(productName(p))}</b>${window.UReviews?.star(p.id) || ''}${priceHtml(d)}</div><div class="u-buy" data-buy="${esc(p.id)}">${buyHtml(p)}</div></article>`;
   }
   const grid = (list, opt) => `<div class="u-grid">${list.map((p, i) => card(p, { ...opt, eager: opt?.eager && i < 4 })).join('')}</div>`;
   const rail = (list) => `<div class="u-rail">${list.map((p) => card(p)).join('')}</div>`;
@@ -112,6 +112,7 @@ window.UBuyer = (() => {
     $$('#u-nav [data-tab], #u-top .u-links [data-tab], #u-top .u-top-cart').forEach((b) => { const is = b.dataset.tab === currentTab; b.classList.toggle('is-on', is); if (is) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     nav.style.setProperty('--at', at < 0 ? 0 : at);
     count();
+    if (authReady && window.UReviews) (window.requestIdleCallback || setTimeout)(() => window.UReviews.load());
   }
   let lastCount = 0;
   function count() {
@@ -283,7 +284,7 @@ window.UBuyer = (() => {
   }
   let watch = null;
   function catalog(container) {
-    const sig = ['c', uiLang, rev(), JSON.stringify({ ...cata, shown: 0 }), style().ui].join('|');
+    const sig = ['c', uiLang, rev(), JSON.stringify({ ...cata, shown: 0 }), style().ui, window.UReviews?.version].join('|');
     if (container.firstElementChild?.dataset.sig === sig) return syncBuys(container);
     const list = cataList(), here = categories.find((c) => String(c.id) === String(cata.id)), up = here?.parentId, below = cats(cata.id), filters = (cata.min || cata.max ? 1 : 0) + (cata.sale ? 1 : 0) + (cata.have ? 1 : 0);
     const title = cata.q ? `«${esc(cata.q)}»` : cata.likes ? say('Yoqqanlar', 'Избранное') : here ? esc(categoryName(here)) : say('Katalog', 'Каталог');
@@ -304,7 +305,7 @@ window.UBuyer = (() => {
   /* ================= Bosh sahifa ================= */
 
   function home(container) {
-    const s = style(), id = UUI.homeFor(s), sig = ['h', id, s.ui, uiLang, rev(), (marketingCampaigns || []).length, (activeBanners || []).map((b) => b.id).join(), catalogLoading && !products.length].join('|');
+    const s = style(), id = UUI.homeFor(s), sig = ['h', id, s.ui, uiLang, rev(), (marketingCampaigns || []).length, (activeBanners || []).map((b) => b.id).join(), window.UReviews?.version, catalogLoading && !products.length].join('|');
     if (container.firstElementChild?.dataset.sig === sig) return syncBuys(container);
     window.UHomes.stop();
     if (!products.length) { container.innerHTML = `<div class="u-page" data-sig="${esc(sig)}">${catalogLoading && !catalogLoadError ? wait() : `<div class="u-empty">${ico('box')}<b>${say('Tez kunda ochiladi', 'Скоро откроемся')}</b></div>`}</div>`; return; }
@@ -340,5 +341,5 @@ window.UBuyer = (() => {
   doc.addEventListener('input', (e) => { if (/^u-(min|max)$/.test(e.target.name || '')) e.target.value = num(e.target.value) ? spaced(num(e.target.value)) : ''; });
   doc.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !isOn()) return; if ($('#u-sheet')) closeSheet(); else if ($('#u-product')) closeProduct(); });
 
-  return { isOn, sample, shell, home, catalog, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
+  return { icons: PATHS, isOn, sample, shell, home, catalog, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
 })();

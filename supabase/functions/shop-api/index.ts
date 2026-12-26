@@ -34,6 +34,7 @@ import { OPTIONAL_LEGAL_TEMPLATES } from "../_shared/shop-legal-templates.ts";
 import { authenticateTelegramShopTenant, resolveOptionalWebSession, resolveShopTenant } from "../_shared/shop-context.ts";
 import type { Permission } from "../_shared/permissions.ts";
 import { handleShopDomainAction, requireDomainManager, resolveActiveDomainRoute } from "../_shared/shop-domains.ts";
+import { listShopReviews, manageReview, readReviews, reviewPhotoUpload, saveReview } from "../_shared/reviews.ts";
 import { ensureTelegramAccount } from "../_shared/account-identity.ts";
 import { issueInitialCredentials, resetCredentialsForTelegram, setCredentialsPasswordForTelegram, changeLogin } from "../_shared/web-auth.ts";
 
@@ -3848,6 +3849,7 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
 
   // J1/J2 premium-web admin catalog list/editor actions.
   get_admin_products: 'products.manage',
+  list_reviews: 'products.manage', manage_review: 'products.manage',
   get_admin_product_editor: 'products.manage',
   add_product: 'products.manage',
   update_product: 'products.manage',
@@ -3945,7 +3947,7 @@ const WEB_SHARED_CUSTOMER_ACTIONS = new Set([
   "get_payment_receipt_upload_url", "finalize_payment_receipt", "upload_payment_receipt",
   "save_cart_snapshot", "subscribe_stock_notification", "unsubscribe_stock_notification",
   "bundle_list", "get_my_permissions", "staff_invite_respond",
-  "get_marketing_campaigns", "get_campaign_detail",
+  "get_marketing_campaigns", "get_campaign_detail", "save_review", "get_review_photo_url",
 ]);
 
 Deno.serve(async (req: Request) => {
@@ -4125,7 +4127,7 @@ Deno.serve(async (req: Request) => {
   // intentionally run without decrypting the shop bot token. If the browser
   // sends an UStoreSession token, it is verified server-side; an invalid or
   // expired supplied token is rejected instead of silently becoming guest.
-  if (String(body?.clientMode || "").toLowerCase() === "web" && !(body?.uiMode === "shared" && action === "boot") && (action === "boot" || action === "get_catalog" || action === "get_web_bundles" || action === "get_web_promotion" || action === "get_web_promotions")) {
+  if (String(body?.clientMode || "").toLowerCase() === "web" && !(body?.uiMode === "shared" && action === "boot") && (action === "boot" || action === "get_catalog" || action === "get_web_bundles" || action === "get_web_promotion" || action === "get_web_promotions" || action === "get_reviews")) {
     try {
       const tenantResult = await resolveShopTenant(db, req, body);
       if (!tenantResult.ok) return json({ error: tenantResult.error }, tenantResult.status);
@@ -4143,6 +4145,12 @@ Deno.serve(async (req: Request) => {
         };
         const actor = principalResult.principal.actor;
         mayViewHiddenCatalog = actor?.shopRole === "OWNER" || (actor?.shopRole === "STAFF" && (actor?.permissions || []).some((permission: string) => permission === "*" || permission === "products.manage"));
+      }
+      if (action === "get_reviews") {
+        // Mehmon ham o'qiydi; kirgan mijozga "Baho berish" ruxsati ham qaytadi.
+        const viewer = sessionResult.session ? await resolveWebShopPrincipal(db, tenantResult.tenant.shopId, sessionResult.session.accountId, PLATFORM_SUPER_ADMIN_ID) : null;
+        const result: any = await readReviews(db, tenantResult.tenant.shopId, viewer?.ok ? String(viewer.principal.tgId) : null, payload);
+        return result.__error ? json({ error: result.__error }, result.__status) : json({ ...result, webSession });
       }
       if (action === "get_catalog") return json({ ...(await publicWebCatalog(db, tenantResult.tenant.shopId, mayViewHiddenCatalog)), webSession });
       if (action === "get_web_bundles") return json({ ...(await publicWebBundles(db, tenantResult.tenant.shopId)), webSession });
@@ -4965,6 +4973,11 @@ Deno.serve(async (req: Request) => {
         const [userR, shopR, designR, legalDocuments, subsR, activeBanners, pendingInviteR, clickConnR, paymeConnR, promoCodeR, categoryIconLibraryR] = await Promise.all([userPromise, shopPromise, designPromise, legalPromise, subsPromise, bannersPromise, pendingInvitePromise, clickPaymeStatusPromise, paymeStatusPromise, promoCodePromise, categoryIconLibraryPromise]);
         if (userR.error) throw userR.error;
         const selfRow = userR.data;
+        // Bitta ustr.uz hisobi hamma do'konda: yangi do'konda ism va telefon tayyor
+        // turadi. Faqat odamning o'ziga ko'rsatiladi, saqlamaguncha bu do'kon ko'rmaydi.
+        const { data: otherShop } = selfRow?.phone ? { data: null } : await db.from("app_users")
+          .select("profile_first_name,profile_last_name,phone").eq("tg_id", tgId).not("phone", "is", null)
+          .order("last_seen_at", { ascending: false }).limit(1).maybeSingle();
         const shopRow = shopR.data;
         let clientFulfillmentConfig = sanitizeFulfillmentConfig(shopRow?.fulfillment_config);
         if (!isAdmin) {
@@ -5041,6 +5054,7 @@ Deno.serve(async (req: Request) => {
           lowStockThreshold: resolveLowStockThreshold(shopRow?.low_stock_threshold),
           fulfillmentConfig: clientFulfillmentConfig,
           designSettings: {
+            style: readShopStyle(designR.data?.style),
             themeId: designR.data?.theme_id || "minimal",
             colors: sanitizeDesignColors(designR.data?.colors),
           },
@@ -5051,6 +5065,9 @@ Deno.serve(async (req: Request) => {
             firstName: selfRow.profile_first_name || ctx.firstName || "",
             lastName: selfRow.profile_last_name || ctx.lastName || "",
             phone: selfRow.phone,
+          } : null,
+          profileHint: otherShop?.phone ? {
+            firstName: otherShop.profile_first_name || ctx.firstName || "", lastName: otherShop.profile_last_name || "", phone: otherShop.phone,
           } : null,
         });
       }
@@ -8855,6 +8872,26 @@ Deno.serve(async (req: Request) => {
         return json({ ok: true, productId, isVisible: updated.is_visible !== false });
       }
 
+
+      case "get_reviews": {
+        const result: any = await readReviews(db, shopId, tgId ? String(tgId) : null, payload);
+        return result.__error ? json({ error: result.__error }, result.__status) : json(result);
+      }
+
+      case "save_review":
+      case "get_review_photo_url": {
+        const result: any = await (action === "save_review" ? saveReview : reviewPhotoUpload)(db, shopId, String(tgId), payload);
+        return result.__error ? json({ error: result.__error }, result.__status) : json(result);
+      }
+
+      case "list_reviews":
+      case "manage_review": {
+        await requirePermission('products.manage');
+        const result: any = await (action === "list_reviews" ? listShopReviews : manageReview)(db, shopId, payload);
+        if (result.__error) return json({ error: result.__error }, result.__status);
+        if (action === "manage_review") auditLater("REVIEW_UPDATED", "review", payload?.reviewId, { hidden: result.review.isHidden, replied: !!result.review.reply });
+        return json(result);
+      }
 
       case "toggle_favorite": {
         const productId = String(payload.productId || "");

@@ -291,6 +291,7 @@ window.UDesk = (() => {
       [say('Odamlar', 'Люди'), [
         hasPermission('reports.view') && { icon: 'users', title: say('Mijozlar', 'Клиенты'), run: () => { openReportsPage(); setReportsTab('CUSTOMERS'); }, words: 'xaridor покупатели vip blok' },
         staff && { icon: 'id-card', title: say('Xodimlar', 'Сотрудники'), run: () => openStaffPage(), words: 'rol роль ruxsat права menejer operator admin taklif' },
+        hasPermission('products.manage') && { icon: 'star', title: say('Tovar izohlari', 'Отзывы о товарах'), run: () => openPage('REVIEWS'), words: 'baho otziv отзыв рейтинг yulduz javob comment' },
         hasPermission('support.manage') && { icon: 'messages-square', title: say('Mijoz savollari', 'Вопросы клиентов'), dot: profileSupportNeedsBadge(), run: () => openAdminSupportOrUserSupport(), words: 'yordam chat чат поддержка' },
         canViewAuditLog && { icon: 'history', title: say('Kim nima qildi', 'Кто что делал'), run: () => openAuditLogPage(), words: 'jurnal журнал audit amallar tarixi' },
       ]],
@@ -321,6 +322,45 @@ window.UDesk = (() => {
     safeCreateIcons();
   }
 
+  /* ================= Tovar izohlari ================= */
+
+  const rev = { filter: 'waiting', list: [], more: false, waiting: 0, state: '' };
+  function renderReviews(container) {
+    renderPageShell(container, say('Tovar izohlari', 'Отзывы о товарах'), '<div class="gd dk-revs"></div>');
+    paintReviews(); void loadReviews();
+  }
+  async function loadReviews(more) {
+    const filter = rev.filter; if (!more) rev.state = 'wait';
+    try {
+      const r = await callApi('list_reviews', { filter, offset: more ? rev.list.length : 0 }); if (filter !== rev.filter) return;
+      Object.assign(rev, { list: more ? [...rev.list, ...r.reviews] : r.reviews, more: r.more, waiting: r.waiting, state: '' });
+    } catch (e) { console.error(e); rev.state = 'error'; }
+    paintReviews();
+  }
+  function paintReviews() {
+    const host = doc.querySelector('.dk-revs'); if (!host) return;
+    const tabs = [['waiting', say('Javob kutmoqda', 'Ждут ответа')], ['low', say('1–3 yulduz', '1–3 звезды')], ['all', say('Hammasi', 'Все')]];
+    host.innerHTML = `<div class="gd-chips dk-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${rev.filter === k}" class="${rev.filter === k ? 'is-on' : ''}" data-dk="rev-tab" data-tab="${k}">${l}${k === 'waiting' && rev.waiting ? `<small>${rev.waiting}</small>` : ''}</button>`).join('')}</div>
+      ${rev.state === 'wait' && !rev.list.length ? `<div class="gd-empty"><b>${say('Yuklanmoqda', 'Загрузка')}</b></div>` : rev.state === 'error' ? `<div class="gd-empty"><b>${say('Yuklanmadi', 'Не загрузилось')}</b><button type="button" class="gd-quiet" data-dk="rev-again">${say('Qayta urinish', 'Повторить')}</button></div>`
+        : rev.list.length ? `<div class="dk-rev-list">${rev.list.map((r) => { const p = products.find((x) => String(x.id) === String(r.productId)); return `<article class="dk-rev${r.isHidden ? ' is-hidden' : ''}" data-rev="${esc(r.id)}"><header>${p?.thumbImg || p?.img ? `<img src="${esc(p.thumbImg || p.img)}" alt="" width="46" height="46" loading="lazy">` : `<span class="gd-nopic">${icon('package')}</span>`}<div><b>${esc(p ? productName(p) : say('O‘chirilgan tovar', 'Удалённый товар'))}</b><small>${esc(r.author || say('Mijoz', 'Клиент'))}${r.orderId ? ` · №${esc(r.orderId)}` : ''} · ${window.UReviews.day(r.createdAt)}</small></div>${window.UReviews.five(r.rating)}</header>
+          ${r.body ? `<p>${esc(r.body)}</p>` : ''}${r.images?.length ? `<div class="dk-rev-pics">${r.images.map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" width="64" height="64" loading="lazy"></a>`).join('')}</div>` : ''}${r.reply ? `<div class="dk-rev-reply"><b>${say('Javobingiz', 'Ваш ответ')}</b><p>${esc(r.reply)}</p></div>` : ''}
+          <footer><button type="button" class="gd-quiet" data-dk="rev-reply">${icon('reply')}${r.reply ? say('Javobni o‘zgartirish', 'Изменить ответ') : say('Javob berish', 'Ответить')}</button><button type="button" class="gd-quiet" data-dk="rev-hide">${icon(r.isHidden ? 'eye' : 'eye-off')}${r.isHidden ? say('Ko‘rsatish', 'Показать') : say('Yashirish', 'Скрыть')}</button></footer></article>`; }).join('')}</div>${rev.more ? `<button type="button" class="gd-quiet dk-wide" data-dk="rev-more">${say('Yana ko‘rsatish', 'Показать ещё')}</button>` : ''}`
+          : `<div class="gd-empty"><img src="./assets/art/${rev.filter === 'waiting' ? 'check' : 'box'}.webp" alt="" width="84" height="84"><b>${rev.filter === 'waiting' ? say('Hammasiga javob berilgan', 'На всё отвечено') : say('Izoh yo‘q', 'Отзывов нет')}</b></div>`}`;
+    safeCreateIcons();
+  }
+  async function saveReview(r, patch) {
+    const open = () => (!r.reply && !r.isHidden ? 1 : 0), before = open();
+    try { const res = await callApi('manage_review', { reviewId: r.id, ...patch }); Object.assign(r, res.review); rev.waiting = Math.max(0, rev.waiting + open() - before); paintReviews(); showActionToast(say('Saqlandi', 'Сохранено'), 'success', 1200); return true; }
+    catch (e) { console.error(e); showActionToast(say('Saqlanmadi', 'Не сохранено'), 'error', 1800); return false; }
+  }
+  function replyTo(r) {
+    const ready = [say('Rahmat, yana kutamiz!', 'Спасибо, ждём вас снова!'), say('Uzr so‘raymiz, hozir bog‘lanamiz.', 'Извините, сейчас с вами свяжемся.')];
+    const el = G().sheet(say('Javob', 'Ответ'), `${r.body ? `<p class="dk-rev-q">${esc(r.body)}</p>` : ''}<label class="gd-field"><textarea rows="4" maxlength="1000">${esc(r.reply || '')}</textarea></label><div class="gd-chips">${ready.map((t) => `<button type="button" data-ready>${esc(t)}</button>`).join('')}</div><button type="button" class="gd-save">${say('Yuborish', 'Отправить')}</button>`);
+    const input = el.querySelector('textarea'); input.focus();
+    el.querySelectorAll('[data-ready]').forEach((b) => b.addEventListener('click', () => { input.value = b.textContent; input.focus(); }));
+    el.querySelector('.gd-save').addEventListener('click', async () => { if (await saveReview(r, { reply: input.value.trim() })) G().closeSheet(); });
+  }
+
   /* ================= Bosishlar ================= */
 
   doc.addEventListener('click', async (e) => {
@@ -339,6 +379,10 @@ window.UDesk = (() => {
     else if (act === 'moves') switchWarehouseSubTab('HARAKATLAR');
     else if (act === 'stock-back') switchWarehouseSubTab('QOLDIQ');
     else if (act === 'limit') { const el = G().sheet(say('Nechta qolsa ogohlantirilsin?', 'При каком остатке предупреждать?'), `<label class="gd-field"><input type="number" inputmode="numeric" min="1" max="9999" value="${shopLowStockThreshold}"></label><button type="button" class="gd-save">${say('Saqlash', 'Сохранить')}</button>`); el.querySelector('.gd-save').addEventListener('click', async () => { const v = Math.max(1, num(el.querySelector('input').value)); G().closeSheet(); const was = shopLowStockThreshold; shopLowStockThreshold = v; paintStock(); try { await callApi('set_low_stock_threshold', { threshold: v }); } catch (err) { console.error(err); shopLowStockThreshold = was; paintStock(); showActionToast(say('Saqlanmadi', 'Не сохранено'), 'error', 1800); } }); }
+    else if (act === 'rev-tab') { rev.filter = b.dataset.tab; rev.list = []; rev.state = 'wait'; paintReviews(); void loadReviews(); }
+    else if (act === 'rev-more') void loadReviews(true);
+    else if (act === 'rev-again') void loadReviews();
+    else if (act === 'rev-reply' || act === 'rev-hide') { const r = rev.list.find((x) => x.id === b.closest('[data-rev]').dataset.rev); if (act === 'rev-reply') replyTo(r); else void saveReview(r, { isHidden: !r.isHidden }); }
     else if (act === 'goal') openGoal(b.dataset.goal);
     else if (act === 'run-open') run?.open();
     else if (act === 'run-del') { if (!(await fcConfirm(say('O‘chirilsinmi?', 'Удалить?'), run.title))) return; try { await run.del(); await loadRunning(true); } catch (err) { console.error(err); showActionToast(say('O‘chirilmadi', 'Не удалено'), 'error', 1800); } }
@@ -361,5 +405,5 @@ window.UDesk = (() => {
     if (e.target.id === 'dk-shop-q') { shopQ = e.target.value; later(paintShop); }
     if (e.target.closest?.('.dk-qty') && e.target.value !== '') setQty(e.target.closest('.dk-qty'), num(e.target.value));
   });
-  return { renderOrders: renderOrdersPage, renderStock, renderMarketing, renderShop, openGoal, reload: () => loadRunning(true), sync: stockBar };
+  return { renderOrders: renderOrdersPage, renderStock, renderMarketing, renderShop, renderReviews, openGoal, reload: () => loadRunning(true), sync: stockBar };
 })();

@@ -37,7 +37,7 @@ db.orders = Array.from({ length: 150 }, (_, i) => {
   const createdAt = new Date(Date.now() - ageDays * DAY - Math.floor(rnd() * 9) * 3600000);
   const items = Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => {
     const p = sellable[Math.floor(rnd() ** 2 * sellable.length)];
-    return { productId: p.id, id: p.id, name: p.name, img: p.thumb_img || p.img, price: Number(p.price), qty: 1 + Math.floor(rnd() * 2) };
+    return { productId: p.id, product_id: p.id, id: p.id, sku: p.sku, name: p.name, img: p.thumb_img || p.img, price: Number(p.price), qty: 1 + Math.floor(rnd() * 2) };
   });
   const subtotal = items.reduce((s, x) => s + x.price * x.qty, 0);
   const deliveryFee = pick([0, 0, 25000, 30000]);
@@ -91,7 +91,7 @@ const actions = {
       featuredCategories: (s.featured_category_ids || []).filter((e) => e?.categoryId), customerCancelCutoff: s.customer_cancel_cutoff || 'BEFORE_SHIPPED', customerCancellationEnabled: s.customer_cancellation_enabled !== false, returnRequestsEnabled: s.return_requests_enabled !== false,
       returnWindowDays: s.return_window_days || 7, returnPolicyText: s.return_policy_text, allowDiscountCombining: !!s.allow_discount_combining, maxCombinedDiscountPercent: s.max_combined_discount_percent, hasActivePromoCodes: db.promos.some((x) => x.isActive), customCategoryIcons: [], pendingStaffInvite: null,
       shopContact: { name: s.name, address: s.address, addressRu: s.address_ru, coordinates: s.coordinates, phone: s.phone, phone2: s.phone_2, phone3: s.phone_3, instagram: s.instagram, telegram: s.telegram, facebook: s.facebook, about: s.about, email: s.email, youtube: s.youtube, tiktok: s.tiktok, startMessage: s.start_message, startImageUrl: s.start_image_url, workHours: s.work_hours },
-      lowStockThreshold: s.low_stock_threshold ?? 5, fulfillmentConfig: s.fulfillment_config || {}, designSettings: { themeId: db.design.theme_id || 'minimal', colors: colorsOf() }, homeView: homeView(), shopStyle: db.design.style || {}, legalDocuments: [], legalConsentRequired: false, profile: db.profile };
+      lowStockThreshold: s.low_stock_threshold ?? 5, fulfillmentConfig: s.fulfillment_config || {}, designSettings: { themeId: db.design.theme_id || 'minimal', colors: colorsOf(), style: db.design.style || {} }, homeView: homeView(), shopStyle: db.design.style || {}, legalDocuments: [], legalConsentRequired: false, profile: db.profile };
   },
   get_catalog: (p, role) => ({ products: db.products.filter((x) => live(x) && (role === 'admin' || x.is_visible !== false)), categories: db.categories.filter((c) => !c.deleted_at) }),
   edit_product_field({ productId, field, value, ...rest }) { const row = product(productId); if (!row) throw new Error('product_not_found'); row[FIELD[field] || field] = value; for (const [k, v] of Object.entries(rest)) if (FIELD[k]) row[FIELD[k]] = v; if (field === 'stock') row.status = Number(value) > 0 ? 'ACTIVE' : 'OUT_OF_STOCK'; return { product: row }; },
@@ -186,6 +186,8 @@ http.createServer(async (req, res) => {
   const send = (code, body, type = 'application/json') => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }); res.end(body); };
   try {
     if (req.method === 'OPTIONS') return send(204, '');
+    // Soxta rasm ombori: izoh rasmlari shu yerda turadi.
+    if (url.pathname.startsWith('/__upload/')) { if (req.method === 'PUT') { const parts = []; for await (const c of req) parts.push(c); db.files.set(url.pathname, { type: req.headers['content-type'], body: Buffer.concat(parts) }); return send(200, '{}'); } const f = db.files.get(url.pathname); return f ? send(200, f.body, f.type) : send(404, '{}'); }
     if (url.pathname === '/functions/v1/shop-api') {
       let body = ''; for await (const c of req) body += c;
       const { action, payload = {}, initData = '' } = JSON.parse(body || '{}'); const role = initData.endsWith(':user') ? 'user' : 'admin';

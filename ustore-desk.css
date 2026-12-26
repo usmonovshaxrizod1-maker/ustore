@@ -123,3 +123,16 @@
 .dk-go{position:sticky;bottom:-1px;display:grid;gap:10px;margin:0 -4px;padding:12px 4px 2px;background:var(--g-c)}
 .dk-pct label{display:flex;align-items:center;justify-content:center;gap:2px;min-height:50px;border:1.5px dashed var(--g-l);border-radius:16px;font-weight:750}
 .dk-pct label input{width:34px;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:16px;text-align:right}
+
+/* Tovar izohlari */
+.dk-rev-list{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding-top:14px}
+.dk-rev{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px;border:1px solid var(--gd-line,rgba(30,40,80,.12));border-radius:18px;background:rgba(255,255,255,.78)}
+.dk-rev.is-hidden>:not(footer){opacity:.5}
+.dk-rev header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.dk-rev header>div{flex:1;min-width:0}
+.dk-rev header :is(img,.gd-nopic){flex:none;width:46px;height:46px;border-radius:11px;background:#fff;object-fit:contain}
+.dk-rev header b{display:block;overflow:hidden;font-size:15px;white-space:nowrap;text-overflow:ellipsis}.dk-rev header small{color:#59627c;font-size:13px}
+.dk-rev p{margin:0;font-size:15px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}
+.dk-rev .ur-five i{color:#ccd2e2}.dk-rev .ur-five .is-on{color:#f5a400}
+.dk-rev-pics{display:flex;gap:8px}.dk-rev-pics img{display:block;border-radius:11px;object-fit:cover}
+.dk-rev-reply{padding:11px 13px;border-radius:12px;background:rgba(50,80,200,.07)}.dk-rev-reply b{font-size:13px}
+.dk-rev footer{display:flex;flex-wrap:wrap;gap:8px}.dk-rev-q{margin:0 0 12px;color:#59627c}

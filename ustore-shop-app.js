@@ -4599,6 +4599,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         case 'FAVORITES': renderFavoritesPage(container); break;
         case 'STOREFRONT_INFO': renderStorefrontInfoPage(container); break;
         case 'RECENT': renderRecentPage(container); break;
+        case 'REVIEWS': if (window.UDesk) window.UDesk.renderReviews(container); break;
         case 'BILLZ': renderBillzPage(container); break;
         case 'ORDER_INFO': renderOrderInfoPage(container); break;
         case 'DESIGN_SETTINGS': renderDesignSettingsPage(container); break;
@@ -7793,6 +7794,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         const data = await callApi('get_favorites', {});
         favoriteProductIds = new Set(data.productIds || []);
         favoritesLoaded = true;
+        window.UBuyer?.moveLikes();
         render();
       } catch (e) {
         console.error('Sevimlilarni yuklashda xatolik:', e);
@@ -8385,6 +8387,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     // 3. CART TAB
     function renderCart(container) {
+      if (window.UBuyer?.isOn()) return window.UCart.cart(container);
       const items = Object.entries(cart).map(([key, itemData]) => {
         const productId = cartEntryProductId(key, itemData);
         const p = products.find(prod => prod.id === productId);
@@ -9331,7 +9334,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
           ? `${(noticeText || comment) ? '<br>' : ''}<span class="fc-checkout-notice-fee"><i data-lucide="badge-dollar-sign" class="w-3.5 h-3.5"></i><span>${escapeHtml(deliveryTariffLabel(selectedDelivery))}: <b>${escapeHtml(deliveryTariffValue(selectedDelivery, totals.deliveryFee))}</b></span></span>`
           : '';
         const estimatedTime = estimatedTimeVal
-          ? `${(noticeText || comment || deliveryFeeLine) ? '<br>' : ''}<span class="fc-checkout-notice-time"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i><span>${tr(`${estimatedTimeVal} ichida yetkazib beriladi.`, `Доставка в течение ${estimatedTimeVal}.`)}</span></span>` : '';
+          ? `${(noticeText || comment || deliveryFeeLine) ? '<br>' : ''}<span class="fc-checkout-notice-time"><i data-lucide="clock-3" class="w-3.5 h-3.5"></i><span>${tr(`${estimatedTimeVal}${/ichida\s*$/i.test(estimatedTimeVal) ? '' : ' ichida'} yetkazib beriladi.`, `Доставка в течение ${estimatedTimeVal}.`)}</span></span>` : '';
         notice.innerHTML = noticeText + comment + deliveryFeeLine + estimatedTime;
         notice.classList.toggle('hidden', !selectedDelivery);
       }
@@ -9846,7 +9849,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       requestAnimationFrame(()=>document.querySelector('.fc-checkout-dialog button')?.focus());
     }
     function guestCheckoutChoiceHtml() {
-      return checkoutDialogHtml(tr('Buyurtmani qanday rasmiylashtirasiz?','Как оформить заказ?'),`<p>${tr('Profilingiz orqali kiring yoki ro‘yxatdan o‘tmasdan davom eting.','Войдите в профиль или продолжите без регистрации.')}</p><div class="fc-success-actions"><button type="button" class="fc-btn-primary" onclick="continueGuestCheckout()">${tr('Ro‘yxatdan o‘tmasdan buyurtma berish','Заказать без регистрации')}</button><button type="button" class="fc-btn-secondary" onclick="loginForCheckout()">${tr('Kirish / ro‘yxatdan o‘tish','Вход / регистрация')}</button><button type="button" class="fc-dialog-cancel" onclick="activePopupModal=null;render()">${tr('Bekor qilish','Отмена')}</button></div>`);
+      return checkoutDialogHtml(tr('Qanday davom etasiz?','Как продолжить?'),`<p>${tr('Hisob bilan buyurtmalaringiz bir joyda turadi, manzil qayta so‘ralmaydi.','С аккаунтом все заказы в одном месте, адрес вводить не нужно.')}</p><div class="fc-success-actions"><button type="button" class="fc-btn-primary" onclick="continueGuestCheckout()">${tr('Ro‘yxatdan o‘tmasdan','Без регистрации')}</button><button type="button" class="fc-btn-secondary" onclick="loginForCheckout()">${tr('Hisobim bilan','С аккаунтом')}</button><button type="button" class="fc-dialog-cancel" onclick="activePopupModal=null;render()">${tr('Bekor qilish','Отмена')}</button></div>`);
     }
     function continueGuestCheckout() { activePopupModal=null; guestCheckoutActive=true; openCheckoutForm(); }
     function loginForCheckout() {
@@ -10328,6 +10331,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       }
 
       // USER ORDERS VIEW
+      if (window.UBuyer?.isOn()) return window.UCart.orders(container);
       const periodOrders = filterOrdersBySelectedDate(orders);
       let userOrders = periodOrders.filter(o => userOrderFilter === 'ALL' || o.status === userOrderFilter);
 
@@ -13762,7 +13766,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function clearAuditLogDates(){auditLogDateFrom='';auditLogDateTo='';auditLogPage=1;loadAuditLogLazy(true)}
     function goToAuditLogPage(value){auditLogPage=Math.max(1,Math.min(auditLogTotalPages,Number(value)||1));loadAuditLogLazy(true)}
     const AUDIT_ACTION_LABELS_UZ={
-      ORDER_STATUS_UPDATED:'Buyurtma holati o‘zgartirildi',ORDER_CANCELLED:'Buyurtma bekor qilindi',ORDER_INTERNAL_NOTE_UPDATED:'Buyurtma ichki izohi yangilandi',ORDER_POLICIES_UPDATED:'Buyurtma qoidalari yangilandi',ORDER_RETURN_UPDATED:'Qaytarish holati yangilandi',SHIPMENT_UPDATED:'Yetkazma yangilandi',
+      ORDER_STATUS_UPDATED:'Buyurtma holati o‘zgartirildi',ORDER_CANCELLED:'Buyurtma bekor qilindi',ORDER_INTERNAL_NOTE_UPDATED:'Buyurtma ichki izohi yangilandi',ORDER_POLICIES_UPDATED:'Buyurtma qoidalari yangilandi',ORDER_RETURN_UPDATED:'Qaytarish holati yangilandi',REVIEW_UPDATED:'Tovar izohiga javob berildi yoki yashirildi',SHIPMENT_UPDATED:'Yetkazma yangilandi',
       PRODUCT_ADDED:'Tovar qo‘shildi',PRODUCT_CREATED:'Tovar yaratildi',PRODUCT_UPDATED:'Tovar tahrirlandi',PRODUCT_DELETED:'Tovar o‘chirildi',PRODUCT_DUPLICATED:'Tovar nusxalandi',PRODUCT_FEATURED_CHANGED:'Tovarning bosh sahifadagi holati o‘zgartirildi',PRODUCT_SORT_CHANGED:'Tovarlar tartibi o‘zgartirildi',PRODUCT_VISIBILITY_CHANGED:'Tovar ko‘rinishi o‘zgartirildi',PRODUCTS_BULK_MOVED:'Tovarlar ommaviy ko‘chirildi',PRODUCTS_BULK_TRASHED:'Tovarlar ommaviy savatga tashlandi',PRODUCTS_BULK_DISCOUNT_APPLIED:'Tovarlarga ommaviy chegirma qo‘llandi',PRODUCTS_BULK_DISCOUNT_CLEARED:'Tovarlardagi ommaviy chegirma olib tashlandi',BULK_STOCK_UPDATED:'Qoldiqlar ommaviy yangilandi',STOCK_KIRIM:'Omborga kirim qilindi',
       CATEGORY_CREATED:'Katalog yaratildi',CATEGORY_UPDATED:'Katalog tahrirlandi',CATEGORY_DELETED:'Katalog o‘chirildi',CATEGORY_MOVED:'Katalog ko‘chirildi',CATEGORIES_REORDERED:'Kataloglar tartibi o‘zgartirildi',CATEGORIES_BULK_CREATED:'Kataloglar ommaviy yaratildi',FEATURED_CATEGORIES_UPDATED:'Bosh sahifa kataloglari saqlandi',
       BANNER_CREATED:'Banner yaratildi',BANNER_UPDATED:'Banner yangilandi',BANNER_DELETED:'Banner o‘chirildi',DESIGN_SETTINGS_UPDATED:'Dizayn sozlamalari yangilandi',MARKETING_SETTINGS_UPDATED:'Marketing sozlamalari yangilandi',PROMO_CREATED:'Promo-kod yaratildi',PROMO_UPDATED:'Promo-kod yangilandi',PROMO_DELETED:'Promo-kod o‘chirildi',PROMO_DEACTIVATED:'Promo-kod faolsizlantirildi',BUNDLE_CREATED:'Aksiya yaratildi',BUNDLE_UPDATED:'Aksiya yangilandi',BUNDLE_DELETED:'Aksiya o‘chirildi',DISCOUNT_TIER_CREATED:'Chegirma bosqichi yaratildi',DISCOUNT_TIER_UPDATED:'Chegirma bosqichi yangilandi',DISCOUNT_TIER_DELETED:'Chegirma bosqichi o‘chirildi',DISCOUNT_TIER_GROUP_CREATED:'Chegirma guruhi yaratildi',DISCOUNT_TIER_GROUP_UPDATED:'Chegirma guruhi yangilandi',DISCOUNT_TIER_GROUP_DELETED:'Chegirma guruhi o‘chirildi',AUTOMATIC_GIFT_CREATED:'Avtomatik sovg‘a yaratildi',AUTOMATIC_GIFT_UPDATED:'Avtomatik sovg‘a yangilandi',AUTOMATIC_GIFT_DEACTIVATED:'Avtomatik sovg‘a to‘xtatildi',AUTOMATIC_GIFT_DELETED:'Avtomatik sovg‘a o‘chirildi',REWARD_RULE_CREATED:'Sovg‘a qoidasi yaratildi',REWARD_RULE_UPDATED:'Sovg‘a qoidasi yangilandi',REWARD_RULE_DELETED:'Sovg‘a qoidasi o‘chirildi',CUSTOMER_DISCOUNT_CREATED:'Mijozga chegirma berildi',CUSTOMER_DISCOUNT_CANCELLED:'Mijoz chegirmasi bekor qilindi',CUSTOMER_DISCOUNT_BATCH_UPDATED:'Chegirma kampaniyasi yangilandi',CUSTOMER_DISCOUNT_BATCH_CANCELLED:'Chegirma kampaniyasi bekor qilindi',
@@ -16654,6 +16658,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const supportBadge = profileSupportNeedsBadge() ? '•' : '';
 
       if (window.UAdmin?.isOn()) return window.UAdmin.renderMore(container);
+      if (window.UBuyer?.isOn()) return window.UCart.profile(container);
 
       const adminMenu = (isAdminMode && isUserAnAdmin) ? `
         <div class="fc-profile-admin-sections">
@@ -18512,7 +18517,7 @@ function renderModalContainer() {
                 <input type="text" id="reg-fname" value="${escapeHtml(currentUser.firstName)}" placeholder="Ali" class="w-full mt-1 p-2 border rounded-xl">
               </div>
               <div>
-                <label for="reg-lname" class="font-bold text-gray-600">${tr("Familiyangiz *", "Фамилия *")}</label>
+                <label for="reg-lname" class="font-bold text-gray-600">${tr("Familiyangiz", "Фамилия")}</label>
                 <input type="text" id="reg-lname" value="${escapeHtml(currentUser.lastName)}" placeholder="Valiyev" class="w-full mt-1 p-2 border rounded-xl">
               </div>
               <div>
@@ -19465,6 +19470,10 @@ if (activePopupModal === 'LOGO_CROP') {
           return { ...p, key, qty: itemData.qty, size, color, price: variantPrice(p, size, color), img: variantDisplayImage(p, size, color) };
         }).filter(Boolean);
 
+        // Ismi va telefoni bor mijozdan ular qayta so'ralmaydi: bitta qatorda ko'rsatiladi.
+        const personName = String(checkoutDraft.fullname || `${currentUser.firstName || ''} ${currentUser.lastName || ''}`).trim();
+        const personPhone = String(checkoutDraft.phone || currentUser.phone || '');
+        const savedPerson = window.UBuyer?.isOn() && !guestCheckoutActive && personName.split(/\s+/).length > 1 && /^\+998\d{9}$/.test(personPhone.replace(/[\s()-]/g, '')) ? { name: personName, phone: personPhone } : null;
         container.innerHTML = `
           <div class="fc-checkout-overlay" onclick="closeCheckoutForm();">
             <div class="fc-checkout-sheet" onclick="event.stopPropagation()">
@@ -19480,7 +19489,8 @@ if (activePopupModal === 'LOGO_CROP') {
               <div class="fc-checkout-progress" aria-label="${tr('Buyurtma bosqichlari','Этапы оформления')}">${[1,2].map((step,index)=>`<div class="${checkoutStep===step?'is-active':''} ${checkoutStep>step?'is-done':''}"><span>${checkoutStep>step?'<i data-lucide="check"></i>':step}</span><b>${[tr('Ma’lumotlar va yetkazish','Данные и доставка'),tr('To‘lov','Оплата')][index]}</b></div>`).join('')}</div>
               ${checkoutResumeNotice ? `<div class="fc-checkout-resume-notice"><i data-lucide="triangle-alert"></i><span>${escapeHtml(checkoutResumeNotice)}</span></div>` : ''}
               <div class="fc-checkout-body">
-                <section class="fc-checkout-section ${checkoutStep===1?'':'hidden'}" data-checkout-step="1">
+                <section class="fc-checkout-section ${checkoutStep===1?'':'hidden'} ${savedPerson ? 'is-short' : ''}" data-checkout-step="1">
+                  ${savedPerson ? `<button type="button" class="ub-person" onclick="this.closest('section').classList.remove('is-short')"><span><b>${escapeHtml(savedPerson.name)}</b><small>${escapeHtml(savedPerson.phone)}</small></span><i data-lucide="pencil" class="w-4 h-4"></i></button>` : ''}
                   <div class="fc-checkout-section-head"><span><i data-lucide="user-round" class="w-4 h-4"></i></span><div><b>${tr("Mijoz ma'lumotlari",'Данные клиента')}</b><small>${tr("Bog'lanish uchun kerakli ma'lumotlar", 'Данные для связи')}</small></div></div>
                   <div class="fc-checkout-fields">
                     ${guestCheckoutActive ? `<div class="fc-guest-name-grid"><label class="fc-checkout-field"><span>${tr('Ismingiz *','Имя *')}</span><div class="fc-checkout-input"><input id="chk-firstname" autocomplete="given-name" maxlength="60" value="${escapeHtml(checkoutDraft.firstName || '')}" oninput="saveGuestCheckoutName()"></div></label><label class="fc-checkout-field"><span>${tr('Familiyangiz *','Фамилия *')}</span><div class="fc-checkout-input"><input id="chk-lastname" autocomplete="family-name" maxlength="60" value="${escapeHtml(checkoutDraft.lastName || '')}" oninput="saveGuestCheckoutName()"></div></label></div><input type="hidden" id="chk-fullname" value="${escapeHtml(checkoutDraft.fullname || '')}">` : `<label class="fc-checkout-field"><span>${tr("Ism va familiyangiz *", "Имя и фамилия *")}</span><div class="fc-checkout-input"><i data-lucide="user" class="w-4 h-4"></i><input type="text" id="chk-fullname" oninput="saveCheckoutDraft()" placeholder="Ali Valiyev"></div></label>`}
@@ -19521,7 +19531,7 @@ if (activePopupModal === 'LOGO_CROP') {
                   <div id="checkout-promo-row" class="fc-checkout-summary-discount hidden"><span id="checkout-promo-label">${tr('Promo chegirma', 'Скидка по промокоду')}</span><b id="checkout-promo-discount"></b></div>
                   <div id="checkout-tier-row" class="fc-checkout-summary-discount hidden"><span id="checkout-tier-label">${tr('Chegirma', 'Скидка')}</span><b id="checkout-tier-discount"></b></div>
                   <div id="checkout-vip-row" class="fc-checkout-summary-discount hidden"><label class="fc-checkout-vip-check"><input type="checkbox" id="checkout-vip-checkbox" onchange="toggleVipDiscount()"><span id="checkout-vip-label">${tr('Shaxsiy chegirma', 'Персональная скидка')}</span></label><b id="checkout-vip-discount"></b></div>
-                  <div class="fc-checkout-summary-total"><span>${tr("Hozir to'lanadigan jami", 'Итого к оплате сейчас')}</span><strong id="checkout-payable-total"></strong></div>
+                  <div class="fc-checkout-summary-total"><span>${tr('Jami', 'Итого')}</span><strong id="checkout-payable-total"></strong></div>
                 </section>
               </div>
 
@@ -19865,6 +19875,7 @@ if (activePopupModal === 'LOGO_CROP') {
       // ORDER DETAILS MODAL
       if (selectedOrderModal) {
         const o = selectedOrderModal;
+        if (window.UBuyer?.isOn()) { container.innerHTML = window.UCart.order(o); safeCreateIcons(); return; }
         container.innerHTML = `
           <div class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onclick="selectedOrderModal=null; render();">
             <div class="fc-order-detail-modal bg-white rounded-3xl p-5 max-w-md w-full max-h-[90vh] overflow-y-auto space-y-3 shadow-2xl text-xs" onclick="event.stopPropagation()">
@@ -22559,6 +22570,9 @@ if (activePopupModal === 'LOGO_CROP') {
           registeredUser = { firstName: bootData.profile.firstName || '', lastName: bootData.profile.lastName || '', phone: bootData.profile.phone };
           currentUser.firstName = registeredUser.firstName; currentUser.lastName = registeredUser.lastName; currentUser.phone = registeredUser.phone;
           localStorage.setItem(scopedKey('registeredUser'), JSON.stringify(registeredUser));
+        } else if (bootData.profileHint?.phone && !registeredUser) {
+          const hint = bootData.profileHint;
+          currentUser.firstName = hint.firstName || currentUser.firstName; currentUser.lastName = hint.lastName || currentUser.lastName; currentUser.phone = hint.phone;
         }
         authReady = true;
       } catch (e) {

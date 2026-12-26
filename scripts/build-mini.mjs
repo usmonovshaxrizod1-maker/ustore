@@ -25,7 +25,7 @@ export function minifySource(source, loader) {
 }
 
 // Umumiy kod chaqiradigan boshqa fayllar: ulardagi nomlar mijoz faylida qoladi.
-const SHARED = ['index.html', 'shop-vitrina.js', 'ustore-zal.js', 'ustore-premium.js', 'ustore-glass.js', 'ustore-motion.js', 'ustore-commerce.js', 'ustore-ui.js', 'ustore-homes.js', 'ustore-buyer.js'];
+const SHARED = ['index.html', 'shop-vitrina.js', 'ustore-zal.js', 'ustore-premium.js', 'ustore-glass.js', 'ustore-motion.js', 'ustore-commerce.js', 'ustore-ui.js', 'ustore-homes.js', 'ustore-buyer.js', 'ustore-cart.js', 'ustore-reviews.js'];
 export function miniSource(from, part) {
   const source = fs.readFileSync(path.join(root, from), 'utf8').replace(/\r\n/g, '\n');
   if (!part) return source;
