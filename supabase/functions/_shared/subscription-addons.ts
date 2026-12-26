@@ -39,8 +39,14 @@ export function normalizeSubscriptionAddons(input: unknown, context: { kind: str
     seen.add(code);
     const details = choice.details || {};
     if (code === 'CATALOG_SETUP') {
-      const unitPrice = Math.round(tariffPrice * 30 / 100);
-      return {code,quantity:1,unitPrice,totalPrice:unitPrice,details:{requested:true}};
+      // Priced per product. The bot order has no product count yet and keeps the old share of the tariff.
+      if (details.count == null) {
+        const unitPrice = Math.round(tariffPrice * 30 / 100);
+        return {code,quantity:1,unitPrice,totalPrice:unitPrice,details:{requested:true}};
+      }
+      const count = Number(details.count);
+      if (!Number.isInteger(count) || count < 1 || count > 5000) throw new Error('catalog_count_invalid');
+      return {code,quantity:1,unitPrice:500*count,totalPrice:500*count,details:{requested:true,count}};
     }
     if (code === 'MANAGED_DOMAIN') {
       const rawDomains = Array.isArray(details.domains) && details.domains.length ? details.domains : [details.domain];

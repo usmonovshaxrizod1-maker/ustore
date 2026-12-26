@@ -49,8 +49,7 @@ test('renewal bypasses tariff shopping carousel and uses the same payment/period
   assert.match(entry, /flowUpgradeAction = 'EXTEND'/);
   assert.match(entry, /openPage\('PAYMENT'\)/);
   const payment = section(platform, 'function renderPaymentBody()', 'function selectCardPayment()');
-  assert.match(payment, /flowUpgradeAction === 'EXTEND' && shop/);
-  assert.match(payment, /plat-renew-summary/);
+  assert.match(payment, /flowUpgradeAction === 'EXTEND'/);
   assert.match(payment, /renderBillingToggle\(\)/);
   assert.match(payment, /plat-payment-method-grid/);
   assert.match(payment, /Qolgan kunlar saqlanadi/);

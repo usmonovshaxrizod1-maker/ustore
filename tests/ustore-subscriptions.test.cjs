@@ -612,7 +612,7 @@ test('the customer PAYMENT page shows a real server-computed plan-change preview
   // "Hozirgi tarif -> Yangi tarif" comparison card (using shop.tariffName
   // for display), a fuller version of the spec's "plan-change preview
   // screen" than the plain text summary this session originally shipped.
-  assert.match(platformApp, /\$\{flowKind === 'UPGRADE' && flowUpgradeAction === 'CHANGE' && shop \? renderTariffChangePreview\(shop, tariff, isAnnual\) : ''\}/);
+  assert.match(platformApp, /\$\{flowUpgradeAction === 'CHANGE' && shop \? renderTariffChangePreview\(shop, tariff, isAnnual\) : ''\}/);
   const fnStart = platformApp.indexOf('async function ensureTariffChangePreviewLoaded(shopId, tariffId, isAnnual)');
   const fnBlock = platformApp.slice(fnStart, platformApp.indexOf('\n  function renderTariffChangePreview', fnStart));
   assert.match(fnBlock, /const key = `\$\{shopId\}:\$\{tariffId\}:\$\{isAnnual \? 'ANNUAL' : 'MONTHLY'\}`;/, 'the cache key must include billing period so toggling Oylik/Yillik forces a fresh, correct calculation');
@@ -790,36 +790,21 @@ test('the admin gets a "Telegram bildirishnomalari" CRUD section (edit body/imag
 // Frontend: platform/platform-app.js — rozilik + obuna hayot sikli UI
 // ---------------------------------------------------------------------------
 
-test('the mandatory Terms/Privacy consent checkbox defaults to FALSE, is never native-disabled (so a click can show the required-consent message), and gates submitSubscriptionRequest() before it ever calls the API', () => {
-  assert.match(platformApp, /let consentAccepted = false;/, 'must default to false, user must check it themselves');
+test('paying states the Terms/Privacy consent next to the button (no checkbox) and always sends it to the server', () => {
+  const pay = platformApp.slice(platformApp.indexOf('function renderPaymentBody()'), platformApp.indexOf('function selectCardPayment()'));
+  assert.match(pay, /To‘ladim/);
+  assert.match(pay, /buy-terms[\s\S]*openTermsPage\('PAYMENT'\)[\s\S]*openPrivacyPage\('PAYMENT'\)[\s\S]*rozisiz/);
+  assert.doesNotMatch(platformApp, /plat-consent-checkbox/);
   const submitStart = platformApp.indexOf('async function submitSubscriptionRequest');
-  // Sliced to the function's own closing brace (not a fixed char count —
-  // that magic number needed bumping three rounds in a row as this
-  // function legitimately grew) so it keeps working no matter how many
-  // more preamble/payload lines get added later.
-  const submitEnd = platformApp.indexOf('\n  }', submitStart);
-  const submitBlock = platformApp.slice(submitStart, submitEnd > submitStart ? submitEnd : submitStart + 4000);
-  assert.match(submitBlock, /if \(!consentAccepted\) \{ showToast\("Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bildiring\.", 'warning'\); return; \}/);
-  const consentCheckIdx = submitBlock.indexOf('!consentAccepted');
-  const apiCallIdx = submitBlock.indexOf("callPlatformApi('platform_submit_subscription_request'");
-  assert.ok(consentCheckIdx >= 0 && apiCallIdx > consentCheckIdx, 'consent must be checked BEFORE the network call, not after');
-  assert.match(submitBlock, /consentAccepted: true,/, 'the accepted flag must actually be sent to the server (which independently re-validates it)');
+  assert.match(platformApp.slice(submitStart, platformApp.indexOf('\n  }', submitStart)), /consentAccepted: true,/, 'the server re-validates the flag');
 });
 
-// 2026-08-27: the old intermediate "Obuna turi / Yangi do'kon ochaman /
-// mavjud do'kon tarifini o'zgartiraman" picker page (and its chooseUpgrade())
-// was removed per the newer spec ("Intermediate eski sahifani ishlatma") —
-// shop selection now happens inline. Every real flow-entry function must
-// still reset consentAccepted (each attempt needs its own fresh checkbox).
-test('choosing a new subscription flow (new shop, tariff change, or extend) resets consentAccepted to false — each subscription attempt requires its own fresh confirmation, not a carried-over checkbox state', () => {
-  for (const fn of ['function chooseNewShop()', 'function startChangeWithSelectedTariff(shopId)', 'function startUpgradeFor(shopId)', 'function startExtendFor(shopId)']) {
-    const start = platformApp.indexOf(fn);
-    assert.ok(start >= 0, `${fn} must exist`);
-    // 2026-08-28 v15-sync: these functions grew (also reset new payment-
-    // method-choice state — selectedPaymentMethodType/Id, externalPaymentOpened)
-    // so the window widened from 500 to 800 to keep reaching the reset line.
-    assert.match(platformApp.slice(start, start + 800), /consentAccepted = false;/, `${fn} must reset consent`);
-  }
+test('opening a shop takes two steps, starts with a recommended tariff and creates nothing on the server before the payment step', () => {
+  const pay = platformApp.slice(platformApp.indexOf('function renderPaymentBody()'), platformApp.indexOf('function selectCardPayment()'));
+  assert.match(platformApp, /function recommendedTariffId\(\) \{ return \(tariffs\.find\(\(t\) => t\.isPopular\)/);
+  assert.match(platformApp, /Math\.min\(2, Number\(targetStep\) \|\| 1\)/);
+  assert.match(pay, /if \(isNew && paying && flowTariffId && !preparedNewShopRequestId/);
+  assert.match(platformApp, /checkoutWizardStep < 2 && !preparedNewShopRequestId\) return|checkoutWizardStep < 2 && !preparedNewShopRequestId\)\) return/);
 });
 
 test('TERMS/PRIVACY pages are reachable both from the payment page (returns to PAYMENT on close) and from Profile (returns to the profile tab on close) via the same shared close handler', () => {
@@ -944,7 +929,7 @@ test('the shared billing-period toggle drives a real annual price (monthly*10) w
   const setPeriodStart = platformApp.indexOf('function setTariffBillingPeriod(period)');
   const setPeriodBlock = platformApp.slice(setPeriodStart, platformApp.indexOf('\n  }', setPeriodStart) + 4);
   assert.match(setPeriodBlock, /tariffBillingPeriod = period;/);
-  assert.match(setPeriodBlock, /if \(flowKind === 'NEW_SHOP' && activePage === 'PAYMENT'\) scheduleNewShopDraftSync\(\);/);
+  assert.match(setPeriodBlock, /if \(flowKind === 'NEW_SHOP' && activePage === 'PAYMENT'\) \{ saveNewShopLocalDraft\(\); scheduleNewShopDraftSync\(\); \}/);
   assert.match(setPeriodBlock, /render\(\);/);
   assert.doesNotMatch(platformApp, /Tejaysiz/, 'MD 4.3-band explicitly forbids a separate "tejaysiz X so\'m" line');
   // 2026-08-27: current-tariff context moved OUT of the generic Obuna tab
@@ -971,7 +956,7 @@ test('the shared billing-period toggle drives a real annual price (monthly*10) w
 test('a cabinet with no shop yet shows one clear start: name, plan, payment, one button and the first-subscription bonus', () => {
   const start = platformApp.indexOf('function renderLandingHero()');
   const hero = platformApp.slice(start, platformApp.indexOf('\n  }', start) + 4);
-  assert.match(hero, /Nom[\s\S]*Tarif[\s\S]*To‘lov/);
+  assert.match(hero, /Nom va tarif[\s\S]*To‘lov/);
   assert.match(hero, /onclick="startNewShopFlow\(\)"/);
   assert.match(hero, /\+7 kun bonus/);
 });
@@ -1506,10 +1491,7 @@ test('the customer PAYMENT page loads platform payment methods alongside the car
   const loadBlock = platformApp.slice(loadStart, loadStart + 700);
   assert.match(loadBlock, /callPlatformApi\('platform_list_payment_methods', \{\}\)/);
 
-  // 2026-08-28: to'lovdan oldin majburiy ogohlantirish qo'shilgach (item 3
-  // qo'shimcha slice — alohida test bloki bor) bu endi to'g'ridan-to'g'ri
-  // <a href> emas, checkbox-gated tugma orqali ochiladi.
-  assert.match(platformApp, /onclick="openExternalPaymentWarning\('\$\{m\.id\}'\)"/);
+  assert.match(platformApp, /onclick="openExternalPaymentDirect\('\$\{m\.id\}'\)"/);
 
   // 2026-08-29, 7-topshiriq round (task 2, payment method logos): the draft
   // now also resets any pending logo upload and carries logoUrl/hasCustomLogo
@@ -1583,46 +1565,16 @@ test('the requests search box filters client-side (no new backend call) over req
 // checked — confirmExternalPaymentOpen() also independently re-checks
 // externalPaymentWarningChecked itself before doing anything, so even a
 // stray call can't bypass the gate.
-test('clicking an external payment method never opens its URL directly — it opens a real modal overlay (openExternalPaymentWarning) instead of navigating, and the modal\'s "Davom etish" button stays a real disabled state (not just dimmed) until the warning checkbox is checked', () => {
-  const rowFnStart = platformApp.indexOf('function renderPaymentMethodChoice(m)');
-  const rowFnBlock = platformApp.slice(rowFnStart, platformApp.indexOf('\n  function renderExternalPaymentWarningModal', rowFnStart));
-  assert.match(rowFnBlock, /onclick="openExternalPaymentWarning\('\$\{m\.id\}'\)"/, 'the method choice button must open the warning flow, never the URL itself');
-  assert.doesNotMatch(rowFnBlock, /href="\$\{m\.paymentUrl\}"|onclick="[^"]*window\.open/i, 'must never navigate directly from the choice button');
-
-  const modalFnStart = platformApp.indexOf('function renderExternalPaymentWarningModal()');
-  const modalFnBlock = platformApp.slice(modalFnStart, platformApp.indexOf('\n  function renderPaymentBody', modalFnStart));
-  assert.match(modalFnBlock, /if \(!pendingExternalPaymentMethodId\) return '';/, 'the modal must render nothing at all when no method is pending — not an empty/hidden shell');
-  assert.match(modalFnBlock, /\$\{externalPaymentWarningChecked \? '' : 'plat-btn-dimmed'\}/);
-  assert.match(modalFnBlock, /externalPaymentWarningChecked \? 'onclick="confirmExternalPaymentOpen\(\)"' : 'disabled'/, 'the confirm button must be a real disabled state, not just visually dimmed');
-
-  const confirmFnStart = platformApp.indexOf('function confirmExternalPaymentOpen()');
-  const confirmFnBlock = platformApp.slice(confirmFnStart, platformApp.indexOf('\n  function clearReceiptFile', confirmFnStart));
-  assert.match(confirmFnBlock, /if \(!m\?\.paymentUrl \|\| !externalPaymentWarningChecked\) return;/, 'must independently re-verify the checkbox itself, not only trust the UI having gated the button');
+test('one tap on a payment method opens it: no warning window, and the admin-entered URL never lands inside inline JS', () => {
+  assert.doesNotMatch(platformApp, /ExternalPaymentWarning|externalPaymentWarningChecked|Chekni saqlab turing/);
+  const start = platformApp.indexOf('async function openExternalPaymentDirect(methodId)');
+  const body = platformApp.slice(start, platformApp.indexOf('\n  }', start) + 4);
+  assert.match(body, /platformPaymentMethods\.find\(\(x\) => x\.id === methodId\)/);
+  assert.ok(body.indexOf('window.open') < body.indexOf('await '), 'the window must open inside the tap itself or the browser blocks it');
+  assert.doesNotMatch(platformApp, /onclick="[^"]*\$\{m\.paymentUrl\}/);
 });
 
-test('confirmExternalPaymentOpen() re-looks-up the URL from platformPaymentMethods by the tracked pendingExternalPaymentMethodId instead of ever embedding the admin-entered URL string inside an onclick attribute (an apostrophe/quote in a pasted URL would otherwise break the inline JS)', () => {
-  const fnStart = platformApp.indexOf('function confirmExternalPaymentOpen()');
-  const fnBlock = platformApp.slice(fnStart, platformApp.indexOf('\n  }', fnStart) + 4);
-  assert.match(fnBlock, /platformPaymentMethods\.find\(\(x\) => x\.id === pendingExternalPaymentMethodId\)/);
-  assert.doesNotMatch(platformApp, /onclick="confirmExternalPaymentOpen\('\$\{/, 'must never pass the URL as an inline-JS string argument');
-});
 
-test('opening a new payment method warning resets externalPaymentWarningChecked back to false (a previously-checked box can\'t silently carry over and skip the warning for a DIFFERENT method), and closing/cancelling clears the pending method entirely', () => {
-  // 2026-08-28 v15-sync: reformatted from one-liners to multi-line bodies
-  // (now that the modal render function sits right alongside them) —
-  // same logic, whitespace-tolerant match.
-  const openFnStart = platformApp.indexOf('function openExternalPaymentWarning(methodId)');
-  const openFnBlock = platformApp.slice(openFnStart, platformApp.indexOf('\n  }', openFnStart) + 4);
-  assert.match(openFnBlock, /pendingExternalPaymentMethodId = methodId;/);
-  assert.match(openFnBlock, /externalPaymentWarningChecked = false;/);
-  assert.match(openFnBlock, /rerenderActivePage\(\);/);
-
-  const closeFnStart = platformApp.indexOf('function closeExternalPaymentWarning()');
-  const closeFnBlock = platformApp.slice(closeFnStart, platformApp.indexOf('\n  }', closeFnStart) + 4);
-  assert.match(closeFnBlock, /pendingExternalPaymentMethodId = null;/);
-  assert.match(closeFnBlock, /externalPaymentWarningChecked = false;/);
-  assert.match(closeFnBlock, /rerenderActivePage\(\);/);
-});
 
 // ---------------------------------------------------------------------------
 // 2026-08-29, 7-topshiriq round — dedicated regression coverage for the
@@ -1733,12 +1685,8 @@ test('root-cause "flash/reload" fix: .plat-page only replays its slide-in animat
 test('item 2: a payment method WITH a real logo renders logo-only (no name/subtitle text) and sits side-by-side with other logo-only methods (never wrapped into the old stacked full-width row), while a method with no logo yet keeps the original full text row — and the logo file picker opens the device Files app, not the Gallery', () => {
   const choiceFnStart = platformApp.indexOf('function renderPaymentMethodChoice(m)');
   const choiceFnBlock = platformApp.slice(choiceFnStart, platformApp.indexOf('\n  }', choiceFnStart) + 4);
-  assert.match(choiceFnBlock, /if \(m\.logoUrl\) \{/, 'must branch on whether a real logo exists');
-  assert.match(choiceFnBlock, /class="plat-payment-method-choice is-logo-only \$\{selected \? 'selected' : ''\}" onclick="openExternalPaymentWarning\('\$\{m\.id\}'\)"/, 'click behavior (warning modal -> link) must be UNCHANGED, only the visual changed');
-  assert.doesNotMatch(choiceFnBlock.slice(0, choiceFnBlock.indexOf('is-logo-only')), /<b>\$\{escapeHtml\(m\.displayName/);
-  const fallbackStart = choiceFnBlock.search(/return `\r?\n      <button type="button" class="plat-payment-method-choice \$\{selected/);
-  const logoOnlyBranch = choiceFnBlock.slice(choiceFnBlock.indexOf('is-logo-only'), fallbackStart);
-  assert.doesNotMatch(logoOnlyBranch, /<b>|<small>/, 'the logo-only branch must render no name/subtitle text at all');
+  assert.match(choiceFnBlock, /\$\{m\.logoUrl \? 'is-logo-only' : ''\}/, 'must branch on whether a real logo exists');
+  assert.match(choiceFnBlock, /aria-label="\$\{escapeHtml\(label\)\}"/, 'a logo without text still needs a name for screen readers');
 
   const css = fs.readFileSync(path.join(__dirname, '..', 'platform', 'platform.css'), 'utf8');
   assert.match(css, /\.plat-payment-method-grid\{display:flex;flex-flow:row wrap;gap:8px\}/, 'logo-only buttons must be able to sit side-by-side (row-wrap), not forced into a single column');
@@ -1825,7 +1773,7 @@ test('task #3: every shop-card avatar surface widens to a 4:1-friendly box with 
   // just some of them, or a logo would still get cropped wherever missed.
   const htmlCalls = (platformApp.match(/\$\{shopAvatarHtml\(shop\)\}/g) || []).length;
   const classCalls = (platformApp.match(/class="plat-shop-avatar[^"]*\$\{shopAvatarClass\(shop\)\}[^"]*"/g) || []).length;
-  assert.equal(htmlCalls, 5, 'expected exactly 5 real shopAvatarHtml(shop) render sites (target-shop list, checkout summary, dashboard switcher, shop list header, shop detail hero)');
+  assert.equal(htmlCalls, 3, 'expected exactly 3 real shopAvatarHtml(shop) render sites');
   assert.equal(classCalls, htmlCalls, 'every shopAvatarHtml(shop) render site must have a matching shopAvatarClass(shop) on its wrapping span, or that spot silently keeps the old cropping square');
 
   const css = fs.readFileSync(path.join(__dirname, '..', 'platform', 'platform.css'), 'utf8');
@@ -1913,22 +1861,16 @@ test('platform_get_bot_photo_url mirrors platform_get_subscription_receipt_url e
   assert.match(block, /db\.storage\.from\("payment-receipts"\)\.createSignedUrl\(reqRow\.bot_photo_storage_path, 120\);/);
 });
 
-test('opening a shop asks for a name and an optional, clearly labeled logo; no Telegram ID or bot fields', () => {
+test('opening a shop asks only for a name; no logo, Telegram ID or bot fields', () => {
   const formStart = platformApp.indexOf('function renderNewShopRequestIdentity()');
   const formBlock = platformApp.slice(formStart, platformApp.indexOf('\n  }', formStart) + 4);
   assert.match(formBlock, /id="plat-new-shop-name"/);
-  assert.match(formBlock, /Logo yuklash/);
-  assert.match(formBlock, /class="plat-upload-selected"/);
-  assert.doesNotMatch(formBlock, /plat-new-shop-owner|plat-new-shop-bot-name|plat-new-shop-bot-bio/);
-  assert.doesNotMatch(formBlock, /accept=/, 'the logo file input must not force the Gallery app');
-  assert.match(platformApp, /botPhotoUpload: flowKind === 'NEW_SHOP' \? botPhotoUpload : undefined,/);
+  assert.doesNotMatch(formBlock, /type="file"|plat-new-shop-owner|plat-new-shop-bot-name|plat-new-shop-bot-bio/);
 });
 
-test('the admin request-review card shows the requested bot name/bio and a "view photo" button (calling the new platform_get_bot_photo_url action) only when at least one was actually submitted — and viewBotPhoto/onNewShopBotPhotoPicked/removeNewShopBotPhoto are all exported to window (reachable from their inline onclick handlers)', () => {
+test('the admin request-review card shows the requested bot name/bio and a "view photo" button (calling the new platform_get_bot_photo_url action) only when at least one was actually submitted — and viewBotPhoto is exported to window (reachable from their inline onclick handlers)', () => {
   assert.match(platformApp, /r\.kind === 'NEW_SHOP' && \(r\.requestedBotName \|\| r\.requestedBotBio \|\| r\.hasBotPhoto\)/);
   assert.match(platformApp, /onclick="viewBotPhoto\('\$\{r\.id\}'\)"/);
   assert.match(platformApp, /async function viewBotPhoto\(requestId\)/);
   assert.match(platformApp, /window\.viewBotPhoto = viewBotPhoto;/);
-  assert.match(platformApp, /window\.onNewShopBotPhotoPicked = onNewShopBotPhotoPicked;/);
-  assert.match(platformApp, /window\.removeNewShopBotPhoto = removeNewShopBotPhoto;/);
 });

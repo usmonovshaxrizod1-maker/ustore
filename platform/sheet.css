@@ -148,3 +148,54 @@ html.ug-lite :is(#app, body) :is(.plat-header, .plat-page-header) { background: 
 /* ---------- Tinch harakat: fon rangini uzluksiz qayta chizadigan animatsiyalar o'rniga bir martalik ---------- */
 html :is(#app, body) .plat-nav-btn.active, html body.plat-admin-mode .plat-nav-btn.active, .plat-nav-btn.active .plat-nav-icon { animation: none; }
 :is(#app) button.primary:not(.plat-small-btn):not(:disabled)::after { animation-iteration-count: 2; }
+
+/* ---------- Xarid: 2 qadam ---------- */
+.buy { display: grid; gap: 16px; width: 100%; max-width: 520px; margin: 0 auto; }
+.buy-steps { display: flex; gap: 6px; }
+.buy-steps i { flex: 1; height: 5px; border-radius: 9px; background: rgba(60,75,120,.16); }
+.buy-steps i.is-on { background: linear-gradient(90deg, #1f5ce6, #0a86d0); }
+.buy-plans { display: grid; gap: 10px; }
+html :is(#app, body) .buy-plan { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 12px; width: 100%; min-height: 68px; padding: 12px 16px; text-align: left; color: #0a1b4a;
+  border: 1.5px solid var(--sh-edge); border-radius: 20px; background: linear-gradient(135deg, rgba(255,255,255,.72), rgba(255,255,255,.44)); box-shadow: 0 0 0 1px rgba(60,75,120,.1), 0 8px 18px -8px rgba(31,45,90,.2); transition: transform .18s; }
+html :is(#app, body) .buy-plan:active { transform: scale(.985); }
+.buy-plan > i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #b9c4de; color: transparent; }
+.buy-plan b { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 1.02rem; }
+.buy-plan b em { padding: 2px 8px; border-radius: 99px; font: 700 .68rem/1.5 inherit; font-style: normal; font-size: .68rem; color: #1f5ce6; background: rgba(31,92,230,.12); }
+.buy-plan small { color: #525f7a; font-weight: 500; }
+.buy-plan > strong { font-size: 1.02rem; white-space: nowrap; }
+html :is(#app, body) .buy-plan.is-on { border-color: #1f5ce6; background: linear-gradient(135deg, rgba(222,234,255,.95), rgba(255,255,255,.7)); box-shadow: 0 12px 24px -10px rgba(31,92,230,.42); }
+.buy-plan.is-on > i { border-color: #1f5ce6; background: #1f5ce6; color: #fff; }
+html :is(#app, body) .buy-next, html :is(#app, body) .buy-paid { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; font-size: 1.05rem; }
+html :is(#app, body) .buy-next { justify-content: space-between; padding: 0 24px; }
+.buy .st-bonus { margin: 0; }
+.buy-sum { display: grid; justify-items: center; gap: 2px; padding: 22px 16px; border-radius: 26px; text-align: center; border: 1px solid var(--sh-edge); background: var(--sh-panel); box-shadow: var(--sh-lift); }
+.buy-sum strong { font-size: clamp(1.9rem, 8vw, 2.5rem); line-height: 1.15; letter-spacing: -.03em; color: #0a1b4a; }
+.buy-sum :is(small, span) { color: #525f7a; font-weight: 600; }
+html :is(#app, body) .buy-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 10px; }
+html :is(#app, body) .buy-methods .plat-payment-method-choice { display: grid; place-items: center; align-content: center; gap: 6px; width: 100%; min-height: 88px; padding: 12px; border-radius: 20px; color: #0a1b4a; border: 1.5px solid var(--sh-edge); background: rgba(255,255,255,.72); box-shadow: 0 0 0 1px rgba(60,75,120,.1), 0 8px 18px -8px rgba(31,45,90,.2); }
+html :is(#app, body) .buy-methods .plat-payment-method-choice.selected { border-color: #1f5ce6; background: rgba(222,234,255,.95); }
+.buy-card { display: grid; justify-items: center; gap: 4px; padding: 18px; border-radius: 22px; color: #fff; background: linear-gradient(120deg, #1f5ce6, #0a86d0); }
+.buy-card b { font-size: 1.32rem; letter-spacing: .05em; font-variant-numeric: tabular-nums; }
+.buy-card small { opacity: .88; }
+html :is(#app, body) .buy-card .plat-copy-btn { margin-top: 8px; min-height: 44px; padding: 0 22px; color: #0a1b4a; }
+.buy-app { display: flex; align-items: center; gap: 16px; padding: 14px; border-radius: 22px; background: rgba(255,255,255,.72); border: 1px solid var(--sh-edge); }
+.buy-app > div { display: grid; gap: 6px; justify-items: start; }
+.buy-app small { color: #525f7a; }
+.buy-qr { border-radius: 14px; background: #fff; padding: 6px; }
+@media (max-width: 767px) { .buy-qr { display: none; } .buy-app { justify-content: center; text-align: center; } .buy-app > div { justify-items: center; } }
+html :is(#app, body) .buy-receipt { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; background: none; box-shadow: none; color: #1f5ce6; font-weight: 700; }
+.buy-receipt small { color: #67728c; font-weight: 500; }
+.buy-terms { margin: -6px 0 0; text-align: center; font-size: .84rem; color: #525f7a; }
+.buy-terms a { color: #1f5ce6; }
+.buy-service { display: grid; gap: 14px; }
+.buy-service h2 { margin: 0; font-size: 1.2rem; }
+.buy-chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+html :is(#app, body) .buy-chips button { min-height: 44px; border-radius: 99px; font-weight: 700; color: #0a1b4a; border: 1px solid var(--sh-edge); background: rgba(255,255,255,.72); box-shadow: 0 0 0 1px rgba(60,75,120,.12); }
+html :is(#app, body) .buy-chips button.is-on { color: #fff; background: #1f5ce6; }
+.buy-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; color: #38435e; }
+.buy-list li { display: flex; gap: 8px; align-items: center; }
+.buy-list svg { flex: none; color: #1f5ce6; }
+html :is(#app, body) .buy .st-name-field input[type="number"] { min-height: 52px; padding: 0 18px; border-radius: 18px; font: inherit; font-size: 1.1rem; font-weight: 700; }
+html :is(#app, body) .buy .plat-domain-input-wrap { display: flex; align-items: center; gap: 6px; }
+html :is(#app, body) .buy .plat-domain-input-wrap input { flex: 1; min-width: 0; }
+html :is(#app, body) .buy .plat-domain-suffix, html :is(#app, body) .buy .plat-domain-del-btn { position: static; transform: none; flex: none; }

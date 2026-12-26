@@ -295,7 +295,7 @@
 
   // Obuna sotib olish oqimi (mijoz tarafi)
   let flowKind = null;        // 'NEW_SHOP' | 'UPGRADE'
-  let checkoutWizardStep = 1; // 1: Do'kon va bot ma'lumotlari, 2: Tarif va xizmatlar, 3: To'lov
+  let checkoutWizardStep = 1; // 1: do'kon nomi va tarif (yoki xizmat tanlash), 2: to'lov
   let flowTariffId = null;
   let flowShopId = null;      // UPGRADE uchun
   let flowUpgradeAction = null; // 'EXTEND' | 'CHANGE' | null
@@ -311,11 +311,8 @@
   // Paynet havolasi TASHQARIGA ochilishidan oldin, checkbox belgilanmaguncha
   // "To'lovga o'tish" tugmasi yoqilmaydi. Bitta vaqtda faqat bitta usul
   // uchun ochiq bo'ladi (methodId), checkbox har safar yangidan boshlanadi.
-  let pendingExternalPaymentMethodId = null;
-  let externalPaymentWarningChecked = false;
   let receiptFile = null;
   let receiptPreviewUrl = null;
-  let consentAccepted = false; // Shartlar/Maxfiylikka rozilik checkbox — default FALSE, foydalanuvchi o'zi belgilashi shart
   let submittingRequest = false;
   let lastSubmittedRequestId = null;
   // 2026-08-28: chek ixtiyoriy bo'lgach — REQUEST_SENT sahifasida "To'ladim"
@@ -345,8 +342,6 @@
   // saqlanadi; Super Admin bot tokenini ulagach Platform Telegram Bot API
   // orqali nom/bio/description/profile rasmini avtomatik qo'llaydi. Username
   // ataylab o'zgartirilmaydi.
-  let newShopBotPhotoFile = null;
-  let newShopBotPhotoPreviewUrl = null;
   // 3-topshiriq: NEW_SHOP to'lov oynasi ochilishi bilan 1 soatlik
   // resumable draft yaratiladi. Telegram WebView yopilib qolsa Arizalarimdan
   // aynan shu arizani davom ettirish mumkin.
@@ -1489,7 +1484,7 @@
       <section class="st-start">
         <span class="st-start-icon">${pIcon('shop',30)}</span>
         <h1>Do‘koningizni oching</h1>
-        <ol><li><b>1</b>Nom</li><li><b>2</b>Tarif</li><li><b>3</b>To‘lov</li></ol>
+        <ol><li><b>1</b>Nom va tarif</li><li><b>2</b>To‘lov</li></ol>
         <button type="button" class="primary" onclick="startNewShopFlow()">${pIcon('plus',17)} Do‘kon ochish</button>
         <small>${pIcon('gift',14)} Birinchi obunada +7 kun bonus</small>
       </section>`;
@@ -1503,7 +1498,7 @@
   }
   function setTariffBillingPeriod(period) {
     tariffBillingPeriod = period;
-    if (flowKind === 'NEW_SHOP' && activePage === 'PAYMENT') scheduleNewShopDraftSync();
+    if (flowKind === 'NEW_SHOP' && activePage === 'PAYMENT') { saveNewShopLocalDraft(); scheduleNewShopDraftSync(); }
     render();
   }
 
@@ -1596,64 +1591,22 @@
     try {
       localStorage.setItem(newShopFormDraftStorageKey(), JSON.stringify({
         savedAt: Date.now(), shopName:newShopName, ownerTelegramId:newShopOwnerTelegramId,
-        services:checkoutServices,
+        tariffId:flowTariffId, period:tariffBillingPeriod,
       }));
     } catch (_) {}
   }
   function clearNewShopLocalDraft() { try { localStorage.removeItem(newShopFormDraftStorageKey()); } catch (_) {} }
 
+  // Oldindan belgilanadigan tarif: "ommabop" deb belgilangani, bo'lmasa o'rtadagisi.
+  function recommendedTariffId() { return (tariffs.find((t) => t.isPopular) || tariffs[Math.floor((tariffs.length - 1) / 2)])?.id || null; }
   function prepareNewShopIdentity() {
     const draft = loadNewShopLocalDraft();
     newShopName = String(draft?.shopName || '');
     newShopOwnerTelegramId = newShopOwnerId();
-    checkoutServices = restoreCheckoutServices(draft?.services);
-    clearNewShopBotPhoto();
+    if (!flowTariffId) flowTariffId = tariffs.some((t) => t.id === draft?.tariffId) ? draft.tariffId : recommendedTariffId();
+    if (draft?.period === 'annual' || draft?.period === 'monthly') tariffBillingPeriod = draft.period;
+    checkoutServices = globalThis.UStoreServiceAddons.empty();
   }
-  function clearNewShopBotPhoto() {
-    newShopBotPhotoFile = null;
-    if (newShopBotPhotoPreviewUrl) { try { URL.revokeObjectURL(newShopBotPhotoPreviewUrl); } catch (_) {} }
-    newShopBotPhotoPreviewUrl = null;
-  }
-  // Pure reset (above) is reused by prepareNewShopIdentity() at flow-start,
-  // BEFORE any page is necessarily active yet — this wrapper is the one
-  // actually wired to the "remove photo" button's onclick, since THAT click
-  // must also re-render the (already-open) form.
-  function removeNewShopBotPhoto() { clearNewShopBotPhoto(); rerenderActivePage(); }
-  async function normalizeBotProfilePhotoToJpeg(file) {
-    const url = URL.createObjectURL(file);
-    try {
-      const img = await new Promise((resolve, reject) => {
-        const el = document.createElement('img'); el.onload = () => resolve(el); el.onerror = () => reject(new Error("Rasmni o'qib bo'lmadi.")); el.src = url;
-      });
-      const size = 640, padding = 28;
-      const canvas = document.createElement('canvas'); canvas.width = size; canvas.height = size;
-      const ctx = canvas.getContext('2d'); if (!ctx) throw new Error("Rasmni tayyorlab bo'lmadi.");
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,size,size);
-      const scale = Math.min((size-padding*2)/img.naturalWidth, (size-padding*2)/img.naturalHeight);
-      const w = Math.max(1, Math.round(img.naturalWidth*scale)), h = Math.max(1, Math.round(img.naturalHeight*scale));
-      ctx.drawImage(img, Math.round((size-w)/2), Math.round((size-h)/2), w, h);
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', .9));
-      if (!blob) throw new Error("Rasmni JPG formatga o'tkazib bo'lmadi.");
-      return new window.File([blob], 'bot-profile.jpg', { type:'image/jpeg', lastModified:Date.now() });
-    } finally { URL.revokeObjectURL(url); }
-  }
-  async function onNewShopBotPhotoPicked(event) {
-    const sourceFile = event.target.files && event.target.files[0];
-    if (!sourceFile) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(sourceFile.type)) { connectError = "Faqat JPG, PNG yoki WebP rasm qabul qilinadi."; render(); return; }
-    if (sourceFile.size > 6 * 1024 * 1024) { connectError = "Rasm hajmi 6MB dan katta bo'lmasin."; render(); return; }
-    try {
-      connectError = null;
-      newShopBotPhotoFile = await normalizeBotProfilePhotoToJpeg(sourceFile);
-      if (newShopBotPhotoPreviewUrl) { try { URL.revokeObjectURL(newShopBotPhotoPreviewUrl); } catch (_) {} }
-      newShopBotPhotoPreviewUrl = URL.createObjectURL(newShopBotPhotoFile);
-      rerenderActivePage();
-    } catch (e) {
-      connectError = e?.message || "Bot rasmini tayyorlab bo'lmadi.";
-      render();
-    }
-  }
-
   let checkoutServices = globalThis.UStoreServiceAddons.empty();
   let serviceSubmissionKey = null;
   let resumedSubmittedRequestId = null;
@@ -1664,12 +1617,6 @@
     return s;
   }
   function saveCheckoutServices() { saveNewShopLocalDraft(); }
-  function setCatalogSetupSelected(value) { checkoutServices.catalogSelected=value; saveCheckoutServices(); rerenderActivePage(); }
-  function setManagedDomainSelected(value) { checkoutServices.domainSelected=value; saveCheckoutServices(); rerenderActivePage(); }
-  function updateManagedDomain(field,value) { if(field==='years')checkoutServices.years=Number(value);else if(field==='domain')checkoutServices.domain=String(value).slice(0,253);saveCheckoutServices();rerenderActivePage(); }
-  function addCatalogProduct() { if(checkoutServices.products.length>=100)return;checkoutServices.products.push({id:globalThis.UStoreServiceAddons.secureUuid(),name:'',description:'',price:0,quantity:0,colors:'',sizes:'',variants:[]});saveCheckoutServices();rerenderActivePage(); }
-  function removeCatalogProduct(id) {checkoutServices.products=checkoutServices.products.filter(p=>p.id!==id);saveCheckoutServices();rerenderActivePage();}
-  function updateCatalogProduct(id,field,value) {const p=checkoutServices.products.find(p=>p.id===id);if(!p||!['name','description','price','quantity','colors','sizes'].includes(field))return;p[field]=['price','quantity'].includes(field)?(value===''?'':Number(value)):String(value);saveCheckoutServices();}
   function addManagedDomainItem() {
     if (!checkoutServices.domains) checkoutServices.domains = [checkoutServices.domain || ''];
     if (checkoutServices.domains.length >= 7) return;
@@ -1716,6 +1663,7 @@
     receiptPreviewUrl = null;
     checkoutServices = {
       catalogSelected: addonType === 'CATALOG_SETUP',
+      catalogCount: 100,
       products: [],
       domainSelected: addonType === 'MANAGED_DOMAIN',
       domain: '',
@@ -1728,67 +1676,26 @@
     openPage('PAYMENT');
   }
   function buildCheckoutAddonsPayload() {return globalThis.UStoreServiceAddons.payload(checkoutServices,flowKind);}
-  function renderCheckoutServices(tariffPrice) {
-    if(flowKind!=='NEW_SHOP'&&flowKind!=='ADDON_SERVICE')return '';
-    const s=checkoutServices;
-    if(!s.domains||!s.domains.length)s.domains=[s.domain||''];
-    return `<section class="plat-services" aria-label="Qo‘shimcha xizmatlar">
-      <div class="plat-payment-section-title"><span>${pIcon('diamond',18)}</span><div><b>Qo‘shimcha xizmatlar</b><small>Ixtiyoriy. Do‘koningizni tezroq ishga tushirish uchun qulay xizmatlar.</small></div></div>
-      <section class="plat-service-card ${s.catalogSelected?'is-selected':''}">
-        <label class="plat-service-choice"><input type="checkbox" ${s.catalogSelected?'checked':''} onchange="setCatalogSetupSelected(this.checked)"><span><b>Do‘kon va tovarlarni to‘ldirib berish</b><small>Bir martalik · tanlangan tarifning 30 foizi</small></span><strong>${money(Math.round(tariffPrice*.3))}</strong></label>
-        ${s.catalogSelected?`<div class="plat-service-disclosure plat-guide-card">
-          <div class="plat-guide-intro">
-            <div class="plat-guide-badge">📦 Savdoga tayyor do‘kon</div>
-            <p><strong>Do‘koningizni savdoga to‘liq tayyor holatga keltirib beramiz.</strong> Mutaxassislarimiz barcha ma’lumotlarni to‘g‘ri sozlab berishi uchun to‘lovdan so‘ng quyidagi ma’lumotlarni taqdim etishingiz kerak bo‘ladi:</p>
-          </div>
-          <div class="plat-guide-list">
-            <div class="plat-guide-item">
-              <b>1. Do‘kon ma’lumotlari:</b>
-              <span>Do‘kon nomi, logotipi, telefon raqamlari, ijtimoiy tarmoqlar (Instagram, Telegram, Facebook profillari), agar savdo nuqtangiz bo‘lsa manzili va geolokatsiya havolasi.</span>
-            </div>
-            <div class="plat-guide-item">
-              <b>2. Tovarlar va mahsulotlar ro‘yxati:</b>
-              <span>Kiritilishi kerak bo‘lgan barcha tovarlar ro‘yxati (nomi, batafsil tavsifi, agar mavjud bo‘lsa rang va o‘lchamlari, har birining soni va narxlari).</span>
-              <div class="plat-guide-warn">ℹ️ <em>Eslatma: Tovarlarning fotosuratlarini adashib ketmaslik uchun keyinchalik do‘koningizning Shop App ilovasi orqali o‘zingiz biriktirasiz.</em></div>
-            </div>
-            <div class="plat-guide-item">
-              <b>3. Yetkazib berish va to‘lov parametrlari:</b>
-              <span>Qaysi viloyat, shahar yoki tumanlarga yetkazib berishingiz, 4 xil yetkazib berish turi va narxlari hamda to‘lov usullari (naqd, karta orqali, Click, Payme sozlamalari).</span>
-            </div>
-            <div class="plat-guide-item">
-              <b>4. Bajarish muddati:</b>
-              <span>Ariza tasdiqlangandan so‘ng <strong>72 soatgacha</strong> to‘ldirib topshiriladi (navbatlar ko‘paygan vaqtda muddat biroz uzayishi mumkin).</span>
-            </div>
-          </div>
-        </div>`:''}
-      </section>
-      <section class="plat-service-card ${s.domainSelected?'is-selected':''}">
-        <label class="plat-service-choice"><input type="checkbox" ${s.domainSelected?'checked':''} onchange="setManagedDomainSelected(this.checked)"><span><b>UStorE orqali domen sotib olish va ulash</b><small>Yiliga 50 000 so‘m · Faqat rasmiy .uz domenlari</small></span><strong>${money(50000*Number(s.years||1))}</strong></label>
-        ${s.domainSelected?`<div class="plat-service-disclosure">
-          <p class="plat-domain-guide-text">O‘zingizga ma’qul <strong>.uz</strong> domenlarini ustuvorlik tartibida kiriting. Agar 1-tanlovingiz band bo‘lsa, mutaxassislarimiz keyingi bo‘sh variantni siz uchun ro‘yxatdan o‘tkazib ulaydi (jami 7 tagacha kiritishingiz mumkin).</p>
-          <div class="plat-domain-list">
-            ${(s.domains||['']).map((d,idx)=>`
-              <div class="plat-domain-row">
-                <label class="plat-field-pro">
-                  <span>${idx===0?'1-tanlov (Asosiy domen)':`${idx+1}-muqobil variant`}</span>
-                  <div class="plat-domain-input-wrap">
-                    <input type="text" value="${escapeHtml(d?d.replace(/\.uz$/i,''):'')}" placeholder="${idx===0?'masalan, dokon-nomi':'muqobil-nom'}" maxlength="60" oninput="updateManagedDomainItem(${idx},this.value)">
-                    <span class="plat-domain-suffix">.uz</span>
-                  </div>
-                </label>
-                ${idx>0?`<button type="button" class="plat-domain-del-btn" onclick="removeManagedDomainItem(${idx})" title="O‘chirish" aria-label="O‘chirish">×</button>`:''}
-              </div>
-            `).join('')}
-          </div>
-          ${(s.domains||[]).length<7?`<button type="button" class="secondary plat-add-domain-btn" onclick="addManagedDomainItem()">+ Yana muqobil domen qo‘shish (${(s.domains||[]).length}/7)</button>`:''}
-          <label class="plat-field-pro plat-domain-years-field">
-            <span>Domen muddati</span>
-            <select onchange="updateManagedDomainYears(this.value)">
-              ${Array.from({length:10},(_,i)=>`<option value="${i+1}" ${Number(s.years)===i+1?'selected':''}>${i+1} yil (${money(50000*(i+1))})</option>`).join('')}
-            </select>
-          </label>
-        </div>`:''}
-      </section></section>`;
+  function setCatalogCount(value) {
+    checkoutServices.catalogCount = Math.max(1, Math.min(5000, Math.round(Number(value)) || 1));
+    rerenderActivePage();
+  }
+  // Do'kon sahifasidan buyurtma qilinadigan bitta xizmat: mahsulot kiritish yoki domen.
+  function renderCheckoutServices() {
+    const s = checkoutServices;
+    if (s.catalogSelected) return `<section class="plat-payment-card buy-service">
+      <h2>Mahsulotlarni biz kiritamiz</h2>
+      <label class="st-name-field"><span>Nechta mahsulot?</span><input type="number" inputmode="numeric" min="1" max="5000" value="${s.catalogCount}" onchange="setCatalogCount(this.value)"></label>
+      <div class="buy-chips">${[50, 100, 200, 500].map((n) => `<button type="button" class="${n === s.catalogCount ? 'is-on' : ''}" onclick="setCatalogCount(${n})">${n}</button>`).join('')}</div>
+      <ul class="buy-list"><li>${pIcon('check',14)} Har biri ${money(500)}</li><li>${pIcon('check',14)} Ro‘yxatni Excel yoki yozuvda yuborasiz</li><li>${pIcon('check',14)} Rasmlarni o‘zingiz qo‘yasiz</li><li>${pIcon('check',14)} 72 soatda tayyor</li></ul>
+    </section>`;
+    const domains = s.domains?.length ? s.domains : [''];
+    return `<section class="plat-payment-card buy-service">
+      <h2>.uz domen</h2>
+      ${domains.map((d, i) => `<label class="st-name-field"><span>${i ? `${i + 1}-variant (birinchisi band bo‘lsa)` : 'Domen nomi'}</span><div class="plat-domain-input-wrap"><input type="text" value="${escapeHtml(String(d || '').replace(/\.uz$/i, ''))}" placeholder="dokon-nomi" maxlength="60" autocapitalize="none" oninput="updateManagedDomainItem(${i},this.value)"><span class="plat-domain-suffix">.uz</span>${i ? `<button type="button" class="plat-domain-del-btn" onclick="removeManagedDomainItem(${i})" aria-label="O‘chirish">×</button>` : ''}</div></label>`).join('')}
+      ${domains.length < 3 ? `<button type="button" class="buy-receipt" onclick="addManagedDomainItem()">${pIcon('plus',15)} Zaxira nom</button>` : ''}
+      <label class="st-name-field"><span>Muddat</span><select onchange="updateManagedDomainYears(this.value)">${Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${Number(s.years) === i + 1 ? 'selected' : ''}>${i + 1} yil · ${money(50000 * (i + 1))}</option>`).join('')}</select></label>
+    </section>`;
   }
   function resetSubscriptionFlow() {
     checkoutWizardStep = 1;
@@ -1805,9 +1712,6 @@
     selectedPaymentMethodType = null;
     selectedPaymentMethodId = null;
     externalPaymentOpened = false;
-    pendingExternalPaymentMethodId = null;
-    externalPaymentWarningChecked = false;
-    consentAccepted = false;
     connectError = null;
     preparedNewShopRequestId = null;
     preparedNewShopPaymentDeadlineAt = null;
@@ -1829,18 +1733,19 @@
     if (blockedUntilTelegram()) return;
     const origin = currentTab;
     resetSubscriptionFlow();
+    const period = tariffBillingPeriod;
+    flowTariffId = tariffId;
     prepareNewShopIdentity();
+    tariffBillingPeriod = period;
     flowEntry = 'NEW_SHOP';
     flowKind = 'NEW_SHOP';
     flowOriginTab = origin || 'home';
-    flowTariffId = tariffId;
     flowReturnPage = 'TARIFFS';
     checkoutWizardStep = 1;
     openPage('PAYMENT');
   }
   function selectTariffAndContinue(tariffId) {
     flowTariffId = tariffId;
-    consentAccepted = false;
     selectedPaymentMethodType = null;
     selectedPaymentMethodId = null;
     externalPaymentOpened = false;
@@ -1912,7 +1817,6 @@
     selectedPaymentMethodType = null;
     selectedPaymentMethodId = null;
     externalPaymentOpened = false;
-    consentAccepted = false;
     checkoutWizardStep = 1;
     openPage('PAYMENT');
   }
@@ -1927,12 +1831,13 @@
     selectedPaymentMethodType = null;
     selectedPaymentMethodId = null;
     externalPaymentOpened = false;
-    consentAccepted = false;
     checkoutWizardStep = 1;
     openPage('PAYMENT');
   }
+  // Obunani uzaytirish va tarif almashtirishda tanlanadigan narsa qolmaydi: birdan to'lov ochiladi.
+  function firstCheckoutStep() { return flowKind === 'UPGRADE' ? 2 : 1; }
   function paymentBackAction() {
-    if (checkoutWizardStep > (flowKind === 'NEW_SHOP' ? 1 : 2)) return `goToCheckoutStep(${checkoutWizardStep - 1})`;
+    if (checkoutWizardStep > firstCheckoutStep()) return `goToCheckoutStep(${checkoutWizardStep - 1})`;
     if (flowReturnPage === 'ORIGIN') return `switchTab('${flowOriginTab || 'home'}')`;
     if (flowKind === 'ADDON_SERVICE') return `openPage('${flowReturnPage || 'MY_SHOP_DETAILS'}')`;
     if (flowReturnPage === 'MY_REQUEST_DETAILS' && preparedNewShopRequestId) return `openMyRequestDetails('${preparedNewShopRequestId}')`;
@@ -1943,12 +1848,9 @@
     return `openPage('TARIFFS')`;
   }
   function goToCheckoutStep(targetStep) {
-    // Mavjud do'kon uchun 1-qadam (nom) yo'q.
-    targetStep = Math.max(flowKind === 'NEW_SHOP' ? 1 : 2, Math.min(3, Number(targetStep) || 1));
+    targetStep = Math.max(firstCheckoutStep(), Math.min(2, Number(targetStep) || 1));
     if (targetStep === checkoutWizardStep) return;
-
-    // 1-bosqichdan keyingisiga o'tish tekshiruvi
-    if (checkoutWizardStep === 1 && targetStep > 1) {
+    if (targetStep === 2) {
       if (flowKind === 'NEW_SHOP') {
         const nameEl = document.getElementById('plat-new-shop-name');
         if (nameEl) newShopName = String(nameEl.value || '').trimStart().slice(0, 80);
@@ -1958,26 +1860,12 @@
           if (nameEl) nameEl.focus();
           return;
         }
+        if (!flowTariffId) { showToast('Tarifni tanlang.', 'warning'); return; }
         saveNewShopLocalDraft();
-        scheduleNewShopDraftSync();
       }
+      const err = globalThis.UStoreServiceAddons.validate(checkoutServices, flowKind);
+      if (err) { showToast(err, 'warning'); return; }
     }
-
-    // 2-bosqichdan to'lovga o'tish tekshiruvi (domen va xizmatlar)
-    if (checkoutWizardStep === 2 && targetStep > 2) {
-      if (flowKind === 'NEW_SHOP' && !flowTariffId) {
-        showToast('Tarifni tanlang.', 'warning');
-        return;
-      }
-      if (checkoutServices?.domainSelected) {
-        const err = globalThis.UStoreServiceAddons.validate(checkoutServices, flowKind);
-        if (err) {
-          showToast(err, 'warning');
-          return;
-        }
-      }
-    }
-
     checkoutWizardStep = targetStep;
     if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
     if (activePage === 'PAYMENT') {
@@ -2041,7 +1929,7 @@
     }
   }
   function scheduleNewShopDraftSync() {
-    if (flowKind !== 'NEW_SHOP' || !flowTariffId) return;
+    if (flowKind !== 'NEW_SHOP' || !flowTariffId || (checkoutWizardStep < 2 && !preparedNewShopRequestId)) return;
     if (newShopDraftSyncTimer) clearTimeout(newShopDraftSyncTimer);
     newShopDraftSyncTimer = setTimeout(() => {
       newShopDraftSyncTimer = null;
@@ -2081,6 +1969,7 @@
     preparedNewShopPaymentDeadlineAt = r.paymentDeadlineAt || null;
     selectedMyRequestId = r.id;
     resumedSubmittedRequestId = r.submitted ? r.id : null;
+    checkoutWizardStep = 2;
     openPage('PAYMENT');
     if(!resumedSubmittedRequestId)ensureNewShopPaymentDraft(false).catch(() => {});
   }
@@ -2104,9 +1993,8 @@
     if (activePage === 'PAYMENT') rerenderActivePage();
   }
   function paymentPageTitle() {
-    if (flowKind === 'NEW_SHOP' && checkoutWizardStep === 1) return 'Yangi do‘kon';
-    if (checkoutWizardStep === 2) return flowKind === 'ADDON_SERVICE' ? 'Xizmatlar' : 'Tarif';
-    return 'To‘lov';
+    if (checkoutWizardStep >= 2 || flowKind === 'UPGRADE') return 'To‘lov';
+    return flowKind === 'NEW_SHOP' ? 'Yangi do‘kon' : 'Xizmatlar';
   }
   function renderTariffChangePreview(shop, tariff, isAnnual) {
     const key = `${shop.id}:${tariff.id}:${isAnnual ? 'ANNUAL' : 'MONTHLY'}`;
@@ -2142,254 +2030,111 @@
   function renderPaymentMethodChoice(m) {
     const type = String(m.methodType || '').toUpperCase();
     const selected = selectedPaymentMethodType === type && selectedPaymentMethodId === m.id;
-    // 2026-08-31: admin-yuklagan HAQIQIY logo bo'lsa, mijoz endi FAQAT logoni
-    // ko'radi (nom/subtitle matni yo'q) — bir nechta usul yonma-yon (wrap
-    // bo'lmasdan) turishi uchun. Logo bosilganda xatti-harakat ESKICHA
-    // (openExternalPaymentWarning -> ogohlantirish -> havola) — faqat
-    // ko'rinishi o'zgardi. Logo hali yuklanmagan (matn-belgi fallback)
-    // usullar ESKI, to'liq matnli qatorda qoladi — chunki ularda rasm yo'q,
-    // faqat matn identifikatsiya qiladi.
-    if (m.logoUrl) {
-      return `
-        <button type="button" class="plat-payment-method-choice is-logo-only ${selected ? 'selected' : ''}" onclick="openExternalPaymentWarning('${m.id}')" aria-label="${escapeHtml(m.displayName || paymentProviderName(type))}">
-          ${paymentMethodVisual(m)}
-          ${selected ? `<em class="plat-payment-method-check">${pIcon('check',13)}</em>` : ''}
-        </button>`;
-    }
+    const label = m.displayName || paymentProviderName(type);
+    // Admin yuklagan haqiqiy logo bo'lsa, nom yozilmaydi: logoning o'zi yetarli.
     return `
-      <button type="button" class="plat-payment-method-choice ${selected ? 'selected' : ''}" onclick="openExternalPaymentWarning('${m.id}')">
+      <button type="button" class="plat-payment-method-choice ${m.logoUrl ? 'is-logo-only' : ''} ${selected ? 'selected' : ''}" aria-pressed="${selected}" onclick="openExternalPaymentDirect('${m.id}')" aria-label="${escapeHtml(label)}">
         ${paymentMethodVisual(m)}
-        <span><b>${escapeHtml(m.displayName || paymentProviderName(type))}</b><small>${selected && externalPaymentOpened ? "Qaytgach tasdiqlang" : "Ilovada to'lash"}</small></span>
-        <em>${selected ? pIcon('check',16) : pIcon('arrowRight',16)}</em>
       </button>`;
   }
-  function renderExternalPaymentWarningModal() {
-    if (!pendingExternalPaymentMethodId) return '';
-    const m = platformPaymentMethods.find((x) => x.id === pendingExternalPaymentMethodId);
-    if (!m) return '';
-    const type = String(m.methodType || '').toUpperCase();
-    return `
-      <div class="plat-payment-modal-backdrop" role="presentation">
-        <div class="plat-payment-modal" role="dialog" aria-modal="true" aria-label="To'lovdan oldin">
-          <div class="plat-payment-modal-mark">${paymentProviderBadge(type)}</div>
-          <h3>Chekni saqlab turing</h3>
-          <p>Do'koningiz sizga taqdim etilgunga qadar to'lov cheki yoki tasdig'ini saqlab qo'yishingizni tavsiya qilamiz. To'lov bo'yicha aniqlik kerak bo'lsa, UStorE administratori sizdan chekni so'rashi mumkin.</p>
-          <label class="plat-payment-modal-check"><input type="checkbox" ${externalPaymentWarningChecked ? 'checked' : ''} onchange="setExternalPaymentWarningChecked(this.checked)"><span>Tanishdim</span></label>
-          <div class="plat-payment-modal-actions">
-            <button type="button" class="secondary" onclick="closeExternalPaymentWarning()">Bekor qilish</button>
-            <button type="button" class="primary ${externalPaymentWarningChecked ? '' : 'plat-btn-dimmed'}" ${externalPaymentWarningChecked ? 'onclick="confirmExternalPaymentOpen()"' : 'disabled'}>Davom etish</button>
-          </div>
-        </div>
-      </div>`;
-  }
   function renderNewShopRequestIdentity() {
-    const size = newShopBotPhotoFile ? Math.max(1, Math.round(newShopBotPhotoFile.size / 1024)) : 0;
-    return `
-      <section class="plat-payment-card plat-new-shop-identity st-newshop">
-        <label class="st-name-field"><span>Do'kon nomi</span><input id="plat-new-shop-name" type="text" maxlength="80" value="${escapeHtml(newShopName)}" placeholder="Masalan: Gulim" autocomplete="off" oninput="updateNewShopRequestIdentity()"></label>
-        <input type="file" id="plat-new-shop-bot-photo-file" class="hidden" onchange="onNewShopBotPhotoPicked(event)">
-        ${newShopBotPhotoFile
-          ? `<div class="plat-upload-selected">${newShopBotPhotoPreviewUrl ? `<img src="${newShopBotPhotoPreviewUrl}" alt="Logo">` : `<span>${pIcon('file',20)}</span>`}<div><b>Logo tayyor</b><small>${size} KB</small></div><button class="secondary" onclick="document.getElementById('plat-new-shop-bot-photo-file').click()">Almashtirish</button><button class="plat-upload-remove" onclick="removeNewShopBotPhoto()" aria-label="Logoni olib tashlash">×</button></div>`
-          : `<button type="button" class="plat-upload-zone st-logo-zone" onclick="document.getElementById('plat-new-shop-bot-photo-file').click()"><span>${pIcon('upload',22)}</span><b>Logo yuklash</b><small>Ixtiyoriy · rasm, 6 MB gacha</small></button>`}
-      </section>`;
+    return `<label class="st-name-field buy-name"><span>Do‘kon nomi</span><input id="plat-new-shop-name" type="text" maxlength="80" value="${escapeHtml(newShopName)}" placeholder="Masalan: Gulim" autocomplete="off" oninput="updateNewShopRequestIdentity()"></label>`;
   }
   function updateNewShopRequestIdentity() {
     const nameEl = document.getElementById('plat-new-shop-name');
     if (nameEl) newShopName = String(nameEl.value || '').trimStart().slice(0,80);
-    document.querySelector('.plat-wizard-next-step1')?.classList.toggle('plat-btn-dimmed', newShopName.trim().length < 2);
+    document.querySelector('.buy-next')?.classList.toggle('plat-btn-dimmed', newShopName.trim().length < 2);
     saveNewShopLocalDraft();
     scheduleNewShopDraftSync();
   }
-  // 2-qadam: tarif shu yerning o'zida tanlanadi.
   function chooseNewShopTariff(tariffId) {
     flowTariffId = tariffId;
-    consentAccepted = false;
     selectedPaymentMethodType = null;
     selectedPaymentMethodId = null;
     externalPaymentOpened = false;
+    saveNewShopLocalDraft();
     rerenderActivePage();
     scheduleNewShopDraftSync();
   }
+  // Tariflar faqat mahsulot soni bilan farq qiladi, shuning uchun bitta qatorga sig'adi.
+  function renderTariffRows() {
+    const annual = tariffBillingPeriod === 'annual';
+    return `<div class="buy-plans" role="radiogroup" aria-label="Tarif">${tariffs.map((t) => `
+      <button type="button" role="radio" aria-checked="${t.id === flowTariffId}" class="buy-plan ${t.id === flowTariffId ? 'is-on' : ''}" onclick="chooseNewShopTariff('${t.id}')">
+        <i>${pIcon('check',13)}</i>
+        <span><b>${escapeHtml(t.name)}${t.isPopular ? '<em>Ko‘p tanlanadi</em>' : ''}</b><small>${limitLabel(t.productLimit)}</small></span>
+        <strong>${money(annual ? annualOfferPrice(t.price) : t.price)}<small>/${annual ? 'yil' : 'oy'}</small></strong>
+      </button>`).join('')}</div>`;
+  }
 
-  function renderPaymentResponsiveBox(m) {
+  // Tanlangan usul: karta raqami yoki ilova havolasi, tagida "To'ladim".
+  function renderChosenPayment(m) {
+    if (selectedPaymentMethodType === 'CARD') return `
+      <div class="buy-card"><small>Karta raqami</small><b id="plat-card-number">${escapeHtml(paymentInfo.cardNumber)}</b>${paymentInfo.cardHolder ? `<small>${escapeHtml(paymentInfo.cardHolder)}</small>` : ''}
+        <button type="button" class="secondary plat-copy-btn" onclick="copyPlatformCardNumber()">Nusxalash</button></div>`;
     if (!m) return '';
-    const type = String(m.methodType || '').toUpperCase();
     const qrSource = m.qrUrl || `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(m.paymentUrl)}`;
+    const name = escapeHtml(m.displayName || paymentProviderName(selectedPaymentMethodType));
     return `
-      <div class="plat-payment-responsive-box" data-provider="${escapeHtml(type)}">
-        <div class="plat-payment-qr-frame">
-          <img src="${escapeHtml(qrSource)}" alt="${escapeHtml(m.displayName || type)} QR kodi" class="plat-payment-qr-img" width="160" height="160" loading="lazy">
-          <div class="plat-payment-qr-meta">
-            <b>${pIcon('scan',16)} QR-kod orqali to‘lash</b>
-            <small>Kompyuter yoki planshetda: telefoningiz kamerasi orqali QR kodni skanerlang.</small>
-          </div>
-        </div>
-        <div class="plat-payment-action-column">
-          <div class="plat-payment-device-badges">
-            <span class="plat-dev-badge is-desktop">${pIcon('monitor',13)} Kompyuter: QR kod</span>
-            <span class="plat-dev-badge is-tablet">${pIcon('tablet',13)} Planshet: QR yoki ilova</span>
-            <span class="plat-dev-badge is-mobile">${pIcon('phone',13)} Telefon: Ilova orqali</span>
-          </div>
-          <button type="button" class="primary plat-payment-app-btn" onclick="openExternalPaymentWarning('${m.id}')">
-            ${paymentMethodVisual(m)}
-            <span>${escapeHtml(paymentProviderName(type))} ilovasida to‘lash</span>
-            ${pIcon('arrowRight',16)}
-          </button>
-          <div class="plat-payment-direct-link-wrap">
-            <small>Yoki havolani brauzerda oching:</small>
-            <a href="${escapeHtml(m.paymentUrl)}" target="_blank" rel="noopener noreferrer" class="plat-link-out" onclick="openExternalPaymentWarning('${m.id}')">
-              ${escapeHtml(m.paymentUrl.length > 40 ? m.paymentUrl.slice(0, 38) + '...' : m.paymentUrl)} ${pIcon('link',12)}
-            </a>
-          </div>
-        </div>
-      </div>
-    `;
+      <div class="buy-app"><img class="buy-qr" src="${escapeHtml(qrSource)}" alt="${name} QR kodi" width="132" height="132" loading="lazy">
+        <div><b>${name} ochildi</b><small>To‘lab, shu yerga qayting.</small><button type="button" class="secondary" onclick="openExternalPaymentDirect('${m.id}')">Qayta ochish</button></div></div>`;
   }
 
-  function renderCheckoutStepper(step, kind, isAddon) {
-    const names = [[2, isAddon ? 'Xizmatlar' : 'Tarif'], [3, 'To‘lov']];
-    if (kind === 'NEW_SHOP') names.unshift([1, 'Nom']);
-    return `
-      <nav class="plat-stepper-pro" aria-label="Buyurtma bosqichlari">
-        ${names.map(([id, label], index) => {
-          const state = step === id ? 'is-active' : step > id ? 'is-complete is-clickable' : '';
-          const back = step > id ? `onclick="goToCheckoutStep(${id})" role="button" tabindex="0"` : '';
-          return `${index ? `<div class="plat-step-line ${step >= id ? 'is-complete' : ''}"></div>` : ''}<div class="plat-step ${state}" ${back}><span class="plat-step-num">${step > id ? pIcon('check',13) : index + 1}</span><span class="plat-step-label">${label}</span></div>`;
-        }).join('')}
-      </nav>
-    `;
-  }
   function renderPaymentBody() {
     if(resumedSubmittedRequestId)return renderResumedServicePayment();
-    if (flowKind === 'NEW_SHOP' && flowTariffId && !preparedNewShopRequestId && !preparingNewShopDraft) {
-      setTimeout(() => ensureNewShopPaymentDraft().catch((e) => {
-        connectError = "To'lov arizasini tayyorlab bo'lmadi. Internetni tekshirib qayta urinib ko'ring.";
+    checkoutWizardStep = Math.max(firstCheckoutStep(), Math.min(2, checkoutWizardStep));
+    const isNew = flowKind === 'NEW_SHOP', isAddon = flowKind === 'ADDON_SERVICE', paying = checkoutWizardStep === 2;
+    if (isNew && paying && flowTariffId && !preparedNewShopRequestId && !preparingNewShopDraft) {
+      setTimeout(() => ensureNewShopPaymentDraft().catch(() => {
+        connectError = "Internetni tekshirib, qayta urinib ko‘ring.";
         render();
       }), 0);
     }
-    const isAddonService = flowKind === 'ADDON_SERVICE';
     const tariff = tariffs.find((t) => t.id === flowTariffId);
     const shop = flowShopId ? myShops.find((s) => s.id === flowShopId) : null;
-    if (flowKind !== 'NEW_SHOP' && checkoutWizardStep === 1) checkoutWizardStep = 2;
-    if (!tariff && !isAddonService && flowKind !== 'NEW_SHOP') return `<div class="plat-empty-pro"><h2>Tarif topilmadi</h2><button class="primary" onclick="openPage('TARIFFS')">Tariflarni tanlash</button></div>`;
+    if (!tariff && !isAddon && !isNew) return `<div class="plat-empty-pro"><h2>Tarif topilmadi</h2><button class="primary" onclick="openPage('TARIFFS')">Tariflarni tanlash</button></div>`;
     if (!paymentInfo) {
       ensurePaymentInfoLoaded().then(() => { if (activePage === 'PAYMENT') rerenderActivePage(); });
-      return `<div class="plat-payment-loading">${platformLoader('To‘lov usullari yuklanmoqda...')}</div>`;
+      if (paying) return `<div class="plat-payment-loading">${platformLoader('Yuklanmoqda...')}</div>`;
     }
     const isAnnual = tariffBillingPeriod === 'annual';
     const tariffPrice = tariff ? (isAnnual ? annualOfferPrice(tariff.price) : tariff.price) : 0;
     const quote = globalThis.UStoreServiceAddons.quote(checkoutServices, flowKind, tariffPrice);
-    const totalPrice = quote.totalPrice;
-    const periodLabel = isAnnual ? 'Yillik · 12 oy (2 oy bepul)' : 'Oylik · 30 kun';
-    const hasCard = !!paymentInfo.cardNumber && paymentInfo.isActive !== false;
+    const steps = isNew || isAddon ? `<div class="buy-steps" aria-label="${checkoutWizardStep}-qadam, jami 2 ta"><i class="is-on"></i><i class="${paying ? 'is-on' : ''}"></i></div>` : '';
+
+    if (!paying) return `<div class="buy">${steps}
+      ${isNew ? `${renderNewShopRequestIdentity()}${renderBillingToggle()}${renderTariffRows()}<p class="st-bonus">${pIcon('gift',15)} Birinchi obunada +7 kun bonus</p>` : renderCheckoutServices()}
+      <button type="button" class="primary buy-next ${isNew && newShopName.trim().length < 2 ? 'plat-btn-dimmed' : ''}" onclick="goToCheckoutStep(2)"><span>To‘lovga o‘tish</span><b>${money(quote.totalPrice)}</b></button>
+    </div>`;
+
     const externalMethods = platformPaymentMethods || [];
-    const hasMethods = hasCard || externalMethods.length > 0;
-    const selectedExternalMethod = selectedPaymentMethodId ? externalMethods.find((m) => m.id === selectedPaymentMethodId) : null;
-    const selectedExternal = selectedPaymentMethodType && selectedPaymentMethodType !== 'CARD';
-    const newShopIdentityValid = flowKind !== 'NEW_SHOP' || (!!tariff && newShopName.trim().length >= 2 && /^\d{5,15}$/.test(newShopOwnerTelegramId));
-    const readyToConfirm = !!selectedPaymentMethodType && consentAccepted && (!selectedExternal || externalPaymentOpened) && !submittingRequest && newShopIdentityValid;
-    const shopLeft = shop ? daysUntil(shop.subscriptionExpiresAt) : null;
-    const currentTariff = shop ? (shop.tariffName || 'Tarifsiz') : null;
-    const stepperHtml = renderCheckoutStepper(checkoutWizardStep, flowKind, isAddonService);
-
-    const planContext = flowKind === 'NEW_SHOP' ? ''
-      : `<div class="plat-checkout-shop"><span class="plat-shop-avatar ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><b>${escapeHtml(shop?.shopName || shop?.botUsername || shop?.publicCode || 'Do‘kon')}</b><small>${flowUpgradeAction === 'EXTEND' ? `${escapeHtml(currentTariff)} · ${shopLeft === null ? 'muddat noma’lum' : shopLeft <= 0 ? 'muddati tugagan' : shopLeft + ' kun qoldi'}` : `${escapeHtml(currentTariff)} → ${escapeHtml(tariff?.name || '')}`}</small></div></div>`;
-
-    const planSection = isAddonService ? `
-      <section class="plat-checkout-plan plat-tariff-tone-standard">
-        <div class="plat-checkout-plan-top"><span class="plat-tariff-symbol">${pIcon('bolt',19)}</span><div><small>Do‘kon: ${escapeHtml(shop?.shopName || shop?.botUsername || 'Do‘kon')}</small><h2>Qo‘shimcha xizmatlar</h2><span class="plat-checkout-limit">Alohida buyurtma</span></div><strong>${money(totalPrice)}</strong></div>
-      </section>
-    ` : flowUpgradeAction === 'EXTEND' && shop ? `
-      <section class="plat-renew-summary" aria-label="Obuna uzaytirish">
-        <div class="plat-renew-summary-head"><span class="plat-shop-avatar ${shopAvatarClass(shop)}">${shopAvatarHtml(shop)}</span><div><b>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</b><small>${escapeHtml(tariff?.name || '')} · ${shopLeft === null ? 'muddat noma’lum' : shopLeft <= 0 ? 'muddati tugagan' : shopLeft + ' kun qoldi'}</small></div></div>
-        <p>${pIcon('check',15)} Qolgan kunlar saqlanadi.</p>
-      </section>
-    ` : `
-      <section class="plat-checkout-plan plat-tariff-tone-${tariff ? tariffTone(tariff) : 'standard'}">
-        <div class="plat-checkout-plan-top"><span class="plat-tariff-symbol">${pIcon(tariff && tariffTone(tariff) === 'premium' ? 'diamond' : tariff && tariffTone(tariff) === 'business' ? 'bag' : tariff && tariffTone(tariff) === 'standard' ? 'bolt' : 'shop',19)}</span><div><small>Tanlangan tarif</small><h2>${escapeHtml(tariff?.name || 'Tarif')}</h2><span class="plat-checkout-limit">${tariff ? limitLabel(tariff.productLimit) : ''}</span></div><strong>${money(tariffPrice)}<small>/${isAnnual ? 'yil' : 'oy'}</small></strong></div>
-        ${planContext}
-      </section>
-    `;
-
-    return `
-      <div class="plat-service-checkout-layout"><div class="plat-service-checkout-main">
-      ${stepperHtml}
-
-      ${flowKind === 'NEW_SHOP' ? `
-      <!-- 1-BOSQICH: nom va logo -->
-      <div class="plat-wizard-step-pane ${checkoutWizardStep === 1 ? 'is-active' : 'hidden'}" id="plat-step-pane-1">
-        ${renderNewShopRequestIdentity()}
-      </div>` : ''}
-
-      <!-- 2-BOSQICH: Tarif va xizmatlar -->
-      <div class="plat-wizard-step-pane ${checkoutWizardStep === 2 ? 'is-active' : 'hidden'}" id="plat-step-pane-2">
-        ${!isAddonService ? `<section class="plat-payment-period is-compact">${renderBillingToggle()}</section>` : ''}
-        ${flowKind === 'NEW_SHOP'
-          ? `${renderTariffCards(false, { onSelectJs: "chooseNewShopTariff('__TARIFF__')", ctaLabel: 'Tanlash', picked: flowTariffId })}<p class="st-bonus">${pIcon('gift',15)} Birinchi obunada +7 kun bonus</p>`
-          : planSection}
-        ${flowKind === 'UPGRADE' && flowUpgradeAction === 'CHANGE' && shop ? renderTariffChangePreview(shop, tariff, isAnnual) : ''}
-        ${flowKind === 'NEW_SHOP' && !tariff ? '' : renderCheckoutServices(tariffPrice)}
-      </div>
-
-      <!-- 3-BOSQICH: Toza to'lovlar qismi -->
-      <div class="plat-wizard-step-pane ${checkoutWizardStep === 3 ? 'is-active' : 'hidden'}" id="plat-step-pane-3">
-        <section class="plat-payment-card plat-payment-methods-card">
-          <div class="plat-payment-section-title"><span>${pIcon('wallet',18)}</span><div><b>To'lov usuli</b></div></div>
-          ${hasMethods ? `<div class="plat-payment-method-grid">
-            ${hasCard ? `<button type="button" class="plat-payment-method-choice ${selectedPaymentMethodType === 'CARD' ? 'selected' : ''}" onclick="selectCardPayment()">${paymentProviderBadge('CARD')}<span><b>Karta orqali</b><small>${selectedPaymentMethodType === 'CARD' ? 'Raqam pastda' : "Raqamni ko'rish"}</small></span><em>${selectedPaymentMethodType === 'CARD' ? pIcon('check',16) : '›'}</em></button>` : ''}
-            ${externalMethods.map(renderPaymentMethodChoice).join('')}
-          </div>` : `<div class="plat-payment-empty-methods"><span class="sh-pic"><img src="./img/credit_card.webp" alt=""></span><div><b>Hozircha to'lov usuli mavjud emas</b><small>Administrator to'lov usulini faollashtirgach shu yerda ko'rinadi.</small></div></div>`}
-          ${selectedPaymentMethodType === 'CARD' && hasCard ? `<div class="plat-payment-bank-card is-selected"><div><small>Karta raqami</small><span id="plat-card-number" class="plat-card-number">${escapeHtml(paymentInfo.cardNumber)}</span>${paymentInfo.cardHolder ? `<small class="plat-card-holder">${escapeHtml(paymentInfo.cardHolder)}</small>` : ''}</div><button class="plat-copy-btn" onclick="copyPlatformCardNumber()">${pIcon('copy',14)} Nusxa olish</button></div>` : ''}
-          ${selectedExternalMethod ? renderPaymentResponsiveBox(selectedExternalMethod) : ''}
-          ${selectedExternal && externalPaymentOpened ? `<div class="plat-payment-return-hint">${pIcon('check',15)}<span><b>${escapeHtml(paymentProviderName(selectedPaymentMethodType))} oynasi ochildi.</b><small>To'lovni bajargach UStorE'ga qayting va “Tasdiqlash” tugmasini bosing.</small></span></div>` : ''}
-        </section>
-
-        <section class="plat-payment-card plat-receipt-compact">
-          <div class="plat-payment-section-title"><span>${pIcon('upload',18)}</span><div><b>Chek biriktirish <em>ixtiyoriy</em></b><small>Rasm, 6 MB gacha</small></div></div>
-          <input type="file" id="plat-receipt-input" class="hidden" onchange="onReceiptPicked(event)">
-          ${receiptFile ? `<div class="plat-upload-selected">${receiptPreviewUrl ? `<img src="${receiptPreviewUrl}" alt="Chek preview">` : `<span>${pIcon('file',20)}</span>`}<div><b>${escapeHtml(receiptFile.name)}</b><small>${Math.max(1, Math.round(receiptFile.size / 1024))} KB</small></div><button class="secondary" onclick="document.getElementById('plat-receipt-input').click()" aria-label="Almashtirish" title="Almashtirish">${pIcon('upload',14)}</button><button class="plat-upload-remove" onclick="clearReceiptFile()" aria-label="Chekni olib tashlash">×</button></div>` : `<button type="button" class="plat-upload-zone st-logo-zone is-receipt" onclick="document.getElementById('plat-receipt-input').click()"><span>${pIcon('upload',22)}</span><b>Chek rasmini yuklash</b></button>`}
-          ${connectError ? `<div class="notice error">${escapeHtml(connectError)}</div>` : ''}
-        </section>
-
-        <section class="plat-payment-card plat-payment-consent">
-          <label class="plat-checkbox-row">
-            <input type="checkbox" id="plat-consent-checkbox" ${consentAccepted ? 'checked' : ''} onchange="setConsentAccepted(this.checked)">
-            <span>Men UStorE <a href="#" onclick="event.preventDefault(); openTermsPage('PAYMENT');">Foydalanish shartlari</a> va <a href="#" onclick="event.preventDefault(); openPrivacyPage('PAYMENT');">Maxfiylik siyosati</a> bilan tanishdim va roziman.</span>
-          </label>
-        </section>
-
-      </div>
-
-      </div><aside class="plat-service-checkout-summary"><section class="plat-payment-total is-professional ${checkoutWizardStep === 1 ? 'hidden' : ''}">
-        ${!isAddonService && tariff ? `<div><span>Tarif</span><b>${escapeHtml(tariff.name)}</b></div><div><span>Tarif narxi</span><b>${money(tariffPrice)}</b></div>` : ''}
-        ${isAddonService && shop ? `<div><span>Do‘kon</span><b>${escapeHtml(shop.shopName || shop.botUsername || shop.publicCode)}</b></div>` : ''}
-        ${quote.lines.map(line=>`<div><span>${escapeHtml(line.label)}</span><b>${money(line.price)}</b></div>`).join('')}
-        ${!isAddonService ? `<div><span>Davr</span><b>${isAnnual ? '12 oy' : (flowKind === 'NEW_SHOP' ? '30 kun + 7 kun bonus' : '30 kun')}</b></div>` : ''}
-        ${selectedPaymentMethodType ? `<div><span>To'lov usuli</span><b class="plat-total-method">${paymentProviderBadge(selectedPaymentMethodType, true)} ${escapeHtml(paymentProviderName(selectedPaymentMethodType))}</b></div>` : ''}
-        <div class="is-total"><span>Jami to'lov</span><strong>${tariff || isAddonService ? money(totalPrice) : '—'}</strong></div>
-      </section>
-      ${checkoutWizardStep === 1 ? `
-        <button type="button" class="primary plat-wizard-sidebar-btn plat-wizard-next-step1 ${newShopName.trim().length >= 2 ? '' : 'plat-btn-dimmed'}" onclick="goToCheckoutStep(2)">
-          <span>Davom etish</span> ${pIcon('arrowRight',16)}
-        </button>
-      ` : checkoutWizardStep === 2 ? `
-        <button type="button" class="primary plat-wizard-sidebar-btn" onclick="goToCheckoutStep(3)">
-          <span>To‘lovga o‘tish</span> ${pIcon('arrowRight',16)}
-        </button>
-      ` : `
-        <button class="primary plat-payment-submit ${readyToConfirm ? '' : 'plat-btn-dimmed'}" ${readyToConfirm ? 'onclick="submitSubscriptionRequest()"' : 'disabled'}>
-          ${submittingRequest ? '<span class="spinner"></span> Tasdiqlanmoqda...' : selectedPaymentMethodType ? `${pIcon('check',16)} Tasdiqlash` : `${pIcon('wallet',16)} Usulni tanlang`}
-        </button>
-      `}
-      </aside></div>${renderExternalPaymentWarningModal()}
-    `;
+    const hasCard = !!paymentInfo.cardNumber && paymentInfo.isActive !== false;
+    const chosenExternal = selectedPaymentMethodId ? externalMethods.find((m) => m.id === selectedPaymentMethodId) : null;
+    const chosen = selectedPaymentMethodType === 'CARD' ? hasCard : !!chosenExternal && externalPaymentOpened;
+    const about = isAddon ? quote.lines.map((line) => escapeHtml(line.label)).join(', ')
+      : `${escapeHtml(tariff.name)} · ${isAnnual ? '12 oy' : isNew ? '30 kun + 7 kun bonus' : '30 kun'}`;
+    return `<div class="buy">${steps}
+      ${flowKind === 'UPGRADE' ? renderBillingToggle() : ''}
+      <section class="buy-sum"><small>${escapeHtml(isNew ? newShopName.trim() : shop?.shopName || shop?.botUsername || 'Do‘kon')}</small><strong>${money(quote.totalPrice)}</strong><span>${about}</span></section>
+      ${flowUpgradeAction === 'CHANGE' && shop ? renderTariffChangePreview(shop, tariff, isAnnual) : ''}
+      ${flowUpgradeAction === 'EXTEND' ? `<p class="st-bonus">${pIcon('check',15)} Qolgan kunlar saqlanadi</p>` : ''}
+      ${hasCard || externalMethods.length ? `<div class="buy-methods plat-payment-method-grid">
+        ${externalMethods.map(renderPaymentMethodChoice).join('')}
+        ${hasCard ? `<button type="button" class="plat-payment-method-choice ${selectedPaymentMethodType === 'CARD' ? 'selected' : ''}" aria-pressed="${selectedPaymentMethodType === 'CARD'}" onclick="selectCardPayment()">${paymentProviderBadge('CARD')}<b>Karta</b></button>` : ''}
+      </div>` : `<div class="plat-payment-empty-methods"><span class="sh-pic"><img src="./img/credit_card.webp" alt=""></span><div><b>To‘lov usuli hali yo‘q</b><small>Yordam bo‘limiga yozing.</small></div></div>`}
+      ${chosen ? `${renderChosenPayment(chosenExternal)}
+        <input type="file" id="plat-receipt-input" class="hidden" onchange="onReceiptPicked(event)">
+        ${receiptFile ? `<div class="plat-upload-selected">${receiptPreviewUrl ? `<img src="${receiptPreviewUrl}" alt="Chek">` : `<span>${pIcon('file',20)}</span>`}<div><b>Chek qo‘shildi</b></div><button class="plat-upload-remove" onclick="clearReceiptFile()" aria-label="Chekni olib tashlash">×</button></div>`
+          : `<button type="button" class="buy-receipt" onclick="document.getElementById('plat-receipt-input').click()">${pIcon('upload',15)} Chek qo‘shish <small>ixtiyoriy</small></button>`}
+        <button type="button" class="primary buy-paid plat-payment-submit" ${submittingRequest ? 'disabled' : 'onclick="submitSubscriptionRequest()"'}>${submittingRequest ? '<span class="spinner"></span> Yuborilmoqda...' : `${pIcon('check',16)} To‘ladim`}</button>
+        <p class="buy-terms">Bossangiz, <a href="#" onclick="event.preventDefault(); openTermsPage('PAYMENT');">shartlar</a> va <a href="#" onclick="event.preventDefault(); openPrivacyPage('PAYMENT');">maxfiylik siyosatiga</a> rozisiz.</p>` : ''}
+      ${connectError ? `<div class="notice error">${escapeHtml(connectError)}</div>` : ''}
+    </div>`;
   }
   function selectCardPayment() {
     selectedPaymentMethodType = 'CARD';
     selectedPaymentMethodId = null;
     externalPaymentOpened = false;
-    pendingExternalPaymentMethodId = null;
-    externalPaymentWarningChecked = false;
     rerenderActivePage();
   }
   function renderResumedServicePayment() {
@@ -2403,53 +2148,20 @@
       <button class="primary" ${submittingRequest?'disabled':''} onclick="submitSubscriptionRequest()">${submittingRequest?'Tasdiqlanmoqda...':'To‘ladim, tekshiruvga yuborish'}</button>`;
   }
   function renderExternalPaymentMethodRow(m) { return renderPaymentMethodChoice(m); }
+  // Usul bosilishi bilan to'lov ilovasi ochiladi: oraliq oyna yo'q.
   async function openExternalPaymentDirect(methodId) {
     const m = platformPaymentMethods.find((x) => x.id === methodId);
     if (!m?.paymentUrl) return;
+    selectedPaymentMethodType = String(m.methodType || '').toUpperCase();
+    selectedPaymentMethodId = m.id;
+    externalPaymentOpened = true;
+    // Brauzer yangi oynani faqat bosish paytida ochadi, shuning uchun havola kutmasdan ochiladi.
+    if (tg?.openLink) tg.openLink(m.paymentUrl); else window.open(m.paymentUrl, '_blank', 'noopener');
+    rerenderActivePage();
     if (flowKind === 'NEW_SHOP' && !preparedNewShopRequestId) {
       try { await ensureNewShopPaymentDraft(false); }
-      catch (_) { showToast("To'lov arizasini saqlab bo'lmadi. Internetni tekshirib qayta urinib ko'ring.", 'error'); return; }
+      catch (_) { connectError = "Internetni tekshirib, qayta urinib ko‘ring."; rerenderActivePage(); }
     }
-    selectedPaymentMethodType = String(m.methodType || '').toUpperCase();
-    selectedPaymentMethodId = m.id;
-    externalPaymentOpened = true;
-    pendingExternalPaymentMethodId = null;
-    externalPaymentWarningChecked = false;
-    render();
-    setTimeout(() => {
-      try { if (tg?.openLink) tg.openLink(m.paymentUrl); else window.open(m.paymentUrl, '_blank'); }
-      catch (_) { window.open(m.paymentUrl, '_blank'); }
-    }, 20);
-  }
-  function openExternalPaymentWarning(methodId) {
-    const m = platformPaymentMethods.find((x) => x.id === methodId);
-    if (m) {
-      selectedPaymentMethodType = String(m.methodType || '').toUpperCase();
-      selectedPaymentMethodId = m.id;
-    }
-    pendingExternalPaymentMethodId = methodId;
-    externalPaymentWarningChecked = false;
-    rerenderActivePage();
-  }
-  function closeExternalPaymentWarning() {
-    pendingExternalPaymentMethodId = null;
-    externalPaymentWarningChecked = false;
-    rerenderActivePage();
-  }
-  function setExternalPaymentWarningChecked(checked) { externalPaymentWarningChecked = checked; rerenderActivePage(); }
-  function confirmExternalPaymentOpen() {
-    const m = platformPaymentMethods.find((x) => x.id === pendingExternalPaymentMethodId);
-    if (!m?.paymentUrl || !externalPaymentWarningChecked) return;
-    selectedPaymentMethodType = String(m.methodType || '').toUpperCase();
-    selectedPaymentMethodId = m.id;
-    externalPaymentOpened = true;
-    pendingExternalPaymentMethodId = null;
-    externalPaymentWarningChecked = false;
-    rerenderActivePage();
-    setTimeout(() => {
-      try { if (tg?.openLink) tg.openLink(m.paymentUrl); else window.open(m.paymentUrl, '_blank'); }
-      catch (_) { window.open(m.paymentUrl, '_blank'); }
-    }, 20);
   }
   function clearReceiptFile() {
     receiptFile = null;
@@ -2457,7 +2169,6 @@
     receiptPreviewUrl = null;
     rerenderActivePage();
   }
-  function setConsentAccepted(checked) { consentAccepted = checked; rerenderActivePage(); }
   function copyPlatformCardNumber() {
     const el = document.getElementById('plat-card-number');
     const text = el ? el.textContent : '';
@@ -2528,7 +2239,6 @@
       if (!/^\d{5,15}$/.test(newShopOwnerTelegramId)) { showToast("Telegram akkaunt aniqlanmadi. Qayta kiring.", 'warning'); return; }
     }
     if (!selectedPaymentMethodType) { showToast("Avval to'lov usulini tanlang.", 'warning'); return; }
-    if (!consentAccepted) { showToast("Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bildiring.", 'warning'); return; }
     if (selectedPaymentMethodType !== 'CARD' && !externalPaymentOpened) { showToast("Avval tanlangan to'lov usuliga o'tib to'lovni amalga oshiring.", 'warning'); return; }
     const hasCard = !!paymentInfo?.cardNumber && paymentInfo?.isActive !== false;
     if (selectedPaymentMethodType === 'CARD' && !hasCard) { showToast("Karta orqali to'lov hozir faol emas.", 'warning'); return; }
@@ -2543,7 +2253,6 @@
     rerenderActivePage();
     try {
       const receiptImageUpload = receiptFile ? { base64: await fileToBase64(receiptFile), mimeType: receiptFile.type, fileName: receiptFile.name } : undefined;
-      const botPhotoUpload = newShopBotPhotoFile ? { base64: await fileToBase64(newShopBotPhotoFile), mimeType: newShopBotPhotoFile.type, fileName: newShopBotPhotoFile.name } : undefined;
       const result = await callPlatformApi('platform_submit_subscription_request', {
         kind: flowKind, shopId: flowShopId || undefined, tariffId: flowTariffId,
         requestId: flowKind === 'NEW_SHOP' ? (preparedNewShopRequestId || undefined) : undefined,
@@ -2558,7 +2267,6 @@
         submissionKey: serviceSubmissionKey || (serviceSubmissionKey=globalThis.UStoreServiceAddons.secureUuid()),
         shopName: flowKind === 'NEW_SHOP' ? newShopName.trim() : undefined,
         ownerTelegramId: flowKind === 'NEW_SHOP' ? newShopOwnerTelegramId : undefined,
-        botPhotoUpload: flowKind === 'NEW_SHOP' ? botPhotoUpload : undefined,
       });
       lastSubmittedRequestId = result.requestId;
       lastSubmittedHadReceipt = !!receiptFile;
@@ -2598,23 +2306,22 @@
   function renderRequestSentBody() {
     const shop = flowShopId ? myShops.find((s) => s.id === flowShopId) : null;
     const context = flowKind === 'NEW_SHOP'
-      ? "To'lov tasdiqlangach UStorE administratori yangi do'koningizni tayyorlaydi."
+      ? "Keyin do‘koningiz ochiladi."
       : flowUpgradeAction === 'EXTEND'
         ? "Tasdiqlangach obuna muddati mavjud tugash sanasining ustiga qo'shiladi."
         : `Tasdiqlangach ${shop ? escapeHtml(shop.shopName || shop.botUsername || 'do‘kon') : 'do‘kon'} uchun yangi tarif faollashadi.`;
     const needsClaimRetry = !paymentClaimConfirmed;
     return `
       <div class="plat-request-success">
-        ${successIcon(`request:${flowShopId || flowKind}:${new Date().toDateString()}`, 26)}<h2>To'lov tasdiqlash uchun yuborildi</h2>
-        <p>${needsClaimRetry ? "So'rov yaratildi, lekin vaqtni tasdiqlashda aloqa uzildi. Pastdagi tugmani yana bir marta bosing." : "Ma'lumotingiz qabul qilindi. Administrator to'lovni tekshiradi va natija Telegram orqali yuboriladi."}</p>
+        ${successIcon(`request:${flowShopId || flowKind}:${new Date().toDateString()}`, 26)}<h2>Yuborildi</h2>
+        <p>${needsClaimRetry ? "So'rov yaratildi, lekin vaqtni tasdiqlashda aloqa uzildi. Pastdagi tugmani yana bir marta bosing." : "To‘lovni tekshirib, Telegram orqali xabar beramiz."}</p>
         <div class="plat-request-status">${pIcon('clock',15)} Tekshirilmoqda</div>
         ${needsClaimRetry ? `
           <div class="plat-payment-claim-box is-soft">
             <p>${pIcon('info',15)} To'lovni qilgan bo'lsangiz, vaqtni serverda qayd etish uchun tasdiqlang.</p>
             <button class="primary ${paymentClaimSubmitting ? 'plat-btn-dimmed' : ''}" onclick="confirmPaymentClaim()">${paymentClaimSubmitting ? '<span class="spinner"></span> Tasdiqlanmoqda...' : `${pIcon('check',15)} To'lovni tasdiqlash`}</button>
           </div>
-        ` : `<div class="plat-payment-claim-done">${pIcon('check',15)} To'lov vaqti serverda qayd etildi.</div>`}
-        ${!lastSubmittedHadReceipt ? `<div class="plat-request-receipt-note">${pIcon('file',14)}<span>Chek biriktirilmagan — bu majburiy emas. Kerak bo'lsa administrator sizdan keyinroq so'raydi.</span></div>` : ''}
+        ` : ''}
         <div class="plat-request-context">${context}</div>
         <button class="primary" onclick="goHomePage()">Bosh sahifaga qaytish</button>
       </div>`;
@@ -2808,16 +2515,15 @@
     const shop = myShops.find((s) => s.id === dashboardShopId) || null;
     if (!shop) return '<p class="empty">Do\'kon topilmadi.</p>';
     const tariff = tariffs.find((t) => t.id === shop.tariffId);
-    const catalogPrice = Math.round((tariff?.price || 100000) * 0.3);
     return `
       <section class="plat-shop-detail-card plat-shop-addons-card">
         <div class="plat-section-heading"><div><h2>Qo‘shimcha xizmatlar</h2></div></div>
         <div class="plat-shop-addons-grid">
           <div class="plat-shop-addon-item">
             <div class="plat-shop-addon-info">
-              <b>${pIcon('box',16)} Do‘kon va tovarlarni kiritib berish</b>
-              <p>72 soatda savdoga tayyor.</p>
-              <span class="plat-addon-price">${money(catalogPrice)} <small>(tarifning 30%)</small></span>
+              <b>${pIcon('box',16)} Mahsulotlarni biz kiritamiz</b>
+              <p>72 soatda tayyor.</p>
+              <span class="plat-addon-price">${money(500)} <small>/ mahsulot</small></span>
             </div>
             <button type="button" class="primary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'CATALOG_SETUP')">${pIcon('bolt',14)} Buyurtma berish</button>
           </div>
@@ -2857,9 +2563,9 @@
         <div class="plat-shop-addons-grid">
           <div class="plat-shop-addon-item">
             <div class="plat-shop-addon-info">
-              <b>${pIcon('box',16)} Do‘kon va tovarlarni kiritib berish</b>
-              <p>72 soatda savdoga tayyor.</p>
-              <span class="plat-addon-price">${money(Math.round((tariff?.price || 100000) * 0.3))} <small>(tarifning 30%)</small></span>
+              <b>${pIcon('box',16)} Mahsulotlarni biz kiritamiz</b>
+              <p>72 soatda tayyor.</p>
+              <span class="plat-addon-price">${money(500)} <small>/ mahsulot</small></span>
             </div>
             <button type="button" class="secondary plat-addon-btn" onclick="startStandaloneAddonOrder('${shop.id}', 'CATALOG_SETUP')">${pIcon('bolt',14)} Buyurtma berish</button>
           </div>
@@ -3002,7 +2708,6 @@
     selectedPaymentMethodType = null;
     selectedPaymentMethodId = null;
     externalPaymentOpened = false;
-    consentAccepted = false;
     checkoutWizardStep = 1;
     openPage('PAYMENT');
   }
@@ -3016,7 +2721,6 @@
     selectedPaymentMethodType = null;
     selectedPaymentMethodId = null;
     externalPaymentOpened = false;
-    consentAccepted = false;
     openPage('TARIFFS');
   }
 
@@ -5700,7 +5404,6 @@
   window.linkTelegramAccount = linkTelegramAccount;
   window.unlinkGoogleAccount = unlinkGoogleAccount;
   window.closeTermsPrivacyPage = closeTermsPrivacyPage;
-  window.setConsentAccepted = setConsentAccepted;
   window.selectTariffAndContinue = selectTariffAndContinue;
   window.selectCardPayment = selectCardPayment;
   window.setTariffBillingPeriod = setTariffBillingPeriod;
@@ -5711,13 +5414,7 @@
   window.clearReceiptFile = clearReceiptFile;
   window.copyPlatformCardNumber = copyPlatformCardNumber;
   window.openExternalPaymentDirect = openExternalPaymentDirect;
-  window.openExternalPaymentWarning = openExternalPaymentWarning;
-  window.closeExternalPaymentWarning = closeExternalPaymentWarning;
-  window.setExternalPaymentWarningChecked = setExternalPaymentWarningChecked;
-  window.confirmExternalPaymentOpen = confirmExternalPaymentOpen;
   window.onReceiptPicked = onReceiptPicked;
-  window.onNewShopBotPhotoPicked = onNewShopBotPhotoPicked;
-  window.removeNewShopBotPhoto = removeNewShopBotPhoto;
   window.submitSubscriptionRequest = submitSubscriptionRequest;
   window.confirmPaymentClaim = confirmPaymentClaim;
   window.onRequestSentReceiptPicked = onRequestSentReceiptPicked;
@@ -5759,17 +5456,12 @@
   window.openActiveShopsFromDashboard = openActiveShopsFromDashboard;
   window.openAdminOwnersFromDashboard = openAdminOwnersFromDashboard;
   window.openAdminOwnerShops = openAdminOwnerShops;
-  window.setCatalogSetupSelected = setCatalogSetupSelected;
-  window.setManagedDomainSelected = setManagedDomainSelected;
-  window.updateManagedDomain = updateManagedDomain;
   window.addManagedDomainItem = addManagedDomainItem;
   window.removeManagedDomainItem = removeManagedDomainItem;
   window.updateManagedDomainItem = updateManagedDomainItem;
   window.updateManagedDomainYears = updateManagedDomainYears;
+  window.setCatalogCount = setCatalogCount;
   window.startStandaloneAddonOrder = startStandaloneAddonOrder;
-  window.addCatalogProduct = addCatalogProduct;
-  window.removeCatalogProduct = removeCatalogProduct;
-  window.updateCatalogProduct = updateCatalogProduct;
   window.openRequestsFilteredFromDashboard = openRequestsFilteredFromDashboard;
   window.applyTariffFromShopDetails = applyTariffFromShopDetails;
   window.setGrantDaysPreset = setGrantDaysPreset;

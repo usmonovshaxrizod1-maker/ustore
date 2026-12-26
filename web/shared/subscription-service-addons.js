@@ -8,11 +8,11 @@
     const hex=Array.from(bytes,v=>v.toString(16).padStart(2,'0'));
     return hex.slice(0,4).join('')+'-'+hex.slice(4,6).join('')+'-'+hex.slice(6,8).join('')+'-'+hex.slice(8,10).join('')+'-'+hex.slice(10).join('');
   }
-  const empty=()=>({catalogSelected:false,products:[],domainSelected:false,domain:'',domains:[''],years:1});
+  const empty=()=>({catalogSelected:false,catalogCount:0,products:[],domainSelected:false,domain:'',domains:[''],years:1});
   function payload(s,kind) {
     if(kind!=='NEW_SHOP'&&kind!=='ADDON_SERVICE'&&kind!=='EXISTING_SHOP')return [];
     const items=[];
-    if(s.catalogSelected)items.push({code:'CATALOG_SETUP',details:{requested:true}});
+    if(s.catalogSelected)items.push({code:'CATALOG_SETUP',details:{requested:true,...(s.catalogCount?{count:Number(s.catalogCount)}:{})}});
     if(s.domainSelected){
       const rawDomains=(Array.isArray(s.domains)&&s.domains.length?s.domains:[s.domain||''])
         .map(d=>String(d||'').trim().toLowerCase())
@@ -26,7 +26,7 @@
   function quote(s,kind,tariffPrice) {
     const lines=[];
     const allowed=['NEW_SHOP','ADDON_SERVICE','EXISTING_SHOP'];
-    if(allowed.includes(kind)&&s.catalogSelected)lines.push({code:'CATALOG_SETUP',label:'Do‘kon va mahsulotlarni kiritish',price:Math.round(Number(tariffPrice)*.3)});
+    if(allowed.includes(kind)&&s.catalogSelected)lines.push({code:'CATALOG_SETUP',label:s.catalogCount?`${s.catalogCount} ta mahsulot kiritish`:'Do‘kon va mahsulotlarni kiritish',price:s.catalogCount?500*Number(s.catalogCount):Math.round(Number(tariffPrice)*.3)});
     if(allowed.includes(kind)&&s.domainSelected)lines.push({code:'MANAGED_DOMAIN',label:`Domen xizmati · ${s.years} yil`,price:50000*Number(s.years||1)});
     const basePrice=kind==='ADDON_SERVICE'?0:Number(tariffPrice);
     return {lines,totalPrice:basePrice+lines.reduce((sum,line)=>sum+line.price,0)};

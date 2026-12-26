@@ -32,8 +32,6 @@ test('SIX-1 provisioning verifies the bot then applies requested name, bio/descr
   const provision = block(platformApi, 'case "platform_provision_shop_from_request"', 'case "platform_connect_bot"', 26000);
   assert.match(provision, /telegramApi\(botToken, "getMe", \{\}\)/);
   assert.match(provision, /syncRequestedBotProfile\(db, botToken, reqRow, shopId\)/);
-  assert.match(platform, /normalizeBotProfilePhotoToJpeg/);
-  assert.match(platform, /new window\.File\(\[blob\], 'bot-profile\.jpg', \{ type:'image\/jpeg'/);
   assert.match(platform, /Ulanish va sozlash/);
 });
 

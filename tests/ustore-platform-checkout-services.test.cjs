@@ -18,6 +18,14 @@ test('incomplete domain service explains the exact field rather than clearing en
 });
 test('legacy UI exposes onclick helpers and both clients use the same service model',()=>{
  const app=fs.readFileSync('platform/platform-app.js','utf8'),portal=fs.readFileSync('web/features/platform-portal/platform-portal.js','utf8');
- for(const helper of ['openActiveShopsFromDashboard','openAdminOwnersFromDashboard','openAdminOwnerShops','setCatalogSetupSelected','setManagedDomainSelected','updateSubscriptionAddonStatus'])assert.match(app,new RegExp(`window\\.${helper} = ${helper}`));
+ for(const helper of ['openActiveShopsFromDashboard','openAdminOwnersFromDashboard','openAdminOwnerShops','setCatalogCount','startStandaloneAddonOrder','updateSubscriptionAddonStatus'])assert.match(app,new RegExp(`window\\.${helper} = ${helper}`));
  assert.match(app,/UStoreServiceAddons/);assert.match(portal,/UStoreServiceAddons/);assert.match(portal,/addons:.*payload/);
+});
+
+test('filling the catalogue costs 500 so‘m per product, the same in the page and on the server',async()=>{
+ const m=model(),s=m.empty();s.catalogSelected=true;s.catalogCount=120;
+ assert.equal(m.quote(s,'ADDON_SERVICE',79000).totalPrice,60000);
+ assert.equal(JSON.stringify(m.payload(s,'ADDON_SERVICE')),JSON.stringify([{code:'CATALOG_SETUP',details:{requested:true,count:120}}]));
+ const src=fs.readFileSync('supabase/functions/_shared/subscription-addons.ts','utf8');
+ assert.match(src,/unitPrice:500\*count/);assert.match(src,/count < 1 \|\| count > 5000/);
 });
