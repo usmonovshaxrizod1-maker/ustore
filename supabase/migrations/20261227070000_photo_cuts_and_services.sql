@@ -4,6 +4,10 @@
 begin;
 alter table public.subscription_request_addons drop constraint if exists subscription_request_addons_code_check;
 alter table public.subscription_request_addons add constraint subscription_request_addons_code_check check (code in ('CATALOG_SETUP','MANAGED_DOMAIN','PHOTO_CUTS','HALL_3D'));
+-- Bazada bir xil ishni qiladigan ikkita eski qoida bor edi: biri alohida xizmatni, ikkinchisi o'chirilgan do'kon arizasini rad etardi.
+alter table public.subscription_requests drop constraint if exists subscription_requests_shop_kind_check;
+alter table public.subscription_requests drop constraint if exists subscription_requests_kind_shop_check;
+alter table public.subscription_requests add constraint subscription_requests_kind_shop_check check (((kind='NEW_SHOP' and shop_id is null) or (kind in ('UPGRADE','ADDON_SERVICE') and (shop_id is not null or archived_shop_id is not null))));
 
 create or replace function public.ustore_submit_web_subscription(p_user text,p_key text,p_input jsonb,p_values jsonb,p_prepared_id uuid default null)
 returns jsonb language plpgsql security definer set search_path=public as $$

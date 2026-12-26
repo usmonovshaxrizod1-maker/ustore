@@ -1307,7 +1307,7 @@ async function translateProductInBackground(db: any, shopId: string, productId: 
 async function pushOrderToBillzInBackground(db: any, shopId: string, orderId: number, items: any[], masterKey: string) {
   try {
     const { data: order } = await db.from("orders")
-      .select("items,payment_status,billz_order_id,total_discount,delivery_fee")
+      .select("items,payment_status,billz_order_id,promo_discount,tier_discount,vip_discount,delivery_fee")
       .eq("shop_id", shopId).eq("id", orderId).maybeSingle();
     if (!order || order.payment_status !== "PAID" || order.billz_order_id) return;
     items = Array.isArray(order.items) ? order.items : [];
@@ -1342,7 +1342,7 @@ async function pushOrderToBillzInBackground(db: any, shopId: string, orderId: nu
       await db.from("orders").update({ billz_sync_status: "SKIPPED", billz_sync_error: null }).eq("shop_id", shopId).eq("id", orderId);
       return;
     }
-    if (unmappedCount > 0 || Number(order.total_discount) > 0 || Number(order.delivery_fee) > 0
+    if (unmappedCount > 0 || (Number(order.promo_discount) || 0) + (Number(order.tier_discount) || 0) + (Number(order.vip_discount) || 0) > 0 || Number(order.delivery_fee) > 0
       || saleItems.some((it: any) => it?.sourceType === "BUNDLE")) {
       await db.from("orders").update({
         billz_sync_status: "MANUAL_REQUIRED",

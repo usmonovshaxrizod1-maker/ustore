@@ -65,7 +65,7 @@ async function syncPaidOrders(db:any, shopId:string, conn:any, accessToken:strin
   const summary={synced:0,manual:0,failed:0};
   if(!conn.billz_shop_id||!conn.billz_cashbox_id||!conn.billz_payment_type_id) return summary;
   const {data:orders,error:ordersError}=await db.from("orders")
-    .select("id,items,total_discount,delivery_fee,billz_sync_status,billz_sync_attempts")
+    .select("id,items,promo_discount,tier_discount,vip_discount,delivery_fee,billz_sync_status,billz_sync_attempts")
     .eq("shop_id",shopId).eq("payment_status","PAID").is("billz_order_id",null)
     .in("billz_sync_status",["PENDING","FAILED"]).lt("billz_sync_attempts",5)
     .order("paid_at",{ascending:true}).limit(20);
@@ -99,7 +99,7 @@ async function syncPaidOrders(db:any, shopId:string, conn:any, accessToken:strin
         await db.from("orders").update({billz_sync_status:"SKIPPED",billz_sync_error:null}).eq("shop_id",shopId).eq("id",order.id);
         continue;
       }
-      if(unmapped>0||Number(order.total_discount)>0||Number(order.delivery_fee)>0||saleItems.some((it:any)=>it?.sourceType==="BUNDLE")){
+      if(unmapped>0||(Number(order.promo_discount) || 0) + (Number(order.tier_discount) || 0) + (Number(order.vip_discount) || 0) > 0||Number(order.delivery_fee)>0||saleItems.some((it:any)=>it?.sourceType==="BUNDLE")){
         await db.from("orders").update({
           billz_sync_status:"MANUAL_REQUIRED",
           billz_sync_error:"Qisman yoki noto'g'ri BILLZ sotuvini oldini olish uchun qo'lda solishtirish kerak",
