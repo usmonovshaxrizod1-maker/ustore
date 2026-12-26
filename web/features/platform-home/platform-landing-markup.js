@@ -6,15 +6,15 @@ const ARROW = '<svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentC
 const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 
 const FEATURES = [
-  ['Web sayt', 'nom.ustr.uz yoki o‘z domeningiz', svg('<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 21h8M12 18v3"/>')],
-  ['Telegram Mini App', 'Bot ichida ochiladi', svg('<path d="M21 4 3 11l6 2 2 6 3-4 5 4Z"/><path d="m9 13 8-6"/>')],
-  ['Buyurtmalar', 'Darhol xabar va holat', svg('<path d="M6 8h12l1 12H5Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>')],
-  ['To‘lov', 'Naqd, karta, Click, Payme, Uzum', svg('<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/>')],
-  ['Yetkazib berish', 'Bepul, aniq narx, taksi, pochta', svg('<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>')],
-  ['Aksiyalar', 'Promo-kod, banner, sovg‘a', svg('<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8Z"/><path d="M7.5 7.5h.01"/>')],
+  ['Web sayt', 'nom.ustr.uz yoki o‘z domeningiz', 'laptop'],
+  ['Telegram Mini App', 'Bot ichida ochiladi', 'mobile_phone'],
+  ['Buyurtmalar', 'Darhol xabar va holat', 'shopping_bags'],
+  ['To‘lov', 'Naqd, karta, Click, Payme, Uzum', 'credit_card'],
+  ['Yetkazib berish', 'Bepul, aniq narx, taksi, pochta', 'delivery_truck'],
+  ['Aksiyalar', 'Promo-kod, banner, sovg‘a', 'wrapped_gift'],
 ];
 
-const featureCards = FEATURES.map(([title, text, mark]) => `<article class="lv-card lv-spot lv-rv"><span class="lv-ico">${mark}</span><h3>${title}</h3><p>${text}</p></article>`).join('');
+const featureCards = FEATURES.map(([title, text, picture]) => `<article class="lv-card lv-spot lv-rv"><span class="lv-ico pic"><img src="./assets/demo/f-${picture}.webp" width="160" height="160" alt="" loading="lazy" decoding="async"></span><h3>${title}</h3><p>${text}</p></article>`).join('');
 
 export const LANDING_NAV = '<div class="lv-glow" data-pl="glow" aria-hidden="true"></div>'
   + '<nav class="lv-nav" aria-label="Asosiy"><div class="lv-bar">'
@@ -38,19 +38,26 @@ export const LANDING_MAIN_TOP = '<header class="lv-hero"><div class="lv-wrap lv-
   + '<div class="lv-show">'
   + '<div class="lv-views" data-pl="views" role="group" aria-label="Ko‘rinish"><button type="button" data-view="web" aria-pressed="true">Web sayt</button><button type="button" data-view="app" aria-pressed="false">Mini App</button></div>'
   + '<div class="lv-stage" data-pl="stage" aria-hidden="true"><div class="lv-tilt" data-pl="tilt">'
-  + '<div class="lv-win">'
+  + '<div class="lv-laptop">'
+  + '<div class="lv-screen lv-win">'
   + '<div class="lv-win-bar"><i></i><i></i><i></i><span><b data-pl="domain">sizning-nom</b>.ustr.uz</span></div>'
   + '<div class="lv-shop">'
-  + `<div class="lv-shop-head"><span class="lv-shop-logo" data-pl="letter">M</span><b data-pl="brand">Moda uyi</b><span class="lv-shop-search">Qidirish</span><span class="lv-shop-cart">${svg('<path d="M6 8h12l1 12H5Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>')}<em data-pl="count">1</em></span></div>`
-  + '<div class="lv-shop-banner"><small>Chegirma −20%</small><strong data-pl="headline">Yangi kolleksiya</strong><span data-pl="art"></span></div>'
-  + '<div class="lv-shop-tabs" data-pl="tabs"><span>Hammasi</span><span>Ayollar</span><span>Erkaklar</span></div>'
+  + `<div class="lv-shop-head"><span class="lv-shop-logo" data-pl="letter">M</span><b data-pl="brand">Moda uyi</b><div class="lv-shop-tabs" data-pl="tabs"><span>Hammasi</span><span>Ayollar</span><span>Erkaklar</span></div><span class="lv-shop-search">Qidirish</span><span class="lv-shop-cart">${svg('<path d="M6 8h12l1 12H5Z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/>')}<em data-pl="count">1</em></span></div>`
+  + '<div class="lv-shop-banner"><small>Chegirma −20%</small><strong data-pl="headline">Yangi kolleksiya</strong><em>Xarid qilish</em></div>'
   + '<div class="lv-shop-grid" data-pl="grid"></div>'
   + '</div></div>'
-  + '<div class="lv-phone"><div class="lv-phone-screen">'
+  + '<img class="lv-frame" src="./assets/demo/laptop.webp" width="1100" height="655" alt="">'
+  + '</div>'
+  + '<div class="lv-phone"><div class="lv-screen lv-phone-screen">'
+  + '<div class="lv-status"><b>9:41</b><i></i></div>'
   + '<div class="lv-phone-head"><b data-pl="brand2">Moda uyi</b><small>Telegram Mini App</small></div>'
+  + '<div class="lv-shop-banner"><small>Chegirma −20%</small><strong data-pl="headline2">Yangi kolleksiya</strong><em>Xarid qilish</em></div>'
+  + '<div class="lv-shop-tabs" data-pl="tabs2"><span>Hammasi</span><span>Ayollar</span><span>Erkaklar</span></div>'
   + '<div class="lv-phone-list" data-pl="list"></div>'
   + '<div class="lv-phone-btn">Savatga qo‘shish</div>'
-  + '</div></div>'
+  + '</div>'
+  + '<img class="lv-frame" src="./assets/demo/phone.webp" width="440" height="904" alt="">'
+  + '</div>'
   + `<div class="lv-toast"><i>${svg('<path d="M20 6 9 17l-5-5"/>')}</i><div><b>Yangi buyurtma</b><small data-pl="order">260 000 so‘m</small></div></div>`
   + '</div></div></div>'
   + '</div></header>'
@@ -77,7 +84,7 @@ export const LANDING_MAIN_BOTTOM = '<section class="lv-sec" id="platform-faq"><d
   + '</div></div></section>'
   + '<section class="lv-final"><div class="lv-wrap"><div class="lv-final-box lv-spot lv-rv">'
   + '<span class="lv-orb a" aria-hidden="true"></span><span class="lv-orb b" aria-hidden="true"></span><span class="lv-orb c" aria-hidden="true"></span>'
-  + `<div class="lv-floats" aria-hidden="true">${SHOP_KINDS.slice(0, 8).map((kind, i) => `<i class="f${i + 1}">${kind.icon}</i>`).join('')}</div>`
+  + `<div class="lv-floats" aria-hidden="true">${SHOP_KINDS.slice(0, 8).map((kind, i) => `<i class="f${i + 1}"><img src="./assets/demo/icon-${kind.id}.webp" width="200" height="200" alt="" loading="lazy" decoding="async"></i>`).join('')}</div>`
   + '<h2>Do‘koningizni <em>bugun</em> oching</h2>'
   + '<ol class="lv-final-steps"><li><b>1</b>Nom</li><li><b>2</b>Tarif</li><li><b>3</b>To‘lov</li></ol>'
   + `<button class="lv-btn light lg" data-act="new-shop" type="button">Do‘kon ochish${ARROW}</button>`

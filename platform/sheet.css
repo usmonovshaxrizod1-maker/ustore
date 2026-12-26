@@ -1,0 +1,141 @@
+/* UStorE platforma: ustr.uz bosh sahifasidagi kulrang fon va shisha bloklar — barcha ichki sahifalarda.
+   studio.css va glass.css ustidan oxirida yuklanadi; index.html dagi <link> olib tashlansa eski ko'rinish qaytadi.
+   Glassmorphism: shaffof blok + orqasi xiralashgan + ingichka oq chet + yumshoq soya.
+   Kuchsiz telefonlarda (html.ug-lite) xiralik o'zi o'chadi. */
+:root {
+  --sh-panel: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.3) 43%, transparent 56%),
+    linear-gradient(135deg, rgba(255,255,255,.5), rgba(255,255,255,.2) 55%, rgba(255,255,255,.34));
+  --sh-frost: blur(18px) saturate(1.75);
+  --sh-pane: rgba(255,255,255,.36);
+  --sh-edge: rgba(255,255,255,.8);
+  --sh-lift: 0 14px 28px -6px rgba(31,45,90,.22), 0 0 0 1px rgba(60,75,120,.09), inset 1px 1px 0 rgba(255,255,255,.95), inset -1px -1px 0 rgba(255,255,255,.45);
+  --sh-btn: linear-gradient(180deg, rgba(255,255,255,.94), rgba(255,255,255,.4) 50%, rgba(255,255,255,.66));
+  --sh-btn-shadow: 0 0 0 1px rgba(60,70,95,.17), 0 8px 18px rgba(40,48,68,.14), inset 0 1.5px 0 #fff, inset 0 -6px 12px rgba(255,255,255,.4);
+  --sh-blue: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,.02) 48%, rgba(255,255,255,.1)), linear-gradient(110deg, #1f5ce6, #0a86d0);
+  --sh-blue-shadow: 0 0 0 1px rgba(31,92,230,.42), 0 10px 22px rgba(31,92,230,.3), inset 0 1.5px 0 rgba(255,255,255,.66), inset 0 -7px 14px rgba(255,255,255,.16);
+}
+
+/* ---------- Orqa fon: bosh sahifadagi kabi, sekin suzuvchi yumshoq chiziqlar ---------- */
+html { background: #f3f4f6; }
+html::before { content: none; }
+:is(#app, body) .plat-page { background: transparent; }
+.st-aurora i { display: none; }
+.st-aurora i.a, .st-aurora i.b {
+  display: block; position: absolute; left: -8.34%; top: -8.34%; right: -8.34%; bottom: -8.34%; width: auto; height: auto;
+  border-radius: 0; transform-origin: 100% 100%; will-change: transform;
+}
+.st-aurora i.a {
+  background: url("./bg/sheet-a.webp") right bottom / cover no-repeat,
+    radial-gradient(40vmax 40vmax at 14% 70%, rgba(128,138,158,.27), transparent 66%),
+    radial-gradient(36vmax 36vmax at 52% 20%, rgba(150,162,188,.26), transparent 66%),
+    radial-gradient(30vmax 30vmax at 92% 52%, rgba(138,144,160,.24), transparent 66%);
+  animation: sheet-a 13s ease-in-out infinite alternate;
+}
+.st-aurora i.b { background: url("./bg/sheet-b.webp") right bottom / cover no-repeat; animation: sheet-b 9s ease-in-out infinite alternate; }
+.st-aurora i.c, .st-aurora i.d { display: block; position: absolute; border-radius: 50%; }
+.st-aurora i.c { width: min(44vmax, 460px); height: min(44vmax, 460px); left: min(calc(50% + 30px), calc(100% - 200px)); right: auto; top: 9%; bottom: auto;
+  background: radial-gradient(closest-side, rgba(84,128,232,.46), rgba(110,146,230,.3) 58%, transparent); animation: sheet-b 17s ease-in-out infinite alternate; }
+.st-aurora i.d { width: min(36vmax, 380px); height: min(36vmax, 380px); left: max(-12vmax, calc(50% - 380px)); right: auto; top: auto; bottom: 6%;
+  background: radial-gradient(closest-side, rgba(104,130,190,.44), rgba(130,152,200,.28) 58%, transparent); animation: sheet-a 21s ease-in-out infinite alternate; }
+/* Telefonda fon qimirlamaydi: aks holda har bir shisha blok uzluksiz qayta chiziladi. */
+@media (max-width: 767px) { .st-aurora i { animation: none !important; } }
+@keyframes sheet-a { from { transform: translate3d(1%,0,0) rotate(-.6deg); } to { transform: translate3d(-4%,1.5%,0) rotate(2.4deg); } }
+@keyframes sheet-b { from { transform: translate3d(1.5%,1.5%,0) rotate(.8deg); } to { transform: translate3d(-2%,-4%,0) rotate(-2.2deg); } }
+
+/* ---------- Shisha bloklar ---------- */
+html :is(#app, body) :is(.card, .st-shop, .st-plan, .st-me, .st-act, .st-task, .st-more, .plat-shop-nav-row, .plat-admin-kpi-card,
+  .plat-admin-action-card, .plat-admin-shop-card, .plat-admin-request-card, .plat-my-request-card, .plat-shop-list-card,
+  .plat-shop-detail-hero, .plat-shop-detail-card, .plat-shop-detail-hero-pro, .plat-checkout-plan, .plat-credential-card,
+  .plat-profile-hero, .plat-profile-list, .plat-guide-card, .plat-benefit-card, .plat-sub-card, .plat-analytics-card,
+  .plat-payment-card, .plat-service-card, .plat-tariff-card, .plat-pricing-card, .plat-faq-card, .plat-help-primary-card,
+  .plat-admin-owner-card, .plat-admin-tariff-card, .plat-payment-method-card, .plat-notification-template-card,
+  .plat-dashboard-shop-card, .plat-support-compose, .plat-bonus-card, .plat-empty-pro, .plat-admin-empty, .plat-admin-shop-table-wrap) {
+  border: 1px solid var(--sh-edge);
+  background: var(--sh-panel);
+  box-shadow: var(--sh-lift);
+  -webkit-backdrop-filter: var(--sh-frost); backdrop-filter: var(--sh-frost);
+}
+html :is(#app, body) :is(.st-plan.is-recommended, .st-plan.selected, .plat-pricing-card.is-recommended, .plat-pricing-card.selected, .plat-tariff-card.is-recommended, .plat-tariff-card.is-selected) {
+  border: 2px solid #1f5ce6;
+  background: linear-gradient(170deg, rgba(222,234,255,.86), rgba(255,255,255,.5) 62%);
+  box-shadow: 0 16px 30px -8px rgba(31,92,230,.36), inset 0 1.5px 0 #fff;
+}
+html :is(#app, body) :is(.st-shop.is-expiring) { border-color: #f5c26b; }
+html :is(#app, body) :is(.st-shop, .st-plan, .st-act, .st-task, .plat-shop-nav-row, .plat-admin-shop-card, .plat-admin-request-card, .plat-admin-kpi-card):hover {
+  border-color: #fff; box-shadow: 0 18px 30px -6px rgba(40,48,68,.26), 0 0 0 1px rgba(31,92,230,.2), inset 0 1.5px 0 #fff;
+}
+/* Sozlamalar va profil qatorlari */
+html :is(#app, body) :is(.plat-admin-settings-list > button, .st-logins > button) { border: 1px solid var(--sh-edge); background: var(--sh-panel); box-shadow: var(--sh-lift); -webkit-backdrop-filter: var(--sh-frost); backdrop-filter: var(--sh-frost); }
+html :is(#app, body) .st-links > button { border: 1px solid rgba(255,255,255,.94); background: var(--sh-btn); box-shadow: var(--sh-btn-shadow); border-radius: 99px; }
+html :is(#app, body) .st-shop-new { background: var(--sh-pane); border: 2px dashed rgba(31,92,230,.34); }
+/* Karta ichidagi kichik bo'laklar */
+html :is(#app, body) :is(.st-shop .plat-dashboard-kpis > div, .st-nums > div, .st-facts > div) { background: var(--sh-pane); border: 1px solid var(--sh-edge); box-shadow: 0 0 0 .5px rgba(60,70,95,.16), inset 0 1px 0 #fff; }
+html :is(#app, body) .st-shop .plat-dashboard-kpis > div.is-warn { background: rgba(255,236,204,.82); }
+
+/* ---------- Tugmalar ---------- */
+html :is(#app, body) :is(button.primary, a.primary, .plat-shop-pro-actions a.primary, button.st-act.is-main),
+html :is(#app, body) :is(button.primary, a.primary):is(:hover, :active) {
+  color: #fff; background: var(--sh-blue); border: 1px solid rgba(255,255,255,.75); box-shadow: var(--sh-blue-shadow); animation: none;
+}
+html :is(#app, body) :is(button.primary, a.primary):not(.plat-small-btn) { border-radius: 99px; }
+html :is(#app, body) :is(button.primary, a.primary):hover { filter: brightness(1.07); }
+html :is(#app, body) button.st-act.is-main { border-radius: 24px; }
+html :is(#app, body) button.st-act.is-main :is(span) { background: rgba(255,255,255,.22); color: #fff; }
+html :is(#app, body) button.st-act.is-main :is(small, strong, b) { color: #fff; }
+html :is(#app, body) :is(button.secondary, a.secondary, .plat-web-logout, .plat-my-tickets-link),
+html :is(#app, body) :is(button.secondary, a.secondary):hover {
+  background: var(--sh-btn); border: 1px solid rgba(255,255,255,.94); box-shadow: var(--sh-btn-shadow);
+}
+html :is(#app, body) :is(button.secondary, a.secondary):not(.plat-small-btn) { border-radius: 99px; }
+html :is(#app, body) :is(.plat-filter-btn.active, .plat-filter-btn.is-active, .plat-billing-opt.active, .plat-admin-segment button.active) {
+  color: #fff; background: var(--sh-blue); box-shadow: var(--sh-blue-shadow); animation: none;
+}
+
+/* ---------- Maydonlar ---------- */
+html :is(#app, body) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), textarea, select) {
+  background-color: rgba(255,255,255,.66); border: 1px solid var(--sh-edge);
+  box-shadow: 0 0 0 1px rgba(60,70,95,.13), inset 0 1px 3px rgba(40,48,68,.11);
+}
+html :is(#app, body) :is(input, textarea, select):focus { box-shadow: 0 0 0 3px rgba(31,92,230,.28), inset 0 1px 3px rgba(40,48,68,.11); }
+
+/* ---------- Menyu va sarlavha ---------- */
+html :is(#app, body) :is(.plat-header, .plat-page-header), html body.plat-admin-mode .plat-header {
+  background: linear-gradient(180deg, rgba(255,255,255,.6), rgba(255,255,255,.4));
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.85), 0 8px 24px rgba(40,48,68,.09);
+}
+html body.ustore-browser-mode .st-side {
+  border: 1px solid var(--sh-edge);
+  background: linear-gradient(165deg, rgba(255,255,255,.66), rgba(255,255,255,.36) 60%, rgba(255,255,255,.52));
+  box-shadow: var(--sh-lift);
+}
+html :is(#app, body) .st-who { background: var(--sh-pane); border: 1px solid var(--sh-edge); box-shadow: 0 0 0 .5px rgba(60,70,95,.16), inset 0 1px 0 #fff; }
+html :is(#app, body) .st-nav > .ug-hl, html :is(#app, body) .st-nv.active { background: var(--sh-blue); box-shadow: var(--sh-blue-shadow); animation: none; }
+html :is(#app, body) .st-nv.active:hover { background: var(--sh-blue); color: #fff; }
+.plat-bottom-nav.um-nav { --um-glass: rgba(255,255,255,.72); }
+
+/* ---------- Oynalar (matn o'qilishi uchun quyuqroq) ---------- */
+html :is(#app, body) :is(.plat-role-popover, .plat-payment-modal, .plat-confirm-sheet) {
+  border: 1px solid #fff; background: linear-gradient(160deg, rgba(255,255,255,.95), rgba(240,242,248,.9));
+  box-shadow: 0 30px 70px rgba(10,27,74,.26), inset 0 1.5px 0 #fff;
+}
+
+/* ---------- Yozishma oynasi ham shu fonda ---------- */
+html body .uch .uch-window { background: url("./bg/sheet-b.webp") right bottom / cover no-repeat, url("./bg/sheet-a.webp") right bottom / cover no-repeat, #f3f4f6; }
+html body .uch :is(.uch-head, .uch-foot, .uch-closed) { background: rgba(255,255,255,.66); }
+html body .uch .uch-msg:not(.is-own):not(.is-failed) { background: rgba(255,255,255,.9); box-shadow: 0 0 0 1px rgba(60,70,95,.1), 0 6px 16px rgba(40,48,68,.1); }
+html body .uch .uch-send { background: var(--sh-blue); box-shadow: var(--sh-blue-shadow); }
+
+/* ---------- Bo'sh holatlar uchun 3D belgilar ---------- */
+html :is(#app, body) :is(.plat-empty-pro, .plat-admin-empty, .plat-my-requests-empty, .plat-owner-inbox-empty, .plat-payment-empty-methods, .plat-target-empty) > span.sh-pic {
+  display: grid; place-items: center; flex: none; width: 92px; height: 92px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+html :is(#app, body) :is(.plat-payment-empty-methods, .plat-target-empty) > span.sh-pic { width: 52px; height: 52px; }
+html :is(#app, body) span.sh-pic img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 12px 12px rgba(16,44,130,.22)); }
+
+/* ---------- Tejamkor rejim ---------- */
+html.ug-lite { --sh-frost: none; --sh-panel: linear-gradient(135deg, rgba(255,255,255,.92), rgba(255,255,255,.82)); --sh-pane: rgba(255,255,255,.8); }
+html.ug-lite .st-aurora i { animation: none; }
+html.ug-lite :is(#app, body) :is(.plat-header, .plat-page-header) { background: rgba(255,255,255,.94); }
+@media (prefers-reduced-motion: reduce) { .st-aurora i { animation: none !important; } }
+@media (prefers-reduced-transparency: reduce) { :root { --sh-panel: #fff; --sh-pane: #fff; --sh-frost: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root { --sh-panel: linear-gradient(135deg, rgba(255,255,255,.9), rgba(255,255,255,.8)); } }

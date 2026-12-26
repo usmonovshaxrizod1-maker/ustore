@@ -73,6 +73,20 @@ export function startLandingEffects(root, draft) {
     on(root, 'pointerleave', settle);
   }
 
+  // Frosted glass over a moving background is work for the graphics chip. A device that cannot keep
+  // up gets solid panels and a still background instead of a stuttering page.
+  if (!calm && typeof globalThis.requestAnimationFrame === 'function') {
+    let frames = 0, started = 0, probe = 0;
+    const count = (now) => {
+      if (doc.hidden) frames = 0;
+      else if (!frames++) started = now;
+      else if (frames > 90) { if ((now - started) / 90 > 28) root.classList.add('lv-lite'); return; }
+      probe = globalThis.requestAnimationFrame(count);
+    };
+    const wait = setTimeout(() => { probe = globalThis.requestAnimationFrame(count); }, 1500);
+    cleanups.push(() => { clearTimeout(wait); globalThis.cancelAnimationFrame(probe); });
+  }
+
   return () => cleanups.forEach((fn) => fn());
 }
 
@@ -106,12 +120,19 @@ function startPreview({ doc, root, part, draft, calm, on, cleanups }) {
   let demoTimer = null, orderTimer = null, orders = 0;
 
   const text = (name, value) => { const el = part(name); if (el) el.textContent = value; };
-  const art = (mark, tone) => { const el = doc.createElement('i'); el.className = `lv-art t${tone}`; el.innerHTML = mark; return el; };
+  // A sample shop with cut-out product photos shows them; the others keep the drawn icon.
+  const art = (mark, tone, photo) => {
+    const el = doc.createElement('i'); el.className = `lv-art t${tone}`;
+    if (!photo) { el.innerHTML = mark; return el; }
+    const img = doc.createElement('img'); img.src = `./assets/demo/${photo}.webp`; img.alt = ''; img.decoding = 'async';
+    el.classList.add('photo'); el.append(img);
+    return el;
+  };
   const card = ([title, price], tone) => {
     const el = doc.createElement('div'); el.className = 'lv-prod';
     const name = doc.createElement('span'); name.textContent = title;
     const cost = doc.createElement('small'); cost.textContent = money(price);
-    el.append(art(kind.icon, tone), name, cost);
+    el.append(art(kind.icon, tone, kind.photos?.[tone - 1]), name, cost);
     return el;
   };
 
@@ -121,11 +142,10 @@ function startPreview({ doc, root, part, draft, calm, on, cleanups }) {
     text('letter', brand.trim().slice(0, 1).toUpperCase() || 'U');
     text('domain', draft.name ? shopSlug(draft.name) : shopSlug(kind.brand));
     text('headline', kind.headline);
-    const tabs = part('tabs');
-    tabs?.replaceChildren(...kind.tabs.map((label) => { const el = doc.createElement('span'); el.textContent = label; return el; }));
+    text('headline2', kind.headline);
+    for (const name of ['tabs', 'tabs2']) part(name)?.replaceChildren(...kind.tabs.map((label) => { const el = doc.createElement('span'); el.textContent = label; return el; }));
     part('grid')?.replaceChildren(...kind.products.map((product, i) => card(product, i + 1)));
-    part('list')?.replaceChildren(...kind.products.slice(0, 2).map((product, i) => card(product, i + 1)));
-    part('art')?.replaceChildren(art(kind.icon, 0));
+    part('list')?.replaceChildren(...kind.products.map((product, i) => card(product, i + 1)));
     stage.dataset.kind = kind.id;
     for (const chip of cats.querySelectorAll('button')) chip.setAttribute('aria-pressed', chip.dataset.kind === kind.id ? 'true' : 'false');
   };

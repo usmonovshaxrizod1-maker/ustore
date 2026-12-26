@@ -1,0 +1,128 @@
+/* Public platform pages: a soft grey sheet with slowly drifting paper curves behind, and every
+   block on top made of frosted glass. Loaded after platform-home.css; removing its @import in
+   index.css brings the white design back. */
+.lv,.pl.ps-login{
+  /* Mostly see-through, with a slanted gloss: what is behind has to stay visible or it reads as white. */
+  --panel:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.34) 42%,transparent 56%),
+    linear-gradient(135deg,rgba(255,255,255,.4),rgba(255,255,255,.1) 55%,rgba(255,255,255,.24));
+  /* Small pieces inside or beside a panel: see-through, with no blur of their own. */
+  --pane:rgba(255,255,255,.34);
+  --edge:rgba(255,255,255,.72);
+  --frost:blur(11px) saturate(1.7);
+  --lift:0 22px 50px rgba(40,48,68,.15),0 0 0 1px rgba(60,70,95,.12),inset 1.5px 1.5px 0 rgba(255,255,255,.95),inset -1px -1px 0 rgba(255,255,255,.6);
+  --blue-glass:linear-gradient(145deg,rgba(31,92,230,.86),rgba(10,143,214,.7));
+  --ink:#0a1b4a;--mut:#424c68;--line:rgba(60,70,95,.14);--soft:rgba(255,255,255,.5);
+  isolation:isolate;color:var(--ink);background:#f3f4f6;
+}
+/* The curve layers only move (transform). The soft shading in the first one gives the glass
+   something to soften. */
+.lv::before,.lv::after,.pl.ps-login::before,.pl.ps-login::after{content:"";position:fixed;inset:-8.34%;pointer-events:none;transform-origin:100% 100%;will-change:transform}
+.lv::before,.pl.ps-login::before{z-index:-2;animation:sheet-a 13s ease-in-out infinite alternate;
+  background:url("../assets/bg/sheet-a.webp") right bottom/cover no-repeat,
+    radial-gradient(40vmax 40vmax at 14% 70%,rgba(128,138,158,.27),transparent 66%),
+    radial-gradient(36vmax 36vmax at 52% 20%,rgba(150,162,188,.26),transparent 66%),
+    radial-gradient(30vmax 30vmax at 92% 52%,rgba(138,144,160,.24),transparent 66%)}
+.lv::after,.pl.ps-login::after{z-index:-1;animation:sheet-b 9s ease-in-out infinite alternate;background:url("../assets/bg/sheet-b.webp") right bottom/cover no-repeat}
+@keyframes sheet-a{from{transform:translate3d(1%,0,0) rotate(-.6deg)}to{transform:translate3d(-4%,1.5%,0) rotate(2.4deg)}}
+@keyframes sheet-b{from{transform:translate3d(1.5%,1.5%,0) rotate(.8deg)}to{transform:translate3d(-2%,-4%,0) rotate(-2.2deg)}}
+
+/* ---- landing: glass panels ---- */
+.lv .lv-bar,.lv .lv-badge,.lv .lv-maker,.lv .lv-toast,.lv .lv-card,.lv .lv-steps li,.lv .plan,.lv .lv-tog,.lv details,.lv .lv-final-box,.lv .lv-foot{
+  background:var(--panel);border:1px solid var(--edge);box-shadow:var(--lift);
+  -webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);
+}
+.lv .plan.pop{
+  background:var(--blue-glass);border:1px solid rgba(255,255,255,.7);animation:none;
+  box-shadow:0 26px 56px rgba(31,92,230,.28),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -18px 30px rgba(255,255,255,.14);
+  -webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);
+}
+.lv .plan.pop::before{display:none}
+.lv .lv-glow,.lv .lv-orb{display:none}
+/* The menu sits over scrolling text, so it stays a little milkier than the rest. */
+.lv .lv-bar{background:rgba(255,255,255,.5);-webkit-backdrop-filter:blur(16px) saturate(1.7);backdrop-filter:blur(16px) saturate(1.7)}
+.lv .lv-hero{background:none}
+
+/* The closing block is the same glass as the rest, with blue kept for the word and the button. */
+.lv .lv-final-box{color:var(--ink);animation:none}
+.lv .lv-final-box.lv-spot:hover{border-color:#fff;box-shadow:var(--lift)}
+.lv .lv-final-box h2 em{color:#fff;background:linear-gradient(110deg,#1f5ce6,#0a8fd6);box-shadow:0 14px 28px rgba(31,92,230,.28)}
+.lv .lv-final-steps li{background:var(--pane);border-color:var(--edge);box-shadow:0 0 0 .5px rgba(60,70,95,.16),inset 0 1px 0 #fff}
+.lv .lv-final-steps b{background:#1f5ce6;color:#fff}
+.lv .lv-final-box .lv-btn.light{color:#fff;background:linear-gradient(110deg,#1f5ce6,#0a8fd6);box-shadow:0 14px 30px rgba(31,92,230,.32),inset 0 1px 0 rgba(255,255,255,.45)}
+
+/* ---- landing: small glass pieces ---- */
+.lv .lv-cat,.lv .lv-chip,.lv .lv-shared span,.lv .lv-trust li,.lv .lv-btn.soft{background-color:var(--pane);border:1px solid var(--edge);box-shadow:0 0 0 .5px rgba(60,70,95,.16),inset 0 1px 0 #fff}
+.lv .lv-cat[aria-pressed="true"]{box-shadow:0 8px 18px rgba(31,92,230,.32)}
+.lv .lv-name input{border-radius:99px;padding:0 22px;background:var(--pane);border:1px solid var(--edge);box-shadow:inset 0 1px 3px rgba(40,48,68,.14)}
+.lv .lv-btn,.lv .lv-btn.sm,.lv .lv-btn.lg{border-radius:99px}
+.lv .lv-btn.pri{box-shadow:0 12px 26px rgba(31,92,230,.32),inset 0 1px 0 rgba(255,255,255,.45)}
+.lv .lv-btn.soft:hover{background-color:#fff;border-color:#9db8f5}
+.lv .lv-trust li{padding:7px 14px;border-radius:99px}
+
+.lv .lv-maker{border-radius:30px;padding:22px}
+.lv .lv-cat{border-radius:18px}
+.lv .lv-card,.lv .lv-steps li{border-radius:28px}
+.lv details{border-radius:22px}
+.lv .lv-card:hover,.lv .lv-steps li:hover,.lv .plan:not(.pop):hover{border-color:#fff;box-shadow:0 28px 58px rgba(40,48,68,.19),inset 0 1px 0 #fff}
+.lv footer{border-top:0;padding:0 0 28px}
+.lv .lv-foot{max-width:min(1100px,calc(100% - 32px));padding:18px 24px;border-radius:26px}
+
+/* The sample shop keeps its own colours. */
+.lv .lv-win,.lv .lv-phone-screen,.lv .lv-toast{--mut:#5b6784;--line:#e6ebf5;--soft:#f5f8fe}
+
+/* ---- sign-in page ---- */
+.pl.ps-login .aurora,.pl.ps-login .ps-side .aur2,.pl.ps-login .ps-side .flow{display:none}
+.pl.ps-login .bar,.pl.ps-login .ps-side,.pl.ps-login .ps-card,.pl.ps-login .ps-pop{
+  background:var(--panel);border:1px solid var(--edge);box-shadow:var(--lift);color:var(--ink);
+  -webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost);
+}
+.pl.ps-login .ps-side{animation:none}
+.pl.ps-login .ps-eyebrow{color:#1f5ce6}
+.pl.ps-login .ps-side li svg{background:rgba(31,92,230,.12);color:#1f5ce6}
+.pl.ps-login .btn.gl{border-radius:99px;background:var(--pane);border-color:var(--edge)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row{border-radius:99px;padding:12px 18px;background:var(--pane);border-color:var(--edge)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__icon{border-radius:50%}
+.pl .ps-card .uw-auth .uw-auth-profile-panel,.pl .ps-card .uw-auth details[data-auth-help="credentials"]{background:var(--pane);border-color:var(--edge)}
+.pl .ps-card .uw-auth .uw-field__control{border-radius:99px;padding-inline:20px;background:rgba(255,255,255,.72)}
+.pl .ps-card .uw-auth .uw-button--primary,.pl .ps-card .uw-auth .uw-button--secondary{border-radius:99px}
+.pl .ps-card .uw-auth-back{border-radius:50%}
+
+/* ---- glass buttons: bright rim, gloss on top, a shadow underneath, and they sink when pressed ---- */
+.lv,.pl.ps-login{
+  --btn:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.2) 50%,rgba(255,255,255,.46));
+  --btn-shadow:0 0 0 1px rgba(60,70,95,.17),0 9px 20px rgba(40,48,68,.18),inset 0 1.5px 0 #fff,inset 0 -6px 12px rgba(255,255,255,.4);
+  --btn-blue:linear-gradient(180deg,rgba(255,255,255,.44),rgba(255,255,255,.05) 48%,rgba(255,255,255,.14)),linear-gradient(110deg,rgba(31,92,230,.86),rgba(10,143,214,.78));
+  --btn-blue-shadow:0 0 0 1px rgba(31,92,230,.42),0 12px 26px rgba(31,92,230,.36),inset 0 1.5px 0 rgba(255,255,255,.75),inset 0 -7px 14px rgba(255,255,255,.2);
+  --btn-down:0 0 0 1px rgba(60,70,95,.22),0 2px 6px rgba(40,48,68,.16),inset 0 3px 9px rgba(40,48,68,.16);
+}
+.lv .lv-btn.soft,.lv .lv-btn.ghost,.lv .lv-btn.light,.lv .lv-cat,.lv .lv-chip,.lv .lv-tog .knob{background:var(--btn);border:1px solid rgba(255,255,255,.92);box-shadow:var(--btn-shadow)}
+.lv .lv-btn.pri,.lv .lv-final-box .lv-btn.light,.lv .lv-cat[aria-pressed="true"]{color:#fff;background:var(--btn-blue);border:1px solid rgba(255,255,255,.75);box-shadow:var(--btn-blue-shadow);animation:none}
+.lv .lv-btn.pri:hover,.lv .lv-final-box .lv-btn.light:hover{filter:brightness(1.08);box-shadow:var(--btn-blue-shadow)}
+.lv .lv-btn.soft:hover,.lv .lv-btn.ghost:hover,.lv .lv-cat:hover:not([aria-pressed="true"]){background-color:rgba(255,255,255,.7);border-color:#fff}
+.lv .lv-btn:active,.lv .lv-cat:active,.lv .lv-chip:active{translate:0 2px;box-shadow:var(--btn-down)}
+.lv summary i{background:var(--btn);box-shadow:var(--btn-shadow)}
+.lv details[open] summary i{background:var(--btn-blue);box-shadow:var(--btn-blue-shadow)}
+@media(max-width:620px){.lv .lv-views button[aria-pressed="true"]{background:var(--btn);box-shadow:var(--btn-shadow)}}
+
+.pl.ps-login .btn.gl,
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row,
+.pl .ps-card .uw-auth .uw-button--secondary,
+.pl .ps-card .uw-auth-back{background:var(--btn);border:1px solid rgba(255,255,255,.92);box-shadow:var(--btn-shadow)}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row.is-active{box-shadow:0 0 0 2px #1f5ce6,var(--btn-shadow)}
+.pl .ps-card .uw-auth .uw-button--primary{color:#fff;background:var(--btn-blue);border:1px solid rgba(255,255,255,.75);box-shadow:var(--btn-blue-shadow);animation:none}
+.pl .ps-card .uw-auth .uw-auth-profile-menu__row:active,.pl .ps-card .uw-auth .uw-button--secondary:active,.pl .ps-card .uw-auth .uw-button--primary:active{translate:0 2px;box-shadow:var(--btn-down)}
+/* The quiet password row under Google stays quiet. */
+.pl .ps-card .uw-auth .uw-auth-profile-menu.has-google .uw-auth-profile-menu__row[data-auth-tab="password"]{background:transparent;border-color:transparent;box-shadow:none}
+
+/* ---- keeping it smooth and readable ---- */
+@media(max-width:620px){.lv,.pl.ps-login{--frost:blur(9px) saturate(1.6)}}
+/* Added by the page itself when a device draws too slowly. */
+.lv.lv-lite{--panel:rgba(255,255,255,.86);--frost:none}
+.lv.lv-lite::before,.lv.lv-lite::after{animation:none}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .lv,.pl.ps-login{--panel:rgba(255,255,255,.86)}
+}
+@media(prefers-reduced-transparency:reduce){
+  .lv,.pl.ps-login{--panel:#fff;--pane:#fff;--frost:none}
+}
+@media(prefers-reduced-motion:reduce){.lv::before,.lv::after,.pl.ps-login::before,.pl.ps-login::after{animation:none}}

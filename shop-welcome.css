@@ -36,7 +36,7 @@
 @media(prefers-reduced-motion:reduce){.ustore-welcome{transition:none}.ustore-welcome__glass::after,.ustore-welcome__dots i{animation:none}.ustore-welcome__dots i:first-child{opacity:1}}
 
 /* Match the quieter platform palette without changing individual shop covers. */
-.ustore-welcome--platform{--ustore-welcome-accent:#3f629f;--ustore-welcome-title-accent:#315184;background:#f2f5fa;color:#2b384e}
+.ustore-welcome--platform{--ustore-welcome-accent:#1f5ce6;--ustore-welcome-title-accent:#1f4fb8;background:linear-gradient(160deg,#f4f5f7,#e1e4ec 56%,#f3f4f6);color:#0a1b4a}
 .ustore-welcome--platform .ustore-welcome__art{opacity:.48;filter:saturate(.55)}
 .ustore-welcome--platform .ustore-welcome__name,
 .ustore-welcome--platform .ustore-welcome__monogram{color:#25344a}

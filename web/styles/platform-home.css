@@ -79,60 +79,94 @@
 .lv .lv-show{display:flex;flex-direction:column;gap:12px}
 .lv .lv-views{display:none}
 .lv .lv-stage{--a1:#1f5ce6;--a2:#3ac8ff;--a3:#eaf2ff;position:relative;perspective:1200px;padding:52px 0 26px}
-.lv .lv-stage[data-kind="kosmetika"]{--a1:#5b4fd9;--a2:#a795ff;--a3:#f0eeff}
-.lv .lv-stage[data-kind="sport"]{--a1:#0a7fc2;--a2:#35e0d0;--a3:#e6f8fb}
-.lv .lv-stage[data-kind="elektronika"]{--a1:#162a6b;--a2:#3f7cff;--a3:#eaefff}
-.lv .lv-stage[data-kind="gullar"]{--a1:#6a48c9;--a2:#6fb8ff;--a3:#f1eefe}
-.lv .lv-stage[data-kind="oziq"]{--a1:#0b8f98;--a2:#63e6c6;--a3:#e5faf6}
-.lv .lv-stage[data-kind="bolalar"]{--a1:#2a7df0;--a2:#7ee3ff;--a3:#e9f7ff}
-.lv .lv-stage[data-kind="uy"]{--a1:#2f55b4;--a2:#8ab4ff;--a3:#edf2fd}
-.lv .lv-stage[data-kind="kitob"]{--a1:#24408f;--a2:#5c93ee;--a3:#ebf0fc}
-.lv .lv-stage[data-kind="sovga"]{--a1:#4636c4;--a2:#35c8ff;--a3:#eeedff}
+.lv .lv-stage[data-kind="kosmetika"]{--a1:#8a2456;--a2:#d06a97;--a3:#fbeef4}
+.lv .lv-stage[data-kind="sport"]{--a1:#12705a;--a2:#3fc39a;--a3:#e7f7f1}
+.lv .lv-stage[data-kind="elektronika"]{--a1:#23308f;--a2:#5a6fe0;--a3:#eceffd}
+.lv .lv-stage[data-kind="gullar"]{--a1:#8f2f62;--a2:#d0719f;--a3:#fceef5}
+.lv .lv-stage[data-kind="oziq"]{--a1:#0d7a68;--a2:#45c2a2;--a3:#e6f8f3}
+.lv .lv-stage[data-kind="bolalar"]{--a1:#14617a;--a2:#3f9cb0;--a3:#e6f4f7}
+.lv .lv-stage[data-kind="uy"]{--a1:#6b5a22;--a2:#a8934a;--a3:#f5f1e3}
+.lv .lv-stage[data-kind="kitob"]{--a1:#2c5b38;--a2:#6f9c6a;--a3:#eaf3e9}
+.lv .lv-stage[data-kind="sovga"]{--a1:#7c2438;--a2:#c0647a;--a3:#faedf0}
 .lv .lv-tilt{display:flex;align-items:flex-end;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transform-style:preserve-3d;transition:transform .35s ease-out}
-.lv .lv-win{flex:1;border-radius:22px;background:#fff;border:1px solid var(--line);box-shadow:0 40px 80px rgba(10,22,51,.16);overflow:hidden}
-.lv .lv-win-bar{display:flex;align-items:center;gap:6px;padding:11px 14px;background:var(--soft);border-bottom:1px solid var(--line)}
-.lv .lv-win-bar i{width:9px;height:9px;border-radius:50%;background:#cfd8ea}
-.lv .lv-win-bar span{margin-left:10px;flex:1;padding:5px 12px;border-radius:9px;background:#fff;font-size:12.5px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* The sample shop sits inside photographed frames; sizes are in cqw so it scales with them. */
+.lv .lv-screen{position:absolute;overflow:hidden;background:#fff;container-type:inline-size;display:flex;flex-direction:column}
+.lv .lv-frame{position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none;user-select:none}
+.lv .lv-laptop{position:relative;z-index:0;flex:1;min-width:0;aspect-ratio:1568/934}
+.lv .lv-laptop::before{content:"";position:absolute;z-index:-1;left:-1%;right:-1%;bottom:-4%;height:12%;background:radial-gradient(closest-side,rgba(20,30,60,.34),transparent)}
+.lv .lv-laptop>.lv-screen{left:6.6%;top:3.9%;width:86.8%;height:89.5%}
+.lv .lv-win-bar{flex:none;display:flex;align-items:center;gap:1.1cqw;height:5.8cqw;padding:0 2.4cqw;background:var(--soft);border-bottom:1px solid var(--line)}
+.lv .lv-win-bar i{width:1.4cqw;height:1.4cqw;border-radius:50%;background:#cfd8ea}
+.lv .lv-win-bar span{margin-left:1.6cqw;width:52cqw;padding:.5cqw 2cqw;border-radius:99px;background:#fff;font-size:2.3cqw;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lv .lv-win-bar span b{color:var(--a1);font-weight:800}
-.lv .lv-shop{padding:14px 40px 18px 14px;display:flex;flex-direction:column;gap:11px}
-.lv .lv-shop-head{display:flex;align-items:center;gap:9px}
-.lv .lv-shop-logo{width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800;background:linear-gradient(135deg,var(--a1),var(--a2));transition:background .4s}
-.lv .lv-shop-head>b{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lv .lv-shop-search{margin-left:auto;padding:6px 14px;border-radius:9px;background:var(--soft);font-size:11.5px;font-weight:600;color:#9aa5bf}
-.lv .lv-shop-cart{position:relative;width:34px;height:34px;flex:none;border-radius:11px;background:var(--a3);color:var(--a1);display:grid;place-items:center}
-.lv .lv-shop-cart svg{width:18px;height:18px}
-.lv .lv-shop-cart em{position:absolute;right:-5px;top:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--a1);color:#fff;font-style:normal;font-size:10px;font-weight:800;display:grid;place-items:center}
-.lv .lv-shop-banner{position:relative;overflow:hidden;min-height:108px;padding:18px 110px 18px 18px;border-radius:16px;color:#fff;background:linear-gradient(120deg,var(--a1),var(--a2));display:flex;flex-direction:column;justify-content:center;gap:6px}
-.lv .lv-shop-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.28) 50%,transparent 65%);transform:translateX(-110%);animation:lv-sheen 4.6s ease-in-out infinite}
+.lv .lv-shop{display:flex;flex-direction:column;gap:1.5cqw;padding:1.6cqw 5cqw 0 2.6cqw}
+.lv .lv-shop-head{display:flex;align-items:center;gap:1.6cqw}
+.lv .lv-shop-logo{width:5.8cqw;height:5.8cqw;flex:none;border-radius:1.8cqw;display:grid;place-items:center;color:#fff;font-size:3cqw;font-weight:800;background:linear-gradient(135deg,var(--a1),var(--a2));transition:background .4s}
+.lv .lv-shop-head>b{max-width:24cqw;font-size:2.9cqw;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv .lv-shop-head .lv-shop-tabs{flex:1;min-width:0;justify-content:center}
+.lv .lv-shop-search{padding:1cqw 2.6cqw;border-radius:99px;background:var(--soft);font-size:2.1cqw;font-weight:600;color:#9aa5bf}
+.lv .lv-shop-cart{position:relative;width:5.8cqw;height:5.8cqw;flex:none;border-radius:1.8cqw;background:var(--a3);color:var(--a1);display:grid;place-items:center}
+.lv .lv-shop-cart svg{width:3.3cqw;height:3.3cqw}
+.lv .lv-shop-cart em{position:absolute;right:-1cqw;top:-1cqw;min-width:3cqw;height:3cqw;padding:0 .6cqw;border-radius:99px;background:var(--a1);color:#fff;font-style:normal;font-size:1.9cqw;font-weight:800;display:grid;place-items:center}
+.lv .lv-shop-banner{position:relative;flex:none;overflow:hidden;height:23cqw;padding:0 3.4cqw;border-radius:2.2cqw;color:#fff;background:linear-gradient(120deg,var(--a1),var(--a2));display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1.3cqw}
+.lv .lv-shop-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.2) 50%,transparent 65%);transform:translateX(-110%);animation:lv-sheen 4.6s ease-in-out infinite}
 @keyframes lv-sheen{55%,100%{transform:translateX(110%)}}
-.lv .lv-shop-banner small{align-self:flex-start;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.22);font-size:11px;font-weight:800}
-.lv .lv-shop-banner strong{font-size:19px;line-height:1.15;letter-spacing:-.02em}
-.lv .lv-shop-banner>span{position:absolute;right:16px;top:50%;translate:0 -50%}
-.lv .lv-art{display:grid;place-items:center;border-radius:12px;color:#fff;background:linear-gradient(140deg,var(--a2),var(--a1));transition:background .4s}
-.lv .lv-art svg{width:36%;height:36%;min-width:20px;min-height:20px}
-.lv .lv-art.t0{width:76px;height:76px;border-radius:22px;background:rgba(255,255,255,.2);animation:lv-bob 3.4s ease-in-out infinite alternate}
-.lv .lv-art.t0 svg{width:44px;height:44px}
+@keyframes lv-bob{from{transform:translateY(-4px) rotate(-4deg)}to{transform:translateY(5px) rotate(4deg)}}
+.lv .lv-shop-banner small{position:relative;padding:.5cqw 1.6cqw;border-radius:99px;background:rgba(255,255,255,.2);font-size:1.9cqw;font-weight:800}
+.lv .lv-shop-banner strong{position:relative;max-width:46%;font-size:4cqw;line-height:1.12;letter-spacing:-.02em}
+.lv .lv-shop-banner em{position:relative;padding:.9cqw 2.6cqw;border-radius:99px;background:#fff;color:var(--a1);font-style:normal;font-size:2cqw;font-weight:800}
+.lv .lv-art{display:grid;place-items:center;border-radius:2cqw;color:#fff;background:linear-gradient(140deg,var(--a2),var(--a1));transition:background .4s}
+.lv .lv-art svg{width:36%;height:36%}
 .lv .lv-art.t2{background:linear-gradient(210deg,var(--a2),var(--a1))}
 .lv .lv-art.t3{background:linear-gradient(20deg,var(--a1),var(--a2))}
-@keyframes lv-bob{from{transform:translateY(-4px) rotate(-4deg)}to{transform:translateY(5px) rotate(4deg)}}
-.lv .lv-shop-tabs{display:flex;gap:6px;overflow:hidden}
-.lv .lv-shop-tabs span{flex:none;padding:5px 12px;border-radius:99px;background:var(--soft);font-size:11.5px;font-weight:700;color:var(--mut)}
+.lv .lv-art.photo{overflow:hidden;background:linear-gradient(160deg,#f7f8fb,#e6e9f1)}
+.lv .lv-art.photo img{grid-area:1/1;width:100%;height:100%;min-height:0;object-fit:contain;padding:3%;filter:drop-shadow(0 3px 4px rgba(20,30,60,.22))}
+/* Banner photos: the left side of each file fades into the flat colour set here. */
+.lv .lv-stage[data-kind="kiyim"] .lv-shop-banner{--flat:#000f35;background:var(--flat) url("../assets/demo/banner-kiyim.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="kosmetika"] .lv-shop-banner{--flat:#29081f;background:var(--flat) url("../assets/demo/banner-kosmetika.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="sport"] .lv-shop-banner{--flat:#01191f;background:var(--flat) url("../assets/demo/banner-sport.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="elektronika"] .lv-shop-banner{--flat:#070e2b;background:var(--flat) url("../assets/demo/banner-elektronika.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="gullar"] .lv-shop-banner{--flat:#280318;background:var(--flat) url("../assets/demo/banner-gullar.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="oziq"] .lv-shop-banner{--flat:#012d30;background:var(--flat) url("../assets/demo/banner-oziq.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="bolalar"] .lv-shop-banner{--flat:#02252f;background:var(--flat) url("../assets/demo/banner-bolalar.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="uy"] .lv-shop-banner{--flat:#21140c;background:var(--flat) url("../assets/demo/banner-uy.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="kitob"] .lv-shop-banner{--flat:#172316;background:var(--flat) url("../assets/demo/banner-kitob.webp") right center/auto 100% no-repeat}
+.lv .lv-stage[data-kind="sovga"] .lv-shop-banner{--flat:#33121a;background:var(--flat) url("../assets/demo/banner-sovga.webp") right center/auto 100% no-repeat}
+.lv .lv-shop-tabs{display:flex;gap:1cqw;overflow:hidden}
+.lv .lv-shop-tabs span{flex:none;padding:.8cqw 2cqw;border-radius:99px;background:var(--soft);font-size:2.1cqw;font-weight:700;color:var(--mut)}
 .lv .lv-shop-tabs span:first-child{background:var(--ink);color:#fff}
-.lv .lv-shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.lv .lv-prod{display:flex;flex-direction:column;gap:2px;font-size:11.5px;font-weight:700;line-height:1.3}
-.lv .lv-prod .lv-art{aspect-ratio:1/.92;margin-bottom:5px}
+.lv .lv-shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.8cqw}
+.lv .lv-prod{display:flex;flex-direction:column;min-width:0;font-size:2.5cqw;font-weight:700;line-height:1.3}
+.lv .lv-prod .lv-art{aspect-ratio:2/1;margin-bottom:.8cqw}
 .lv .lv-prod span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lv .lv-prod small{font-size:11px;font-weight:800;color:var(--a1);white-space:nowrap}
-.lv .lv-phone{position:relative;z-index:2;flex:none;width:168px;margin:0 0 -24px -28px;padding:7px;border-radius:30px;background:#0a1030;box-shadow:0 30px 54px rgba(10,22,51,.34);animation:lv-float 6s ease-in-out infinite alternate}
+.lv .lv-prod small{font-size:2.5cqw;font-weight:800;color:var(--a1);white-space:nowrap}
+.lv .lv-phone{position:relative;z-index:2;flex:none;width:27%;aspect-ratio:828/1701;margin:0 0 -3% -9%;container-type:inline-size;animation:lv-float 6s ease-in-out infinite alternate}
+.lv .lv-phone::before{content:"";position:absolute;z-index:-1;inset:3% 6%;border-radius:14cqw;box-shadow:0 24px 40px rgba(10,22,51,.36)}
 @keyframes lv-float{from{translate:0 -7px}to{translate:0 7px}}
-.lv .lv-phone-screen{border-radius:24px;background:#fff;padding:14px 10px 10px;display:flex;flex-direction:column;gap:9px}
+.lv .lv-phone>.lv-screen{left:5.2%;top:2.35%;width:89.6%;height:95.3%;border-radius:11cqw;gap:3.4cqw;padding:0 5cqw 5cqw}
+.lv .lv-status{display:flex;align-items:center;justify-content:space-between;height:9cqw;margin-top:2cqw;padding:0 4cqw;font-size:5.6cqw}
+.lv .lv-status i{width:9cqw;height:4.4cqw;border-radius:1.2cqw;background:var(--ink);box-shadow:inset 0 0 0 1px #fff;border:1px solid var(--ink)}
 .lv .lv-phone-head{text-align:center;line-height:1.25}
-.lv .lv-phone-head b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lv .lv-phone-head small{font-size:9.5px;font-weight:700;color:var(--mut)}
-.lv .lv-phone-list{display:flex;flex-direction:column;gap:9px}
-.lv .lv-phone-list .lv-art{aspect-ratio:1/.66}
-.lv .lv-phone-btn{border-radius:11px;padding:9px 6px;text-align:center;font-size:11px;font-weight:800;color:#fff;background:linear-gradient(120deg,var(--a1),var(--a2))}
-.lv .lv-toast{position:absolute;z-index:3;right:-6px;top:-38px;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;border-radius:16px;background:#fff;border:1px solid var(--line);box-shadow:0 18px 36px rgba(10,22,51,.18);line-height:1.25}
+.lv .lv-phone-head b{display:block;font-size:8cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv .lv-phone-head small{font-size:5.4cqw;font-weight:700;color:var(--mut)}
+.lv .lv-phone .lv-shop-banner{height:60cqw;justify-content:flex-start;padding:4cqw 4cqw 0;border-radius:5cqw;gap:2cqw}
+/* On the narrow screen the words go on top and the photo sits under them. */
+.lv .lv-stage .lv-phone .lv-shop-banner{background-size:auto 66%;background-position:right bottom}
+.lv .lv-phone .lv-shop-banner::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,var(--flat) 36%,transparent 46%)}
+.lv .lv-phone .lv-shop-banner small{font-size:4.4cqw;padding:.8cqw 2.4cqw}
+.lv .lv-phone .lv-shop-banner strong{max-width:100%;font-size:6.6cqw}
+.lv .lv-phone .lv-shop-banner em{display:none}
+.lv .lv-phone .lv-shop-tabs{flex:none;gap:2cqw}
+.lv .lv-phone .lv-shop-tabs span{font-size:5cqw;padding:1.8cqw 4cqw}
+.lv .lv-phone-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4cqw}
+.lv .lv-phone-list .lv-prod{font-size:6cqw}
+.lv .lv-phone-list .lv-prod small{font-size:6cqw}
+.lv .lv-phone-list .lv-art{aspect-ratio:1/1;border-radius:4.5cqw;margin-bottom:1.6cqw}
+.lv .lv-phone-list .lv-prod:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:24cqw minmax(0,1fr);grid-template-rows:auto auto;column-gap:4cqw;align-content:center}
+.lv .lv-phone-list .lv-prod:nth-child(3) .lv-art{grid-row:1/3;margin:0}
+.lv .lv-phone-list .lv-prod:nth-child(3) span{align-self:end}
+.lv .lv-phone-btn{margin-top:auto;border-radius:99px;padding:4.2cqw 3cqw;text-align:center;font-size:6cqw;font-weight:800;color:#fff;background:linear-gradient(120deg,var(--a1),var(--a2))}
+.lv .lv-toast{position:absolute;z-index:3;left:-14px;top:-30px;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;border-radius:16px;background:#fff;border:1px solid var(--line);box-shadow:0 18px 36px rgba(10,22,51,.18);line-height:1.25}
 .lv .lv-toast i{width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--a1),var(--a2))}
 .lv .lv-toast i svg{width:19px;height:19px}
 .lv .lv-toast b{display:block;font-size:12.5px}
@@ -168,6 +202,8 @@
 .lv .lv-card:nth-child(3n+2) .lv-ico{background:linear-gradient(135deg,#8a7bff,#2a5ee8)}
 .lv .lv-card:nth-child(3n) .lv-ico{background:linear-gradient(135deg,#35e0d0,#0a7fc2)}
 .lv .lv-ico svg{width:26px;height:26px}
+.lv .lv-card .lv-ico.pic{width:72px;height:72px;margin:-6px 0 14px -6px;background:none;box-shadow:none}
+.lv .lv-ico.pic img{display:block;width:100%;height:100%;filter:drop-shadow(0 12px 11px rgba(16,44,130,.24))}
 .lv .lv-card:hover .lv-ico{transform:translateY(-4px) rotate(-8deg) scale(1.07)}
 .lv .lv-card p{margin-top:6px;color:var(--mut);font-size:15px}
 .lv .lv-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:none}
@@ -235,17 +271,16 @@
 .lv .lv-orb.a{left:-90px;top:-130px;background:#8b5cff;animation:lv-drift-a 9s ease-in-out infinite alternate}
 .lv .lv-orb.b{right:-80px;top:-60px;background:#25d3ff;animation:lv-drift-b 11s ease-in-out infinite alternate}
 .lv .lv-orb.c{left:34%;bottom:-220px;background:#22e0b8;animation:lv-drift-c 8s ease-in-out infinite alternate}
-.lv .lv-floats i{position:absolute;display:grid;place-items:center;width:56px;height:56px;border-radius:18px;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);box-shadow:0 16px 30px rgba(10,16,80,.25);animation:lv-bob 4s ease-in-out infinite alternate}
-.lv .lv-floats svg{width:28px;height:28px}
+.lv .lv-floats i{position:absolute;width:88px;height:88px;animation:lv-bob 4s ease-in-out infinite alternate}
+.lv .lv-floats img{display:block;width:100%;height:100%;filter:drop-shadow(0 14px 13px rgba(16,44,130,.26))}
 .lv .lv-floats .f1{left:5%;top:14%}
 .lv .lv-floats .f2{right:6%;top:18%;animation-delay:-1.1s}
 .lv .lv-floats .f3{left:7%;bottom:14%;animation-delay:-2.3s}
 .lv .lv-floats .f4{right:5%;bottom:16%;animation-delay:-.6s}
-.lv .lv-floats .f5{left:14%;top:45%;width:46px;height:46px;border-radius:15px;animation-delay:-3s}
-.lv .lv-floats .f6{right:15%;top:47%;width:46px;height:46px;border-radius:15px;animation-delay:-1.8s}
-.lv .lv-floats .f7{left:19%;top:11%;width:40px;height:40px;border-radius:13px;opacity:.7;animation-delay:-2.7s}
-.lv .lv-floats .f8{right:19%;bottom:10%;width:40px;height:40px;border-radius:13px;opacity:.7;animation-delay:-3.4s}
-.lv .lv-floats .f5 svg,.lv .lv-floats .f6 svg,.lv .lv-floats .f7 svg,.lv .lv-floats .f8 svg{width:22px;height:22px}
+.lv .lv-floats .f5{left:14%;top:45%;width:70px;height:70px;animation-delay:-3s}
+.lv .lv-floats .f6{right:15%;top:47%;width:70px;height:70px;animation-delay:-1.8s}
+.lv .lv-floats .f7{left:19%;top:11%;width:60px;height:60px;animation-delay:-2.7s}
+.lv .lv-floats .f8{right:19%;bottom:10%;width:60px;height:60px;animation-delay:-3.4s}
 .lv .lv-final-steps{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:0;padding:0;list-style:none}
 .lv .lv-final-steps li{display:flex;align-items:center;gap:8px;padding:8px 16px 8px 8px;border-radius:99px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.26);font-weight:700;font-size:14px}
 .lv .lv-final-steps b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#fff;color:#2b3fc4;font-size:12.5px}
@@ -254,12 +289,11 @@
 @keyframes lv-drift-c{to{transform:translate(-160px,-90px) scale(1.2)}}
 @media(max-width:980px){
   .lv .lv-final-box{padding:92px 18px}
-  .lv .lv-floats i{width:46px;height:46px;border-radius:15px}
-  .lv .lv-floats svg{width:22px;height:22px}
-  .lv .lv-floats .f1{left:18px;top:18px}
-  .lv .lv-floats .f2{right:18px;top:26px}
-  .lv .lv-floats .f3{left:26px;bottom:22px}
-  .lv .lv-floats .f4{right:22px;bottom:18px}
+  .lv .lv-floats i{width:56px;height:56px}
+  .lv .lv-floats .f1{left:12px;top:12px}
+  .lv .lv-floats .f2{right:12px;top:18px}
+  .lv .lv-floats .f3{left:18px;bottom:16px}
+  .lv .lv-floats .f4{right:14px;bottom:12px}
   .lv .lv-floats .f5,.lv .lv-floats .f6,.lv .lv-floats .f7,.lv .lv-floats .f8{display:none}
 }
 .lv footer{margin-top:56px;padding:28px 0 40px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
@@ -275,35 +309,57 @@
 .lv.lv-anim details.lv-rv{transition:opacity .6s,translate .6s cubic-bezier(.2,.9,.3,1),box-shadow .3s,border-color .3s}
 
 @media(max-width:960px){
-  .lv .lv-hero-grid{grid-template-columns:minmax(0,1fr);gap:30px}
-  .lv .lv-hero-copy{max-width:620px;width:100%;margin:0 auto}
-  .lv .lv-show{max-width:620px;width:100%;margin:0 auto}
+  /* One column: the sample shop sits above the choices, so a tap shows its effect at once. */
+  .lv .lv-hero-grid{display:flex;flex-direction:column;align-items:stretch;gap:0;max-width:620px}
+  .lv .lv-hero-copy{display:contents}
+  .lv .lv-badge{order:1;align-self:flex-start}
+  .lv .lv-hero h1{order:2}
+  .lv .lv-sub{order:3}
+  .lv .lv-show{order:4;width:100%;margin-top:20px}
+  .lv .lv-maker{order:5;margin-top:4px}
+  .lv .lv-trust{order:6}
   .lv .lv-cards,.lv .lv-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:920px){.lv .lv-plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:860px){.lv .lv-links{display:none}}
 /* Phones show one screen at a time, so nothing sits on top of anything else. */
 @media(max-width:620px){
-  .lv .lv-hero{padding-top:26px}
-  .lv .lv-maker{padding:14px;border-radius:20px}
-  .lv .lv-cats{gap:6px}
-  .lv .lv-cat{flex-direction:column;justify-content:center;gap:4px;min-height:62px;padding:8px 4px;font-size:11.5px;text-align:center}
-  .lv .lv-views{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#eef2fa}
-  .lv .lv-views button{min-height:40px;border:0;border-radius:11px;background:none;font-size:13.5px;font-weight:700;color:var(--mut);cursor:pointer}
-  .lv .lv-views button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 3px 10px rgba(10,22,51,.1)}
-  .lv .lv-tilt{display:block}
-  .lv .lv-shop{padding:12px}
-  .lv .lv-stage{padding:0}
-  .lv .lv-toast{position:static;width:max-content;max-width:100%;margin:12px auto 0}
-  .lv .lv-shop-search{display:none}
-  .lv .lv-shop-cart{margin-left:auto}
-  .lv .lv-phone{display:none;width:230px;margin:0 auto}
-  .lv .lv-stage.app .lv-win{display:none}
-  .lv .lv-stage.app .lv-phone{display:block}
+  /* Title, sample shop and the six choices have to fit on one phone screen. */
+  .lv .lv-hero{padding-top:14px}
+  .lv .lv-badge,.lv .lv-sub{display:none}
+  .lv .lv-hero h1{margin-top:0;font-size:clamp(28px,8.6vw,36px)}
+  .lv .lv-show{margin-top:6px}
+  .lv .lv-stage{padding:40px 0 14px}
+  .lv .lv-toast{left:0;top:-34px;gap:7px;padding:5px 10px 5px 5px;border-radius:12px}
+  .lv .lv-toast i{width:24px;height:24px;border-radius:8px}
+  .lv .lv-toast i svg{width:14px;height:14px}
+  .lv .lv-toast b{font-size:10.5px}
+  .lv .lv-toast small{font-size:10.5px}
+  /* Small frames: drop the extras and enlarge what has to be read, above all the shop name. */
+  .lv .lv-shop-search,.lv .lv-shop-head .lv-shop-tabs{display:none}
+  .lv .lv-shop-head>b{flex:1;max-width:none;font-size:4.6cqw}
+  .lv .lv-shop-banner{height:19cqw}
+  .lv .lv-prod .lv-art{aspect-ratio:2.4/1}
+  .lv .lv-shop{gap:1.2cqw;padding-top:1cqw}
+  .lv .lv-shop-banner small,.lv .lv-shop-banner em{display:none}
+  .lv .lv-shop-banner strong{max-width:50%;font-size:5.4cqw}
+  .lv .lv-prod,.lv .lv-prod small{font-size:3.3cqw}
+  .lv .lv-phone .lv-shop-banner{height:60cqw}
+  .lv .lv-phone-list .lv-art{aspect-ratio:1/1}
+  .lv .lv-phone .lv-shop-banner strong{max-width:100%;font-size:8cqw}
+  .lv .lv-phone-head b{font-size:10cqw}
+  .lv .lv-phone-head small{display:none}
+  .lv .lv-phone-list .lv-prod,.lv .lv-phone-list .lv-prod small{font-size:7cqw}
+  .lv .lv-maker{padding:12px;border-radius:20px;gap:10px}
+  .lv .lv-maker .lv-cats{order:-1;gap:6px}
+  .lv .lv-cat{justify-content:center;gap:5px;min-height:40px;padding:4px 5px;font-size:11.5px;white-space:nowrap}
+  .lv .lv-cat svg{width:15px;height:15px}
+  .lv .lv-name input{min-height:46px}
   .lv .lv-cards{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
   .lv .lv-card{padding:18px 16px;border-radius:20px}
   .lv .lv-ico{width:44px;height:44px;border-radius:14px;margin-bottom:12px}
   .lv .lv-ico svg{width:22px;height:22px}
+  .lv .lv-card .lv-ico.pic{width:60px;height:60px;margin:-4px 0 10px -4px}
   .lv .lv-card h3{font-size:15px}
   .lv .lv-card p{font-size:13px}
   .lv .lv-steps{grid-template-columns:minmax(0,1fr);gap:10px}

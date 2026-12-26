@@ -9,6 +9,7 @@
 @import url('./platform-atelier.css?v=20261123a');
 @import url('./platform-landing.css?v=20261223google2');
 @import url('./platform-home.css?v=20261224b');
+@import url('./platform-glass.css?v=20261226a');
 
 /* The Mini App itself renders every Shop/Platform screen in the browser. */
 .uw-miniapp-host { width: 100%; min-height: 100dvh; margin: 0; padding: 0; }

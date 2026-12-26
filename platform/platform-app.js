@@ -1898,7 +1898,7 @@
             </div>
           </article>`;
         }).join('')}</div>` : `
-        <div class="plat-target-empty"><span>${pIcon('shop',20)}</span><div><b>Hozircha do'koningiz yo'q</b><p>Yuqoridagi “Yangi do'kon yaratish” orqali davom eting.</p></div></div>`}
+        <div class="plat-target-empty"><span class="sh-pic"><img src="./img/shopping_bags.webp" alt=""></span><div><b>Hozircha do'koningiz yo'q</b><p>Yuqoridagi “Yangi do'kon yaratish” orqali davom eting.</p></div></div>`}
     `;
   }
   function chooseNewShop() {
@@ -2337,7 +2337,7 @@
           ${hasMethods ? `<div class="plat-payment-method-grid">
             ${hasCard ? `<button type="button" class="plat-payment-method-choice ${selectedPaymentMethodType === 'CARD' ? 'selected' : ''}" onclick="selectCardPayment()">${paymentProviderBadge('CARD')}<span><b>Karta orqali</b><small>${selectedPaymentMethodType === 'CARD' ? 'Raqam pastda' : "Raqamni ko'rish"}</small></span><em>${selectedPaymentMethodType === 'CARD' ? pIcon('check',16) : '›'}</em></button>` : ''}
             ${externalMethods.map(renderPaymentMethodChoice).join('')}
-          </div>` : `<div class="plat-payment-empty-methods"><span>${pIcon('wallet',20)}</span><div><b>Hozircha to'lov usuli mavjud emas</b><small>Administrator to'lov usulini faollashtirgach shu yerda ko'rinadi.</small></div></div>`}
+          </div>` : `<div class="plat-payment-empty-methods"><span class="sh-pic"><img src="./img/credit_card.webp" alt=""></span><div><b>Hozircha to'lov usuli mavjud emas</b><small>Administrator to'lov usulini faollashtirgach shu yerda ko'rinadi.</small></div></div>`}
           ${selectedPaymentMethodType === 'CARD' && hasCard ? `<div class="plat-payment-bank-card is-selected"><div><small>Karta raqami</small><span id="plat-card-number" class="plat-card-number">${escapeHtml(paymentInfo.cardNumber)}</span>${paymentInfo.cardHolder ? `<small class="plat-card-holder">${escapeHtml(paymentInfo.cardHolder)}</small>` : ''}</div><button class="plat-copy-btn" onclick="copyPlatformCardNumber()">${pIcon('copy',14)} Nusxa olish</button></div>` : ''}
           ${selectedExternalMethod ? renderPaymentResponsiveBox(selectedExternalMethod) : ''}
           ${selectedExternal && externalPaymentOpened ? `<div class="plat-payment-return-hint">${pIcon('check',15)}<span><b>${escapeHtml(paymentProviderName(selectedPaymentMethodType))} oynasi ochildi.</b><small>To'lovni bajargach UStorE'ga qayting va “Tasdiqlash” tugmasini bosing.</small></span></div>` : ''}
@@ -2952,7 +2952,7 @@
       ${opts.hideHeading ? '' : renderPendingRequests()}
       <h2 class="plat-section-title">Tarix</h2>
       ${rows === null ? `<div class="plat-admin-loading">${platformLoader()}</div>`
-        : !rows.length ? `<div class="plat-empty-pro"><span>${pIcon('wallet',26)}</span><h2>Hali to'lov yo'q</h2></div>`
+        : !rows.length ? `<div class="plat-empty-pro"><span class="sh-pic"><img src="./img/purse.webp" alt=""></span><h2>Hali to'lov yo'q</h2></div>`
         : `<div class="plat-payment-history-list">${rows.map((h) => `
           <button type="button" class="plat-payment-history-row ${expandedPaymentHistoryId === h.id ? 'is-expanded' : ''}" onclick="togglePaymentHistoryRow('${h.id}')">
             <div class="plat-payment-history-main">
@@ -3704,7 +3704,7 @@
   function renderAdminShopsEmpty() {
     const filtered = !!(adminShopsSearchQuery || adminShopsStatusFilter !== 'ALL' || adminShopsTariffFilter !== 'ALL' || adminShopsDaysFilter !== 'ALL');
     if (filtered) return `<div class="plat-admin-empty" aria-label="Filtrga mos do'kon topilmadi"><span>${pIcon('search',24)}</span><b>Natija topilmadi</b><small>Qidiruv yoki filtrlarni o'zgartirib ko'ring.</small><button onclick="resetAdminShopFilters(); setAdminShopsSearch('')">Filtrlarni tozalash</button></div>`;
-    return `<div class="plat-admin-empty" aria-label="Hozircha do'kon ulanmagan"><span>${pIcon('shop',24)}</span><b>Hozircha do'kon yo'q</b><small>Yangi obuna tasdiqlanib do'kon ulanganda shu yerda ko'rinadi.</small></div>`;
+    return `<div class="plat-admin-empty" aria-label="Hozircha do'kon ulanmagan"><span class="sh-pic"><img src="./img/shopping_bags.webp" alt=""></span><b>Hozircha do'kon yo'q</b><small>Yangi obuna tasdiqlanib do'kon ulanganda shu yerda ko'rinadi.</small></div>`;
   }
   function renderAdminShopRow(s) {
     const left = daysUntil(s.subscriptionExpiresAt);
@@ -4609,7 +4609,7 @@
   }
   function renderMyRequestsBody() {
     if (myRequestsLoading && !myRequests.length) return `<div class="plat-request-list-loading"><span class="spinner"></span><b>Arizalar yuklanmoqda...</b></div>`;
-    if (!myRequests.length) return `<div class="plat-my-requests-empty"><span>${pIcon('inbox',28)}</span><h2>Ariza yo'q</h2></div>`;
+    if (!myRequests.length) return `<div class="plat-my-requests-empty"><span class="sh-pic"><img src="./img/inbox_tray.webp" alt=""></span><h2>Ariza yo'q</h2></div>`;
     return `<div class="plat-my-request-list">${myRequests.map(renderMyRequestCard).join('')}</div>`;
   }
   function renderMyRequestCard(r) {
@@ -4771,7 +4771,7 @@
   // A single server-backed notification feed for both the Web iframe and Telegram.
   // It remains available even after a shop is permanently purged.
   function renderOwnerNotificationsBody() {
-    if (!ownerNotifications.length) return `<section class="plat-owner-inbox-empty">${pIcon('bell',28)}<h3>Bildirishnoma yo‘q</h3></section>`;
+    if (!ownerNotifications.length) return `<section class="plat-owner-inbox-empty"><span class="sh-pic"><img src="./img/bell.webp" alt=""></span><h3>Bildirishnoma yo‘q</h3></section>`;
     return `<div class="plat-owner-inbox st-inbox" role="list">${ownerNotifications.map((n)=>{
       const title = n.kind === 'TERMINATED' ? "Do'kon o'chirildi" : n.kind === 'FROZEN' ? "Do'kon muzlatildi" : "Do'kon yoqildi";
       const unread = !n.readAt;
@@ -4922,7 +4922,7 @@
   }
   function renderAdminRequestsEmpty() {
     const search = !!requestsSearchQuery.trim();
-    return `<div class="plat-admin-empty"><span>${pIcon(search?'search':'inbox',24)}</span><b>${search?'Natija topilmadi':requestsFilter==='NEW'?"Hozircha yangi so'rov yo'q":"Bu bo'limda so'rov yo'q"}</b><small>${search?"Qidiruv matnini o'zgartirib ko'ring.":"Yangi to'lov yoki obuna so'rovi kelganda shu yerda ko'rinadi."}</small></div>`;
+    return `<div class="plat-admin-empty"><span class="sh-pic"><img src="./img/inbox_tray.webp" alt=""></span><b>${search?'Natija topilmadi':requestsFilter==='NEW'?"Hozircha yangi so'rov yo'q":"Bu bo'limda so'rov yo'q"}</b><small>${search?"Qidiruv matnini o'zgartirib ko'ring.":"Yangi to'lov yoki obuna so'rovi kelganda shu yerda ko'rinadi."}</small></div>`;
   }
   function renderRequestCard(r) {
     const ds = requestDisplayStatus(r);
