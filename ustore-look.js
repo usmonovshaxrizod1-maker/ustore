@@ -69,6 +69,8 @@ window.ULook = (() => {
 
   function picker(el, { style, onChange, start = 'ui' }) { host = el; state = complete(style || {}); onPick = onChange; step = start; draw(); }
   const setStep = (v) => { step = v; draw(); };
+  // Faqat bitta katta ekran, tanlovsiz (do'kon ochishning oxirgi qadami).
+  function show(el, style) { const s = complete(style || {}); state = s; el.innerHTML = screen(s, { big: true, colors: own() }); fit(el); }
 
   /* ---------- Dizayn sahifasi ---------- */
   // Tanlov o'zi qoralamaga saqlanadi; mijozlar faqat "Do'konga yuborish"dan keyin ko'radi.
@@ -88,5 +90,5 @@ window.ULook = (() => {
     const now = window.UAdmin?.designState() || {}, live = window.UBuyer.style();
     picker(doc.getElementById('lk-host'), { style: { ...now.style, home: now.style?.home || live.home }, onChange: save }); bar();
   }
-  return { picker, setStep, render, get style() { return state; }, get saving() { return saving; } };
+  return { picker, show, setStep, render, get style() { return state; }, get saving() { return saving; } };
 })();

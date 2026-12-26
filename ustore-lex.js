@@ -191,5 +191,5 @@ window.ULex = (() => {
     if (has(BRAND.key)) { const b = BRAND_RE.find(([re]) => re.test(text)); if (b) out[BRAND.key] = b[1] === 'My Protein' ? 'MyProtein' : b[1]; }
     return out;
   }
-  return { kindOf, categoryFor, fieldsFor, valuesIn, label, tradeOf, clean };
+  return { kinds: KINDS.map(({ trade, top, title }) => ({ trade, top, title })), kindOf, categoryFor, fieldsFor, valuesIn, label, tradeOf, clean };
 })();

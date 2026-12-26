@@ -29,6 +29,11 @@ window.UBuyer = (() => {
   const kids = (id) => categories.filter((c) => String(c.parentId || '') === String(id || '')).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
   const subtree = (id) => { const out = new Set([String(id)]); let grew = true; while (grew) { grew = false; for (const c of categories) if (c.parentId && out.has(String(c.parentId)) && !out.has(String(c.id))) { out.add(String(c.id)); grew = true; } } return out; };
   // Katalogning surati: o'z rasmi, bo'lmasa ichidagi birinchi tovar rasmi. Bo'sh kataloglar ko'rsatilmaydi.
+  // Hali ochilmagan do'kon: nomi, "tez orada" va aloqa.
+  function closed(host) {
+    const c = shopContact || {}, tg = commerce.guestSocialUrl(c.telegram, 'telegram'), ig = commerce.guestSocialUrl(c.instagram, 'instagram'), phone = String(c.phone || '').replace(/[^\d+]/g, '');
+    host.innerHTML = `<section class="u-soon">${shopLogoSquareUrl || shopLogoUrl ? `<img src="${esc(shopLogoSquareUrl || shopLogoUrl)}" alt="">` : ''}<h1>${esc(c.name || say('Do‘kon', 'Магазин'))}</h1><p>${say('Tez orada ochiladi', 'Скоро открытие')}</p><div>${phone.length > 4 ? `<a href="tel:${esc(phone)}">${esc(c.phone)}</a>` : ''}${tg ? `<a href="${esc(tg)}" target="_blank" rel="noopener">Telegram</a>` : ''}${ig ? `<a href="${esc(ig)}" target="_blank" rel="noopener">Instagram</a>` : ''}</div></section>`;
+  }
   let catCache = { key: '', list: [] };
   function cats(parent = null) {
     const list = visible(), key = `${rev()}|${parent || ''}|${uiLang}`;
@@ -341,5 +346,5 @@ window.UBuyer = (() => {
   doc.addEventListener('input', (e) => { if (/^u-(min|max)$/.test(e.target.name || '')) e.target.value = num(e.target.value) ? spaced(num(e.target.value)) : ''; });
   doc.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !isOn()) return; if ($('#u-sheet')) closeSheet(); else if ($('#u-product')) closeProduct(); });
 
-  return { icons: PATHS, isOn, sample, shell, home, catalog, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
+  return { closed, icons: PATHS, isOn, sample, shell, home, catalog, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
 })();

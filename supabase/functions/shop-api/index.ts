@@ -35,6 +35,7 @@ import { authenticateTelegramShopTenant, resolveOptionalWebSession, resolveShopT
 import type { Permission } from "../_shared/permissions.ts";
 import { handleShopDomainAction, requireDomainManager, resolveActiveDomainRoute } from "../_shared/shop-domains.ts";
 import { listShopReviews, manageReview, readReviews, reviewPhotoUpload, saveReview } from "../_shared/reviews.ts";
+import { isShopOpen, readShopSetup, setupMissing } from "../_shared/shop-setup.ts";
 import { ensureTelegramAccount } from "../_shared/account-identity.ts";
 import { issueInitialCredentials, resetCredentialsForTelegram, setCredentialsPasswordForTelegram, changeLogin } from "../_shared/web-auth.ts";
 
@@ -1639,7 +1640,7 @@ async function publicWebBoot(db: any, shopId: string) {
     },
     fulfillmentConfig,
     designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors), style: readShopStyle(designR.data?.style) },
-    homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
+    homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style), shopOpen: isShopOpen(designR.data),
     legalDocuments: legalDocuments.filter((d: any) => d.enabled),
   };
 }
@@ -3823,7 +3824,7 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
   set_guest_checkout_config: 'shop.settings.manage',
   set_order_policies: 'shop.settings.manage',
   set_design_settings: 'shop.settings.manage', set_home_view: 'shop.settings.manage', set_shop_logo: 'shop.settings.manage', set_start_message: 'shop.settings.manage',
-  get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
+  get_design_draft: 'shop.settings.manage', set_design_draft: 'shop.settings.manage', publish_design: 'shop.settings.manage', discard_design_draft: 'shop.settings.manage', save_setup: 'shop.settings.manage', open_shop: 'shop.settings.manage', set_shop_logo_square: 'shop.settings.manage',
   click_get_status: 'integrations.manage', click_connect: 'integrations.manage', click_disconnect: 'integrations.manage', click_start_test_payment: 'integrations.manage', click_test_progress: 'integrations.manage',
   payme_get_status: 'integrations.manage', payme_connect: 'integrations.manage', payme_disconnect: 'integrations.manage', payme_start_test_payment: 'integrations.manage', payme_test_progress: 'integrations.manage',
   uzum_get_status: 'integrations.manage', uzum_connect: 'integrations.manage', uzum_disconnect: 'integrations.manage',
@@ -5059,6 +5060,7 @@ Deno.serve(async (req: Request) => {
             colors: sanitizeDesignColors(designR.data?.colors),
           },
           homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
+          shopOpen: isShopOpen(designR.data), setup: isAdmin ? readShopSetup(designR.data) : null,
           legalDocuments: isAdmin ? legalDocuments : legalDocuments.filter((d: any) => d.enabled),
           legalConsentRequired,
           profile: selfRow?.phone ? {
@@ -5222,6 +5224,36 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         auditLater("DESIGN_PUBLISHED", "design_settings", shopId, { themeId: draft.themeId });
         return json({ ok: true, live: designSnapshot(data), designDraft: null });
+      }
+
+      // ---- Do'kon ochish ustasi: qadam va oxirida "Ochish" ----
+      case "save_setup": {
+        await requirePermission('shop.settings.manage');
+        const { data: row, error: readError } = await db.from("design_settings").select("setup").eq("shop_id", shopId).maybeSingle();
+        if (readError) throw readError;
+        const now = readShopSetup(row);
+        if (!now || now.open) return json({ ok: true, setup: now });
+        const setup = { open: false, step: Math.max(now.step, Math.min(7, Math.max(0, Math.floor(Number(payload.step) || 0)))) };
+        const { error } = await db.from("design_settings").update({ setup }).eq("shop_id", shopId);
+        if (error) throw error;
+        return json({ ok: true, setup });
+      }
+
+      case "open_shop": {
+        await requirePermission('shop.settings.manage');
+        const [settingsR, productsR, domainR] = await Promise.all([
+          db.from("shop_settings").select("name,phone,fulfillment_config").eq("shop_id", shopId).maybeSingle(),
+          db.from("products").select("id", { count: "exact", head: true }).eq("shop_id", shopId).is("deleted_at", null).eq("is_visible", true).gt("price", 0),
+          db.from("shop_domains").select("hostname").eq("shop_id", shopId).eq("status", "ACTIVE").order("is_primary", { ascending: false }).limit(1).maybeSingle(),
+        ]);
+        for (const r of [settingsR, productsR, domainR]) if (r.error) throw r.error;
+        const missing = setupMissing(settingsR.data, productsR.count || 0);
+        if (missing.length) return json({ error: "setup_incomplete", missing }, 409);
+        const setup = { open: true, step: 7, openedAt: new Date().toISOString() };
+        const { error } = await db.from("design_settings").update({ setup }).eq("shop_id", shopId);
+        if (error) throw error;
+        auditLater("SHOP_OPENED", "design_settings", shopId, {});
+        return json({ ok: true, setup, url: domainR.data?.hostname ? `https://${domainR.data.hostname}` : null, botUsername: ctx.botUsername || null });
       }
 
       case "set_shop_logo_square": {

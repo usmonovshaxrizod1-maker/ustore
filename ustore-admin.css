@@ -126,3 +126,4 @@ body.uc-admin #app-content{padding-bottom:calc(92px + env(safe-area-inset-bottom
 .uc-cut-actions button{min-height:48px;border:0;border-radius:16px;background:#eef2f7;color:#1f2937;font-size:14px;font-weight:800}
 .uc-cut-actions button.is-main{background:#2563eb;color:#fff;box-shadow:0 12px 24px rgba(37,99,235,.35)}
 .uc-cut-actions button:disabled{opacity:.6}
+@media (max-width:760px){#uc-preview-bar{top:auto;bottom:calc(96px + env(safe-area-inset-bottom))}}

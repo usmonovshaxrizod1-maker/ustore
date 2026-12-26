@@ -1707,6 +1707,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     let designSettings = { themeId: 'minimal', colors: {} };
     // Bosh sahifa ko'rinishi: jonli "Vitrina" (shop-vitrina.js) yoki oddiy.
     let shopHomeView = readStoredObject(scopedKey('homeView'), { layout: 'vitrina', feed: true, nav: 'wave' });
+    // Yangi do'kon ustadan o'tib ochilguncha mijozlarga yopiq turadi. Eski do'konlarda bu sozlama yo'q, ular ochiq.
+    let shopOpen = true, shopSetup = null;
     let shopStyle = readStoredObject(scopedKey('shopStyle'), { preset: 'general', card: 'classic', category: 'mosaic', motion: 'full' });
     let designDraft = null;
     let designPreviewMode = 'HOME'; // HOME | PRODUCT | CART
@@ -4157,7 +4159,9 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         if (logoEl) { logoEl.classList.add('hidden'); logoEl.removeAttribute('src'); }
         if (wordmarkEl) { wordmarkEl.innerHTML = renderWordmarkHtml(shopLogoWordmark.presetId, shopLogoWordmark.text, { textColor: shopLogoWordmark.textColor || '#172033', bgColor: shopLogoWordmark.backgroundColor || '#ffffff' }); wordmarkEl.style.background = shopLogoWordmark.backgroundColor || 'transparent'; wordmarkEl.classList.remove('hidden'); }
       } else {
-        if (wordmarkEl) { wordmarkEl.classList.add('hidden'); wordmarkEl.innerHTML = ''; wordmarkEl.style.background = ''; }
+        // Logo bo'lmasa tepada do'kon nomi yozuv bo'lib turadi.
+        const nameOnly = !shopLogoUrl && shopContact?.name;
+        if (wordmarkEl) { wordmarkEl.classList.toggle('hidden', !nameOnly); wordmarkEl.innerHTML = nameOnly ? `<b class="u-shopname">${shopLogoSquareUrl ? `<img src="${escapeHtml(shopLogoSquareUrl)}" alt="">` : ''}<span>${escapeHtml(shopContact.name)}</span></b>` : ''; wordmarkEl.style.background = ''; }
         if (logoEl) {
           if (shopLogoUrl) { logoEl.src = shopLogoUrl; logoEl.classList.remove('hidden'); }
           else { logoEl.classList.add('hidden'); logoEl.removeAttribute('src'); }
@@ -4431,7 +4435,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       updateHeaderChrome();
       window.UBuyer?.shell();
 
-      if (authReady && (!browserBridge || browserBridge.authenticated) && (!registeredUser || legalConsentRequired) && !isAdminMode && activePopupModal !== 'REGISTRATION') {
+      if (authReady && (!browserBridge || browserBridge.authenticated) && (!registeredUser || legalConsentRequired) && !isAdminMode && shopOpen && activePopupModal !== 'REGISTRATION') {
         activePopupModal = 'REGISTRATION';
       }
 
@@ -4473,7 +4477,10 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       }
 
       const container = document.getElementById('app-content');
-      switch (currentTab) {
+      const shopClosed = !shopOpen && !isUserAnAdmin;
+      document.body.classList.toggle('u-closed', shopClosed);
+      if (shopClosed) { activePage = null; window.UBuyer?.closed(container); }
+      else switch (currentTab) {
         case 'home': renderHome(container); break;
         case 'categories': renderCategories(container); break;
         case 'cart': renderCart(container); break;
@@ -4599,6 +4606,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         case 'FAVORITES': renderFavoritesPage(container); break;
         case 'STOREFRONT_INFO': renderStorefrontInfoPage(container); break;
         case 'RECENT': renderRecentPage(container); break;
+        case 'SETUP': if (window.USetup) window.USetup.render(container); break;
         case 'REVIEWS': if (window.UDesk) window.UDesk.renderReviews(container); break;
         case 'BILLZ': renderBillzPage(container); break;
         case 'ORDER_INFO': renderOrderInfoPage(container); break;
@@ -13766,7 +13774,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function clearAuditLogDates(){auditLogDateFrom='';auditLogDateTo='';auditLogPage=1;loadAuditLogLazy(true)}
     function goToAuditLogPage(value){auditLogPage=Math.max(1,Math.min(auditLogTotalPages,Number(value)||1));loadAuditLogLazy(true)}
     const AUDIT_ACTION_LABELS_UZ={
-      ORDER_STATUS_UPDATED:'Buyurtma holati o‘zgartirildi',ORDER_CANCELLED:'Buyurtma bekor qilindi',ORDER_INTERNAL_NOTE_UPDATED:'Buyurtma ichki izohi yangilandi',ORDER_POLICIES_UPDATED:'Buyurtma qoidalari yangilandi',ORDER_RETURN_UPDATED:'Qaytarish holati yangilandi',REVIEW_UPDATED:'Tovar izohiga javob berildi yoki yashirildi',SHIPMENT_UPDATED:'Yetkazma yangilandi',
+      ORDER_STATUS_UPDATED:'Buyurtma holati o‘zgartirildi',ORDER_CANCELLED:'Buyurtma bekor qilindi',ORDER_INTERNAL_NOTE_UPDATED:'Buyurtma ichki izohi yangilandi',ORDER_POLICIES_UPDATED:'Buyurtma qoidalari yangilandi',ORDER_RETURN_UPDATED:'Qaytarish holati yangilandi',REVIEW_UPDATED:'Tovar izohiga javob berildi yoki yashirildi',SHOP_OPENED:'Do‘kon ochildi',SHIPMENT_UPDATED:'Yetkazma yangilandi',
       PRODUCT_ADDED:'Tovar qo‘shildi',PRODUCT_CREATED:'Tovar yaratildi',PRODUCT_UPDATED:'Tovar tahrirlandi',PRODUCT_DELETED:'Tovar o‘chirildi',PRODUCT_DUPLICATED:'Tovar nusxalandi',PRODUCT_FEATURED_CHANGED:'Tovarning bosh sahifadagi holati o‘zgartirildi',PRODUCT_SORT_CHANGED:'Tovarlar tartibi o‘zgartirildi',PRODUCT_VISIBILITY_CHANGED:'Tovar ko‘rinishi o‘zgartirildi',PRODUCTS_BULK_MOVED:'Tovarlar ommaviy ko‘chirildi',PRODUCTS_BULK_TRASHED:'Tovarlar ommaviy savatga tashlandi',PRODUCTS_BULK_DISCOUNT_APPLIED:'Tovarlarga ommaviy chegirma qo‘llandi',PRODUCTS_BULK_DISCOUNT_CLEARED:'Tovarlardagi ommaviy chegirma olib tashlandi',BULK_STOCK_UPDATED:'Qoldiqlar ommaviy yangilandi',STOCK_KIRIM:'Omborga kirim qilindi',
       CATEGORY_CREATED:'Katalog yaratildi',CATEGORY_UPDATED:'Katalog tahrirlandi',CATEGORY_DELETED:'Katalog o‘chirildi',CATEGORY_MOVED:'Katalog ko‘chirildi',CATEGORIES_REORDERED:'Kataloglar tartibi o‘zgartirildi',CATEGORIES_BULK_CREATED:'Kataloglar ommaviy yaratildi',FEATURED_CATEGORIES_UPDATED:'Bosh sahifa kataloglari saqlandi',
       BANNER_CREATED:'Banner yaratildi',BANNER_UPDATED:'Banner yangilandi',BANNER_DELETED:'Banner o‘chirildi',DESIGN_SETTINGS_UPDATED:'Dizayn sozlamalari yangilandi',MARKETING_SETTINGS_UPDATED:'Marketing sozlamalari yangilandi',PROMO_CREATED:'Promo-kod yaratildi',PROMO_UPDATED:'Promo-kod yangilandi',PROMO_DELETED:'Promo-kod o‘chirildi',PROMO_DEACTIVATED:'Promo-kod faolsizlantirildi',BUNDLE_CREATED:'Aksiya yaratildi',BUNDLE_UPDATED:'Aksiya yangilandi',BUNDLE_DELETED:'Aksiya o‘chirildi',DISCOUNT_TIER_CREATED:'Chegirma bosqichi yaratildi',DISCOUNT_TIER_UPDATED:'Chegirma bosqichi yangilandi',DISCOUNT_TIER_DELETED:'Chegirma bosqichi o‘chirildi',DISCOUNT_TIER_GROUP_CREATED:'Chegirma guruhi yaratildi',DISCOUNT_TIER_GROUP_UPDATED:'Chegirma guruhi yangilandi',DISCOUNT_TIER_GROUP_DELETED:'Chegirma guruhi o‘chirildi',AUTOMATIC_GIFT_CREATED:'Avtomatik sovg‘a yaratildi',AUTOMATIC_GIFT_UPDATED:'Avtomatik sovg‘a yangilandi',AUTOMATIC_GIFT_DEACTIVATED:'Avtomatik sovg‘a to‘xtatildi',AUTOMATIC_GIFT_DELETED:'Avtomatik sovg‘a o‘chirildi',REWARD_RULE_CREATED:'Sovg‘a qoidasi yaratildi',REWARD_RULE_UPDATED:'Sovg‘a qoidasi yangilandi',REWARD_RULE_DELETED:'Sovg‘a qoidasi o‘chirildi',CUSTOMER_DISCOUNT_CREATED:'Mijozga chegirma berildi',CUSTOMER_DISCOUNT_CANCELLED:'Mijoz chegirmasi bekor qilindi',CUSTOMER_DISCOUNT_BATCH_UPDATED:'Chegirma kampaniyasi yangilandi',CUSTOMER_DISCOUNT_BATCH_CANCELLED:'Chegirma kampaniyasi bekor qilindi',
@@ -22555,6 +22563,8 @@ if (activePopupModal === 'LOGO_CROP') {
         customCategoryIconMap = new Map((Array.isArray(bootData.customCategoryIcons) ? bootData.customCategoryIcons : []).map((icon) => [String(icon.id || ''), icon]).filter(([id]) => /^[a-z][a-z0-9_]{1,63}$/.test(id)));
         fulfillmentConfig = commerce.normalizeConfig(bootData.fulfillmentConfig, TOP_LEVEL_REGION_IDS);
         designSettings = bootData.designSettings || { themeId: 'minimal', colors: {} };
+        shopOpen = bootData.shopOpen !== false;
+        shopSetup = bootData.setup || null;
         if (bootData.shopStyle) {
           shopStyle = { ...shopStyle, ...bootData.shopStyle };
           localStorage.setItem(scopedKey('shopStyle'), JSON.stringify(shopStyle));

@@ -409,3 +409,11 @@ body.u-on #page-container .fc-page-header{top:0}
 .u-lite *,.u-lite *::before,.u-lite *::after{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .u-lite :is(.h-tape div,.h-face i,.u-wait i){animation:none!important}
 @media(prefers-reduced-motion:reduce){:is(.u-page,#u-top,#u-nav,#u-product,#u-sheet,#u-find) *,#u-product,#u-sheet>section{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* Logosiz do'kon nomi va hali ochilmagan do'kon */
+.u-shopname{display:inline-flex;align-items:center;gap:9px;max-width:min(46vw,300px);color:inherit;font:800 18px/1.15 var(--ff,inherit)}.u-shopname img{flex:none;width:32px;height:32px;border-radius:9px;object-fit:contain}.u-shopname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.u-closed :is(#u-nav,#u-top,.ustore-bottom-nav,.u-find,body>header){display:none!important}
+.u-soon{display:grid;align-content:center;justify-items:center;gap:10px;min-height:92vh;min-height:92svh;padding:24px;text-align:center}
+.u-soon img{width:112px;height:112px;border-radius:28px;object-fit:contain}.u-soon h1{margin:8px 0 0;font:800 clamp(30px,8vw,48px)/1.1 var(--fh,var(--ff,inherit));overflow-wrap:anywhere;text-wrap:balance}
+.u-soon p{margin:0 0 16px;font-size:18px;opacity:.75}.u-soon div{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+.u-soon a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:1.5px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:99px;color:inherit;font-weight:700;text-decoration:none}

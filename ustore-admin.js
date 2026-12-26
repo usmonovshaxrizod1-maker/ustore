@@ -104,7 +104,7 @@ window.UAdmin = (() => {
         <div><small>${hello}</small><h2>${esc(shopDisplayName())}</h2></div>
         <button type="button" data-admin-nav="view"><i data-lucide="eye"></i>${say('Do‘konni ko‘rish', 'Открыть магазин')}</button>
       </section>
-      ${draftBarHtml()}
+      ${window.USetup?.cardHtml() || draftBarHtml()}
       <div id="fc-admin-command-center-root" class="uc-dash-inline"></div>
     </div>`;
     renderAdminCommandCenterOverlay();
@@ -199,21 +199,27 @@ window.UAdmin = (() => {
     isAdminMode = true;
     applyDesignColors(designSettings.colors, designSettings.themeId);
     switchTab('home');
+    if (fromSetup) { fromSetup = false; openPage('SETUP'); }
   }
+  // Do'kon ochish ustasidan mijoz ko'rinishiga o'tish: "Panelga qaytish" yana ustaga olib keladi.
+  let fromSetup = false;
+  function peek() { fromSetup = true; if (draft) return startPreview(); isAdminMode = false; activePage = null; switchTab('home'); }
 
-  async function publish() {
+  async function publish(strict = false) {
     try {
-      showActionToast(say('Do‘konga yuborilmoqda…', 'Публикуем…'), 'saving');
+      if (strict !== true) showActionToast(say('Do‘konga yuborilmoqda…', 'Публикуем…'), 'saving');
       const result = await callApi('publish_design', {});
       const wasPreview = !!preview;
       preview = null;
       draft = null;
       applyLive(result?.live);
+      if (strict === true) return;
       render();
       showActionToast(say('Do‘konga yuborildi — mijozlar yangi ko‘rinishni ko‘radi', 'Опубликовано — клиенты видят новый дизайн'), 'success', 2200);
       if (!wasPreview) window.UPremium?.shatter(doc.querySelector('.uc-hero,.fc-design-page-v2')?.getBoundingClientRect());
     } catch (e) {
       console.error(e);
+      if (strict === true) throw e;
       showActionToast(say('Yuborilmadi', 'Не опубликовано'), 'error', 1800);
     }
   }
@@ -279,6 +285,20 @@ window.UAdmin = (() => {
     return new File([usable], usable.type === 'image/webp' ? 'logo.webp' : 'logo.png', { type: usable.type });
   }
 
+  // Bitta rasm yetadi: kvadrati menyu va ochilish oynasiga, keng rasm bo'lsa tepadagi yozuv o'rniga ham qo'yiladi.
+  async function setLogo(file) {
+    const upload = (f) => uploadImageSnapshot({ file: f, preparing: Promise.resolve(f), url: null }, null, true);
+    try {
+      showActionToast(say('Logo yuklanmoqda…', 'Загружаем логотип…'), 'saving');
+      validatePickedImageFile(file);
+      const size = await createImageBitmap(file), square = await upload(await squareFile(file));
+      await callApi('set_shop_logo_square', { logoUrl: square }); shopLogoSquareUrl = square;
+      const wide = size.width / size.height >= 1.8 ? await upload(await captureAndPrepareImageV2(file, 400 * 1024, 900, 0.85)) : null;
+      if (wide || shopLogoUrl) { await callApi('set_shop_logo', { logoUrl: wide }); shopLogoUrl = wide; shopLogoType = 'IMAGE'; }
+      navSignature = ''; updateHeaderChrome(); showActionToast(say('Logo saqlandi', 'Логотип сохранён'), 'success', 1400);
+    } catch (e) { console.error(e); showActionToast(say('Logo saqlanmadi. JPG yoki PNG tanlang', 'Логотип не сохранён. Выберите JPG или PNG'), 'error', 2200); }
+  }
+
   async function saveSquareLogo(input) {
     const file = input.files?.[0];
     if (!file) return;
@@ -339,6 +359,7 @@ window.UAdmin = (() => {
   }
 
   function sync() {
+    if (window.USetup?.auto()) return; // yangi do'kon: usta o'zi ochiladi
     doc.body.classList.toggle('uc-admin', isOn());
     if (isOn() && preview) restoreLive(); // boshqa yo'l bilan qaytilgan bo'lsa ham jonli qiymat tiklanadi
     applyStyle();
@@ -366,8 +387,8 @@ window.UAdmin = (() => {
     if (action === 'preview') startPreview();
     else if (action === 'publish') void publish();
     else if (action === 'discard') void discard();
-    else if (action === 'back') { if (preview) backToPanel(); else toggleAdminRole(); }
+    else if (action === 'back') { if (preview || fromSetup) backToPanel(); else toggleAdminRole(); }
   });
 
-  return { isOn, sync, renderHome, renderMore, saveDraft, designState, draftBarHtml, squareLogoHtml, hasDraft: () => !!draft, previewing: () => !!preview };
+  return { peek, publish, setLogo, isOn, sync, renderHome, renderMore, saveDraft, designState, draftBarHtml, squareLogoHtml, hasDraft: () => !!draft, previewing: () => !!preview };
 })();
