@@ -192,3 +192,4 @@ http.createServer(async (req, res) => {
     return send(200, fs.readFileSync(target), TYPES[path.extname(target).slice(1)] || 'application/octet-stream');
   } catch (e) { send(500, JSON.stringify({ error: e.message })); }
 }).listen(port, () => console.log(`http://localhost:${port}/?role=admin`));
+if (!process.env.USTORE_NO_PLATFORM) (await import('./mock-platform.mjs')).startPlatform({ root, port: port + 1, types: TYPES });

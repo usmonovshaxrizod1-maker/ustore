@@ -1,6 +1,6 @@
 // Behaviour of the landing page in a real browser: the live shop preview and pointer motion.
 // Everything registered here is removed again by the returned function.
-import { SHOP_KINDS, findShopKind, shopSlug } from './shop-kinds.js?v=20261224b';
+import { SHOP_KINDS, findShopKind, shopSlug } from './shop-kinds.js?v=20261227a';
 
 const HERO_KINDS = Object.freeze(['kiyim', 'kosmetika', 'sport', 'elektronika', 'gullar', 'oziq']);
 const money = (n) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} so‘m`;
@@ -15,6 +15,7 @@ export function startLandingEffects(root, draft) {
 
   startPreview({ doc, root, part, draft, calm, on, cleanups });
   startReveal({ root, calm, cleanups });
+  startRest({ root, calm, cleanups });
 
   if (!calm && finePointer) {
     // A soft light that trails the pointer across the whole page.
@@ -88,6 +89,19 @@ export function startLandingEffects(root, draft) {
   }
 
   return () => cleanups.forEach((fn) => fn());
+}
+
+// Endless motion only where it can be seen: sections outside the screen are paused.
+function startRest({ root, calm, cleanups }) {
+  if (calm || typeof globalThis.IntersectionObserver !== 'function') return;
+  const watch = new globalThis.IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      entry.target.classList.toggle('lv-off', !entry.isIntersecting);
+      if (entry.target.classList.contains('lv-hero')) root.classList.toggle('lv-past', !entry.isIntersecting);
+    }
+  });
+  root.querySelectorAll('section,.lv-hero,.lv-strip').forEach((el) => watch.observe(el));
+  cleanups.push(() => watch.disconnect());
 }
 
 // Sections fade up as they are reached. Without IntersectionObserver everything is simply visible.

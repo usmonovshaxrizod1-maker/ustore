@@ -115,6 +115,17 @@
 .pl .ps-card .uw-auth .uw-auth-profile-menu.has-google .uw-auth-profile-menu__row[data-auth-tab="password"]{background:transparent;border-color:transparent;box-shadow:none}
 
 /* ---- keeping it smooth and readable ---- */
+/* Real blur costs a redraw for every frame the background moves, so only the menu and the form keep it.
+   The other panels lie on a soft background: a milkier fill looks the same there. */
+.lv .lv-badge,.lv .lv-toast,.lv .lv-card,.lv .lv-steps li,.lv .plan,.lv .plan.pop,.lv .lv-tog,.lv details,.lv .lv-final-box,.lv .lv-foot{-webkit-backdrop-filter:none;backdrop-filter:none}
+.lv .lv-badge,.lv .lv-card,.lv .lv-steps li,.lv .plan:not(.pop),.lv .lv-tog,.lv details,.lv .lv-final-box,.lv .lv-foot{background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.34) 42%,transparent 56%),linear-gradient(135deg,rgba(255,255,255,.62),rgba(255,255,255,.34) 55%,rgba(255,255,255,.5))}
+.lv .lv-toast{background:rgba(255,255,255,.92)}
+/* One pass on arrival instead of an endless repaint. */
+.lv .lv-hero h1 em{animation-iteration-count:1}
+.lv .lv-badge i{animation-iteration-count:4}
+.lv .lv-phone .lv-shop-banner::after{animation:none}
+/* Set by the page: whatever is off the screen stands still, and so does the background once the first screen is gone. */
+.lv .lv-off,.lv .lv-off *,.lv .lv-off::after,.lv .lv-off *::after,.lv .lv-off *::before,.lv.lv-past::before,.lv.lv-past::after{animation-play-state:paused!important}
 @media(max-width:620px){.lv,.pl.ps-login{--frost:blur(9px) saturate(1.6)}}
 /* Added by the page itself when a device draws too slowly. */
 .lv.lv-lite{--panel:rgba(255,255,255,.86);--frost:none}

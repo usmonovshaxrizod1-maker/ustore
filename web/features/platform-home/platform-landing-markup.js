@@ -1,6 +1,6 @@
 // Static, developer-authored markup for the platform landing (no user data, no inline style attributes).
 // The shop preview, category chips and tariffs are filled in by platform-home.js.
-import { SHOP_KINDS } from './shop-kinds.js?v=20261224b';
+import { SHOP_KINDS } from './shop-kinds.js?v=20261227a';
 
 const ARROW = '<svg class="arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const svg = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
