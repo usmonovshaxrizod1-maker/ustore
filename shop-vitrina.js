@@ -115,13 +115,11 @@ const ShopVitrina = (() => {
     const p = item.product;
     const d = info(p);
     const category = categories.find(c => c.id === p.categoryId);
-    return `<article class="sv-slide${on}" data-sv="open" data-sv-item data-id="${escapeHtml(p.id)}" style="${hue(i)}">
+    return `<article class="sv-slide is-product${on}" data-sv="open" data-sv-item data-id="${escapeHtml(p.id)}">
       <span class="sv-bg"></span>
-      <span class="sv-water" aria-hidden="true">${escapeHtml(category ? categoryName(category) : productName(p))}</span>
       <span class="sv-float">${picture(d.img)}</span>
       ${d.off ? `<em class="sv-off">-${d.off}%</em>` : ''}
-      <span class="sv-copy"><b>${escapeHtml(productName(p))}</b><span>${money(d.price)}</span></span>
-      <button type="button" class="sv-cta" data-sv="add" data-id="${escapeHtml(p.id)}">${d.variants ? tr('Tanlash', 'Выбрать') : tr('Savatga +', 'В корзину +')}</button>
+      <span class="sv-copy">${category ? `<small>${escapeHtml(categoryName(category))}</small>` : ''}<b>${escapeHtml(productName(p))}</b><span>${money(d.price)}${d.off ? ` <s>${money(d.oldPrice)}</s>` : ''}</span><button type="button" class="sv-cta" data-sv="add" data-id="${escapeHtml(p.id)}">${d.variants ? tr('Tanlash', 'Выбрать') : tr('Savatga +', 'В корзину +')}</button></span>
     </article>`;
   }
 
@@ -161,9 +159,9 @@ const ShopVitrina = (() => {
     const top = categories.filter(c => !c.parentId).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0));
     if (!top.length) return '';
     const cut = top.length > 4 ? 3 : top.length;
-    const tile = (label, icon, attrs, i, extra = '') => `<button type="button" class="sv-cat ${extra}" ${attrs} style="${hue(i)}"><span class="sv-cat-name">${escapeHtml(label)}</span>${icon}</button>`;
+    const tile = (label, icon, attrs, i, extra = '', note = '') => `<button type="button" class="sv-cat ${extra}" ${attrs} style="${hue(i)}"><span class="sv-cat-name">${escapeHtml(label)}</span>${note ? `<small>${escapeHtml(note)}</small>` : ''}${icon}</button>`;
     const lucideIcon = name => `<span class="sv-cat-icon"><i data-lucide="${name}"></i></span>`;
-    const tiles = [tile(tr('Hamma tovarlar', 'Все товары'), lucideIcon('shopping-bag'), 'data-sv="catalog"', 0, 'is-all')];
+    const tiles = [tile(tr('Hamma tovarlar', 'Все товары'), lucideIcon('arrow-right'), 'data-sv="catalog"', 0, 'is-all', `${shownProducts().length} ${tr('ta mahsulot', 'товаров')}`)];
     top.slice(0, cut).forEach((c, i) => tiles.push(tile(
       categoryName(c),
       `<span class="sv-cat-icon${c.iconType === 'image' ? ' is-image' : ''}">${categoryIconMarkup(c)}</span>`,
@@ -182,7 +180,8 @@ const ShopVitrina = (() => {
     if (!list.length) return '';
     // Aksiya va kataloglar bitta ustunda — keng ekranda sahnaning yonida turadi.
     const side = `${dealHtml()}${mosaicHtml()}`;
-    return [switchHtml(list), storiesHtml(list), stageHtml(list), side ? `<div class="sv-side fc-home-default-block">${side}</div>` : ''].join('');
+    const head = `${switchHtml(list)}${storiesHtml(list)}`;
+    return [head ? `<div class="sv-top fc-home-default-block">${head}</div>` : '', stageHtml(list), side ? `<div class="sv-side fc-home-default-block">${side}</div>` : ''].join('');
   }
 
   function shelfTitleHtml() {
