@@ -26,5 +26,21 @@ window.UPlain = (() => {
   }
   const load = async (src) => { const blob = typeof src === 'string' ? await fetch(src).then((r) => { if (!r.ok) throw new Error('photo_unavailable'); return r.blob(); }) : src; return createImageBitmap(blob); };
   async function file(src, max = 1400) { const c = cut(await load(src), max); if (!c) return null; const b = await new Promise((r) => c.toBlob(r, 'image/webp', 0.9)); return new File([b], b.type === 'image/webp' ? 'cutout.webp' : 'cutout.png', { type: b.type }); }
-  return { cut, file, load };
+  /* Vitrina: ko'ringan rasm fonsiz nusxasiga almashadi. Ish bo'sh paytda bittadan bajariladi, natija shu ochilishda qayta ishlatiladi. */
+  const done = new Map(), queue = []; let busy = false, eye = null;
+  const rest = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 700 }) : setTimeout(fn, 60));
+  function put(img, url) { if (img.isConnected && img.dataset.cutFrom && url) { img.src = url; img.classList.add('is-cut'); } delete img.dataset.cutFrom; }
+  async function work() {
+    if (busy) return; busy = true;
+    while (queue.length) { const img = queue.shift(), src = img.dataset.cutFrom; if (!src || !img.isConnected) continue;
+      if (!done.has(src)) { let url = ''; try { const bmp = await load(src); await new Promise(rest); const c = cut(bmp, Math.min(620, Math.round((img.clientWidth || 260) * Math.min(2, devicePixelRatio || 1)))), b = c && await new Promise((r) => c.toBlob(r, 'image/webp', 0.9)); bmp.close?.(); if (b) url = URL.createObjectURL(b); } catch (_) { /* rasm o'z holida qoladi */ } done.set(src, url); }
+      put(img, done.get(src)); }
+    busy = false;
+  }
+  const got = (src) => done.get(src);
+  function dress(root) {
+    if (!('IntersectionObserver' in window)) return; eye ||= new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { eye.unobserve(e.target); queue.push(e.target); } if (queue.length) void work(); }, { rootMargin: '160px' });
+    root.querySelectorAll('img[data-cut-from]').forEach((i) => eye.observe(i));
+  }
+  return { cut, file, load, got, dress };
 })();

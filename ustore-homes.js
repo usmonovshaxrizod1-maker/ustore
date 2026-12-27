@@ -11,7 +11,7 @@ window.UHomes = (() => {
 
   /* ================= Umumiy bo'laklar ================= */
 
-  const info = (p) => B().info(p), pic = (src, size, eager) => B().pic(src, size, eager), ico = (n) => B().ico(n);
+  const info = (p) => B().info(p), pic = (src, size, eager) => { const c = src && window.UPlain ? window.UPlain.got(src) : ''; return c ? B().pic(c, size, eager).replace('<img ', '<img class="is-cut" ') : c === undefined ? B().pic(src, size, eager).replace('<img ', `<img data-cut-from="${esc(src)}" `) : B().pic(src, size, eager); }, ico = (n) => B().ico(n);
   const cta = (p, wide = true) => `<div class="u-buy${wide ? ' is-wide' : ''}" data-buy="${esc(p.id)}">${B().buyHtml(p, wide)}</div>`;
   const catName = (p) => { const c = categories.find((x) => x.id === p.categoryId); return c ? categoryName(c) : ''; };
   const open = (p) => `data-u="open" data-id="${esc(p.id)}"`;
@@ -337,6 +337,7 @@ window.UHomes = (() => {
     on(doc, 'pointermove', move, { passive: true }); on(doc, 'pointerdown', move, { passive: true });
   }
   function mount(id, root) {
+    window.UPlain?.dress(root);
     $$('.u-slides', root).forEach(runSlides); $$('[data-spin]', root).forEach(runSpin); growFeed(root);
     if ($('.h-face', root) && !UUI.lite) runEyes(root);
     const clocks = $$('.h-clock', root); if (clocks.length) every(1000, () => { let end = false; for (const el of clocks) { const c = cells(el.dataset.end); $$('b', el).forEach((b, i) => { if (b.textContent !== String(c[i][0])) b.textContent = c[i][0]; }); if (c.every((v) => !Number(v[0]))) end = true; } if (end) { root.dataset.sig = ''; render(); } });
@@ -344,7 +345,7 @@ window.UHomes = (() => {
     const range = $('input[name="h-purse"]', root); if (range) { let t; range.addEventListener('input', () => { purse.v = Number(range.value); range.style.setProperty('--f', `${((range.value - range.min) / (range.max - range.min) * 100).toFixed(1)}%`); $('.h-purse-v', root).textContent = B().spaced(purse.v); clearTimeout(t); t = setTimeout(() => { const r = purseList(B().data()); $('.h-purse-n', root).textContent = r.n; const box = $('.h-purse-r', root); box.innerHTML = rail(r.list); B().syncBuys(box); }, 110); }); }
   }
   const tabOn = (b) => { const row = b.parentElement; [...row.children].forEach((x) => { x.classList.toggle('is-on', x === b); if (x.getAttribute('role') === 'tab') x.setAttribute('aria-selected', x === b); }); row.scrollTo({ left: b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); };
-  function repair() { const box = $('.h-pair'); if (box) box.innerHTML = pairHtml(B().data()); }
+  function repair() { const box = $('.h-pair'); if (box) { box.innerHTML = pairHtml(B().data()); window.UPlain?.dress(box); } }
   function act2(b) {
     const h = b.dataset.h, i = Number(b.dataset.i), v = b.dataset.v;
     if (h === 'slide') slideTo(b.closest('.u-slides'), i); else if (h === 'step') { const box = b.closest('.u-slides'); slideTo(box, Number(box.dataset.at || 0) + i); }
@@ -362,7 +363,7 @@ window.UHomes = (() => {
     else if (h === 'ask' || h === 'ask-back') {
       if (h === 'ask-back') { if (v === 'cat') Object.assign(ask, { cat: null, sub: null, range: null }); else if (v === 'sub') Object.assign(ask, { sub: null, range: null }); else ask.range = null; }
       else if (!ask.cat) ask.cat = v; else if (ask.sub === null && B().cats(ask.cat).length > 1) ask.sub = v; else ask.range = Number(v);
-      const box = $('.h-ask'); box.innerHTML = askHtml(B().data()); B().syncBuys(box); if (ask.cat) box.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const box = $('.h-ask'); box.innerHTML = askHtml(B().data()); window.UPlain?.dress(box); B().syncBuys(box); if (ask.cat) box.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
   return { html, mount, stop, facts, banner: bannerHtml, act: act2 };

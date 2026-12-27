@@ -115,6 +115,7 @@ body.uc-admin #app-content{padding-bottom:calc(92px + env(safe-area-inset-bottom
 @keyframes uc-pill-in{from{opacity:0;translate:0 24px}}
 .uc-cut{position:fixed;inset:0;z-index:140;display:grid;place-items:center;padding:18px;background:rgba(15,23,42,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
 .uc-cut section{width:min(420px,100%);padding:14px;border-radius:28px;background:#fff;box-shadow:0 30px 70px rgba(0,0,0,.4)}
+.uc-cut-tip{margin:0 0 10px;color:#475069;font-size:14px;line-height:1.4}
 .uc-cut-view{position:relative;display:grid;place-items:center;aspect-ratio:1;overflow:hidden;border-radius:20px;background:#f4f6fa}
 .uc-cut-view.is-cut{background:repeating-conic-gradient(#e2e8f0 0 25%,#fff 0 50%) 0 0/22px 22px}
 .uc-cut-view img{max-width:100%;max-height:100%;object-fit:contain}

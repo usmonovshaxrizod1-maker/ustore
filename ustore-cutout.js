@@ -140,7 +140,7 @@
     let result = null;
     let cutUrl = '';
     box.innerHTML = `<section role="dialog" aria-label="${say('Fonni kesish', 'Убрать фон')}">
-      <div class="uc-cut-view"><img src="${original}" alt=""><span class="uc-cut-wait" hidden><i></i><b>${say('Fon kesilmoqda…', 'Убираем фон…')}</b></span></div>
+      <p class="uc-cut-tip">${say('Avval fonini kesib oling: tovar bannerda va “Birga oling”da toza chiqadi. Xohlasangiz, shundayligicha qoldiring.', 'Сначала уберите фон: товар аккуратно смотрится на баннере и в «Берите вместе». Можно оставить и как есть.')}</p><div class="uc-cut-view"><img src="${original}" alt=""><span class="uc-cut-wait" hidden><i></i><b>${say('Fon kesilmoqda…', 'Убираем фон…')}</b></span></div>
       <p class="uc-cut-note" hidden></p>
       <div class="uc-cut-actions"><button type="button" data-cut="close">${say('Asl holida', 'Как есть')}</button><button type="button" data-cut="run" class="is-main">${SCISSORS}${say('Fonni kesish', 'Убрать фон')}</button></div>
     </section>`;
