@@ -166,28 +166,65 @@ window.UHomes = (() => {
     return `<section class="h-fast"><button type="button" class="h-fast-find" data-u="find">${ico('search')}<span>${say('Nima kerak?', 'Что нужно?')}</span></button>${d.banners.length ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : ''}<div class="c-row is-quick" role="tablist">${own.map(([id, name, img, n], i) => `<button type="button" role="tab" aria-selected="${id === quick}" class="c-quick h-box tn${i % 4 + 1}${id === quick ? ' is-on' : ''}" ${act('quick', `data-v="${esc(id)}"`)}><b>${esc(name)}</b><small>${n}</small>${shot(img, 120, i < 4)}</button>`).join('')}</div></section><div class="h-dense">${feed(`tezkor-${quick}`, d, [], { title: '', list: quickList(d) })}</div>`;
   }
 
-  /* 5. Yordamchi: jonli yuz, kunning vaqtiga qarab salom, pufakchalar. */
-  const ask = { step: 0, cat: null, sub: null, range: null };
-  function ranges(list) { const s = list.map((p) => B().info(p).price).filter(Boolean).sort((a, b) => a - b); if (s.length < 4) return []; const nice = (v) => { const k = 10 ** Math.max(3, String(Math.round(v)).length - 2); return Math.round(v / k) * k; }; const a = nice(s[Math.floor(s.length / 3)]), b = nice(s[Math.floor(s.length * 2 / 3)]); return a === b ? [] : [[0, a, say(`${B().spaced(a)} gacha`, `до ${B().spaced(a)}`)], [a, b, `${B().spaced(a)} – ${B().spaced(b)}`], [b, Infinity, say(`${B().spaced(b)} dan`, `от ${B().spaced(b)}`)], [0, Infinity, say('Farqi yo‘q', 'Не важно')]]; }
-  const asked = () => { const ids = ask.sub || ask.cat ? B().subtree(ask.sub || ask.cat) : null; return B().data().ready.filter((p) => !ids || ids.has(String(p.categoryId))); };
-  const hello = () => { const h = new Date().getHours(); return h < 5 ? say('Tun xayrli bo‘lsin!', 'Доброй ночи!') : h < 11 ? say('Xayrli tong!', 'Доброе утро!') : h < 18 ? say('Assalomu alaykum!', 'Добрый день!') : say('Xayrli kech!', 'Добрый вечер!'); };
-  function askHtml(d) {
-    const bubble = (t) => `<div class="h-say"><p>${t}</p></div>`, mine = (t, s) => `<button type="button" class="h-mine" ${act('ask-back', `data-v="${s}"`)}>${esc(t)}${ico('x')}</button>`;
-    const pick = (list, big) => { const most = Math.max(1, ...list.map((x) => x[3] || 0)); return `<div class="h-bubs${big ? ' is-big' : ''}">${list.map(([v, l, img, n], i) => `<button type="button" class="tn${i % 4 + 1}" style="--s:${big ? (0.82 + 0.36 * Math.sqrt((n || 0) / most)).toFixed(2) : 1};--d:${(i % 5) * -0.9}s" ${act('ask', `data-v="${esc(v)}"`)}>${img !== undefined ? shot(img, 110) : ''}<b>${esc(l)}</b></button>`).join('')}</div>`; };
-    const name = (id) => categoryName(categories.find((c) => String(c.id) === String(id)));
-    const steps = [ask.cat, ask.cat && (ask.sub !== null || B().cats(ask.cat).length < 2), ask.range !== null], bot = `<header class="h-bot"><span class="h-face" aria-hidden="true"><i></i><i></i><u></u></span><div><h1>${hello()}</h1><p>${say('Uch savol, uchta mos tovar.', 'Три вопроса, три товара.')}</p><span class="h-steps" aria-hidden="true">${steps.map((s) => `<i class="${s ? 'is-on' : ''}"></i>`).join('')}</span></div></header>`;
-    let out = bot;
-    if (!ask.cat) return `${out}${bubble(say('Nima kerak?', 'Что подобрать?'))}${pick(d.cats.slice(0, 9).map((c) => [c.id, c.name, c.img, c.count]), true)}`;
-    out += mine(name(ask.cat), 'cat'); const subs = B().cats(ask.cat).slice();
-    if (subs.length > 1 && ask.sub === null) return `${out}${bubble(say('Qaysi turi?', 'Какой вид?'))}${pick([...subs.slice(0, 8).map((c) => [c.id, c.name, c.img, c.count]), ['', say('Farqi yo‘q', 'Не важно')]])}`;
-    if (ask.sub) out += mine(name(ask.sub), 'sub');
-    const list = asked(), r = ranges(list);
-    if (r.length && ask.range === null) return `${out}${bubble(say('Qancha atrofida bo‘lsin?', 'На какую сумму?'))}${pick(r.map((x, i) => [i, x[2]]))}`;
-    if (r.length) out += mine(r[ask.range][2], 'range');
-    const [lo, hi] = r.length ? r[ask.range] : [0, Infinity], hit = list.filter((p) => { const v = info(p).price; return v >= lo && v <= hi; }).sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || (b.soldCount || 0) - (a.soldCount || 0) || (info(b).img ? 1 : 0) - (info(a).img ? 1 : 0));
-    return `${out}${bubble(hit.length ? say(`Mana, eng mosi ${Math.min(3, hit.length)} ta:`, `Вот лучшие варианты: ${Math.min(3, hit.length)}`) : say('Bu narxda yo‘q ekan. Boshqasini tanlang.', 'За эту цену нет. Выберите другую.'))}${hit.length ? `<div class="h-found">${hit.slice(0, 3).map((p, i) => B().card(p, { n: i + 1 })).join('')}</div>` : ''}<div class="u-two"><button type="button" class="u-btn" ${act('ask-back', 'data-v="cat"')}>${say('Qaytadan', 'Заново')}</button>${hit.length > 3 ? `<button type="button" class="u-btn is-main" ${goCat({ id: ask.sub || ask.cat })}>${say(`Hammasi: ${hit.length}`, `Все: ${hit.length}`)}</button>` : ''}</div>`;
+  /* 5. Yordamchi: savolga javob beriladi yoki erkin yoziladi, mos tovarlar yonida darrov o'zgaradi. Matnlari va tayyor so'rovlari adminda. */
+  let cfg = {}; const ask = { path: [], range: null, text: '', tip: null }, two = (uz, ru) => String((uiLang === 'ru' ? ru || uz : uz || ru) || '').trim();
+  const clearAsk = () => Object.assign(ask, { path: [], range: null, text: '', tip: null });
+  function ranges(list) {
+    const s = list.map((p) => info(p).price).filter(Boolean).sort((a, b) => a - b); if (s.length < 4) return [];
+    const nice = (v) => { const k = 10 ** Math.max(3, String(Math.round(v)).length - 2); return Math.round(v / k) * k; }, a = nice(s[Math.floor(s.length / 3)]), b = nice(s[Math.floor(s.length * 2 / 3)]); if (a === b) return [];
+    return [[0, a, say(`${B().spaced(a)} gacha`, `до ${B().spaced(a)}`)], [a, b, `${B().spaced(a)} – ${B().spaced(b)}`], [b, 0, say(`${B().spaced(b)} dan`, `от ${B().spaced(b)}`)], [0, 0, say('Farqi yo‘q', 'Не важно')]];
   }
-  function yordamchi(d) { const best = d.best(12); return `<section class="h-ask">${askHtml(d)}</section>${sec(say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}${saleRail(d)}${feed('yordamchi', d, best)}`; }
+  const between = (list, lo, hi) => list.filter((p) => { const v = info(p).price; return v >= (lo || 0) && (!hi || v <= hi); });
+  const best3 = (list, low) => list.slice().sort((a, b) => (low ? info(a).price - info(b).price : 0) || (info(b).img ? 1 : 0) - (info(a).img ? 1 : 0) || (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || (b.soldCount || 0) - (a.soldCount || 0));
+  /* "qora krossovka 400 ming gacha": narxi ajratiladi, qolgan so'zlar tovar va katalog nomidan qidiriladi. */
+  function wish(q) {
+    let t = ` ${String(q).toLowerCase().replace(/[‘’ʻʼ'`]/g, '')} `, lo = 0, hi = 0, low = false;
+    const N = '(\\d+(?: \\d{3})*(?:[.,]\\d+)?)', U = '(?:\\s*(ming|минг|тыс[а-я]*|k|к|mln|млн|million|миллион[а-я]*)(?![a-zа-я]))?', S = '(?:\\s*(?:som|сум|сўм))?';
+    const val = (n, u, near) => { const v = Number(n.replace(/ /g, '').replace(',', '.')); return /^(mln|млн|mil|мил)/.test(u || '') ? v * 1e6 : u ? v * 1e3 : v >= 1000 ? v : near ? v * 1000 : 0; };
+    const take = (re, fn) => { const m = t.match(new RegExp(re)); if (!m) return false; const ok = fn(m); if (ok) t = t.replace(m[0], ' '); return ok; };
+    take(`${N}${U}${S}\\s*(?:-|–|dan|дан|до)\\s*${N}${U}${S}\\s*(gacha|гача)?`, (m) => { const u = m[2] || m[4], b = val(m[3], u, m[5]), a = val(m[1], u, m[5]); if (!a || !b || b <= a) return false; lo = a; hi = b; return true; })
+      || take(`${N}${U}${S}\\s*(?:gacha|гача)`, (m) => (hi = val(m[1], m[2], true)) > 0) || take(`(?:до|дешевле|не дороже)\\s*${N}${U}${S}`, (m) => (hi = val(m[1], m[2], true)) > 0)
+      || take(`${N}${U}${S}\\s*(?:dan|дан)(?![a-zа-я])`, (m) => (lo = val(m[1], m[2], true)) > 0) || take(`(?:от|дороже)\\s*${N}${U}${S}`, (m) => (lo = val(m[1], m[2], true)) > 0)
+      || take(`${N}\\s*(ming|минг|тыс[а-я]*|mln|млн|som|сум)(?![a-zа-я])`, (m) => { const v = val(m[1], /som|сум/.test(m[2]) ? '' : m[2], false); if (!v) return false; lo = Math.round(v * 0.7); hi = Math.round(v * 1.25); return true; });
+    t = t.replace(/\s(arzon\S*|дешев\S*|недорог\S*)/g, () => { low = true; return ' '; });
+    const skip = /^(menga|menda|kerak|kere|uchun|bor|bormi|bormikan|qidiryapman|xohlayman|olmoqchiman|bolsin|yaxshi|zor|narxi|narx|som|va|ham|bir|biror|мне|нужен|нужна|нужно|нужны|хочу|для|есть|ли|и|на|в|с|сум|цена|хороший|хорошая|хорошие|купить)$/, words = t.split(/[^a-zа-яёўқғҳ0-9%]+/i).filter((w) => w.length > 1 && !skip.test(w)), hits = new Map();
+    const of = (w) => { const out = new Set(B().find(w, 9999)); for (const c of categories) if (`${c.name || ''} ${c.nameRu || ''}`.toLowerCase().replace(/[‘’ʻʼ'`]/g, '').includes(w)) { const ids = B().subtree(c.id); B().data().ready.forEach((p) => { if (ids.has(String(p.categoryId))) out.add(p); }); } return out; };
+    for (const w of words) { let l = of(w); const root = w.replace(/(larni|larga|lari|lar|ning|ni|ga|dan|da|cha|lik)$/, ''); if (!l.size && root.length > 2 && root !== w) l = of(root); l.forEach((p) => hits.set(p, (hits.get(p) || 0) + 1)); }
+    const top = Math.max(0, ...hits.values()), ready = new Set(B().data().ready), list = words.length ? [...hits].filter((x) => x[1] === top && ready.has(x[0])).map((x) => x[0]) : lo || hi || low ? [...ready] : [];
+    return { list: between(list, lo, hi), lo, hi, low };
+  }
+  const autoTips = (d) => [d.sale.length > 2 && { k: 'sale', t: say('Chegirmadagilar', 'Со скидкой') }, d.fresh.length > 2 && { k: 'fresh', t: say('Yangi kelganlar', 'Новинки') }, d.top.filter((p) => p.soldCount).length > 2 && { k: 'top', t: say('Eng ko‘p olinadi', 'Берут чаще') }].filter(Boolean);
+  const tips = (d) => { const own = (cfg.tips || []).map((x) => ({ t: two(x.t, x.r), c: x.c || '', max: Number(x.max) || 0 })).filter((x) => x.t && (!x.c || categories.some((c) => String(c.id) === String(x.c)))); return own.length ? own : autoTips(d); };
+  // Hozirgi javoblarga mos tovarlar.
+  function matched(d) {
+    if (ask.text) return wish(ask.text);
+    if (ask.tip) { const x = ask.tip, ids = x.c ? B().subtree(x.c) : null; return { list: x.k ? (x.k === 'top' ? d.top.filter((p) => p.soldCount) : d[x.k]).filter((p) => p.stock > 0) : between(d.ready.filter((p) => !ids || ids.has(String(p.categoryId))), 0, x.max), lo: 0, hi: x.max || 0 }; }
+    const at = ask.path.filter(Boolean).pop(), ids = at ? B().subtree(at) : null, list = d.ready.filter((p) => !ids || ids.has(String(p.categoryId))), r = ask.range === null ? null : ranges(list)[ask.range];
+    return { list: r ? between(list, r[0], r[1]) : list, lo: r?.[0] || 0, hi: r?.[1] || 0, base: list };
+  }
+  function askHtml(d) {
+    const real = ask.path.filter(Boolean), last = real[real.length - 1], m = matched(d), n = Number(cfg.n) === 6 ? 6 : 3, name = (id) => categoryName(categories.find((c) => String(c.id) === String(id)));
+    const only = new Set((cfg.cats || []).map(String)), tops = only.size ? d.cats.filter((c) => only.has(String(c.id))) : d.cats, closedSub = ask.path[ask.path.length - 1] === '';
+    const chip = (t, v) => `<button type="button" class="y-chip" ${act('ask-back', `data-v="${v}"`)} aria-label="${esc(t)}: ${say('olib tashlash', 'убрать')}">${esc(t)}${ico('x')}</button>`, r = ask.range === null || !m.base ? null : ranges(m.base)[ask.range];
+    const chips = ask.text ? chip(ask.text, 'all') + (m.hi || m.lo ? `<span class="y-chip is-info">${m.hi ? `${m.lo ? `${B().spaced(m.lo)} – ` : ''}${B().spaced(m.hi)} ${m.lo ? say('so‘m', 'сум') : say('so‘mgacha', 'сум макс.')}` : `${B().spaced(m.lo)} ${say('so‘mdan', 'сум и выше')}`}</span>` : '') : ask.tip ? chip(ask.tip.t, 'all') : real.map((id, i) => chip(name(id), i)).join('') + (r ? chip(r[2], 'range') : '');
+    const subs = last && !closedSub ? B().cats(last).slice() : [], price = m.base ? ranges(m.base) : [], opt = (v, t, img, num) => `<button type="button" class="y-opt${img === undefined ? ' is-text' : ''}" ${act('ask', `data-v="${esc(v)}"`)}>${img !== undefined ? shot(img, 120) : ''}<span><b>${esc(t)}</b>${num ? `<small>${num} ${say('ta', 'шт.')}</small>` : ''}</span>${ico('next')}</button>`;
+    let no = 0, title = '', opts = '';
+    if (!ask.text && !ask.tip) {
+      if (!ask.path.length) { no = 1; title = two(cfg.q, cfg.qr) || say('Nima kerak?', 'Что вам нужно?'); opts = tops.slice(0, 8).map((c) => opt(c.id, c.name, c.img || '', c.count)).join(''); }
+      else if (subs.length > 1) { no = 2; title = say(`${name(last)}: qaysi turi?`, `${name(last)}: какой вид?`); opts = subs.slice(0, 8).map((c) => opt(c.id, c.name, c.img || '', c.count)).join('') + opt('', say('Farqi yo‘q', 'Не важно')); }
+      else if (ask.range === null && price.length) { no = 3; title = say('Qancha pulga bo‘lsin?', 'На какую сумму?'); opts = price.map((x, i) => opt(i, x[2], undefined, between(m.base, x[0], x[1]).length)).join(''); }
+    }
+    const list = best3(m.list, m.low), done = !no, all = list.length, began = !!chips, q = tips(d);
+    return `<div class="y-ask h-box"><header class="y-top"><span class="h-face" aria-hidden="true"><i></i><i></i><u></u></span><div><h1>${esc(two(cfg.t, cfg.tr) || say('Mosini topib beraman', 'Подберу подходящее'))}</h1><p>${esc(two(cfg.s, cfg.sr) || say('Tugmani bosing yoki yozing, tovarlar chiqadi.', 'Нажмите кнопку или напишите, появятся товары.'))}</p></div></header>
+      <form class="y-say" data-ask-form><input type="search" name="y" value="${esc(ask.text)}" maxlength="90" enterkeyhint="search" autocomplete="off" placeholder="${esc(say('Krossovka 400 ming gacha', 'Кроссовки до 400 тысяч'))}" aria-label="${say('Nima kerakligini yozing', 'Напишите, что нужно')}"><button type="submit" class="u-btn is-main">${say('Topish', 'Найти')}</button></form>
+      ${chips ? `<div class="y-chips">${chips}<button type="button" class="y-again" ${act('ask-back', 'data-v="all"')}>${say('Boshidan', 'Сначала')}</button></div>` : ''}
+      ${no ? `<div class="y-q"><h2><i>${no}/3</i>${esc(title)}</h2><div class="y-opts${no === 3 ? ' is-price' : ''}">${opts}</div></div>` : ''}
+      ${!began && q.length ? `<div class="y-tips"><small>${say('Ko‘p so‘raladi', 'Часто спрашивают')}</small><div>${q.map((x, i) => `<button type="button" ${act('ask-tip', `data-i="${i}"`)}>${esc(x.t)}</button>`).join('')}</div></div>` : ''}</div>
+      <div class="y-res" aria-live="polite"><header><h2>${all ? (began ? (done ? say('Mana, sizga mosi', 'Вот что подходит') : say('Hozircha mosi', 'Пока подходит')) : say('Ko‘p olinadi', 'Берут чаще')) : say('Bunday tovar topilmadi', 'Такого товара нет')}</h2>${all && began ? `<b>${all} ${say('ta', 'шт.')}</b>` : ''}</header>
+      ${all ? `<div class="y-cards is-${n}">${list.slice(0, n).map((p) => B().card(p)).join('')}</div>${all > n && began ? `<button type="button" class="u-btn is-wide" ${act('ask-all')}>${say(`Hammasini ko‘rish: ${all}`, `Показать все: ${all}`)}${ico('next')}</button>` : ''}` : `<p>${say('Boshqacha yozib ko‘ring yoki narxini oshiring.', 'Напишите иначе или увеличьте сумму.')}</p><button type="button" class="u-btn is-main" ${act('ask-back', 'data-v="all"')}>${say('Boshidan boshlash', 'Начать сначала')}</button>`}</div>`;
+  }
+  function yordamchi(d) { const best = d.best(12); return `<section class="h-ask">${askHtml(d)}</section>${saleRail(d)}${sec(say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}${feed('yordamchi', d, best)}`; }
+  function reask(focus) { const box = $('.h-ask'); if (!box) return; box.innerHTML = askHtml(B().data()); window.UPlain?.dress(box); B().syncBuys(box); const el = $(focus || '.y-ask', box); if (el && (el.getBoundingClientRect().top < 70 || el.getBoundingClientRect().top > innerHeight * 0.6)) scrollTo({ top: scrollY + el.getBoundingClientRect().top - 84, behavior: UUI.lite ? 'auto' : 'smooth' }); }
 
   /* 6. Aksiya: egasining bannerlari, ustida haqiqiy aksiya soati. */
   function kutish(d) {
@@ -310,7 +347,7 @@ window.UHomes = (() => {
   }
 
   const make = { klassik, top, bloklar, tezkor, yordamchi, kutish, rasta, oqim, yorliq, sahna, bolim, maqsad, kun, juft, ramka };
-  const html = (id, d) => (make[id] || klassik)(d);
+  const html = (id, d, st) => { cfg = st?.helper || {}; return (make[id] || klassik)(d); };
 
   /* ================= Harakat ================= */
 
@@ -340,11 +377,13 @@ window.UHomes = (() => {
     window.UPlain?.dress(root);
     $$('.u-slides', root).forEach(runSlides); $$('[data-spin]', root).forEach(runSpin); growFeed(root);
     if ($('.h-face', root) && !UUI.lite) runEyes(root);
+    if ($('.h-ask', root)) root.addEventListener('submit', (e) => { const f = e.target.closest('[data-ask-form]'); if (!f) return; e.preventDefault(); const q = f.elements.y.value.trim(); clearAsk(); ask.text = q; f.elements.y.blur(); reask(q ? '.y-res' : '.y-ask'); });
     const clocks = $$('.h-clock', root); if (clocks.length) every(1000, () => { let end = false; for (const el of clocks) { const c = cells(el.dataset.end); $$('b', el).forEach((b, i) => { if (b.textContent !== String(c[i][0])) b.textContent = c[i][0]; }); if (c.every((v) => !Number(v[0]))) end = true; } if (end) { root.dataset.sig = ''; render(); } });
     const tape = $('.h-tape', root); if (tape) { const w = new IntersectionObserver((e) => tape.classList.toggle('is-still', !e[0].isIntersecting)); w.observe(tape); watchers.push(w); }
     const range = $('input[name="h-purse"]', root); if (range) { let t; range.addEventListener('input', () => { purse.v = Number(range.value); range.style.setProperty('--f', `${((range.value - range.min) / (range.max - range.min) * 100).toFixed(1)}%`); $('.h-purse-v', root).textContent = B().spaced(purse.v); clearTimeout(t); t = setTimeout(() => { const r = purseList(B().data()); $('.h-purse-n', root).textContent = r.n; const box = $('.h-purse-r', root); box.innerHTML = rail(r.list); B().syncBuys(box); }, 110); }); }
   }
   const tabOn = (b) => { const row = b.parentElement; [...row.children].forEach((x) => { x.classList.toggle('is-on', x === b); if (x.getAttribute('role') === 'tab') x.setAttribute('aria-selected', x === b); }); row.scrollTo({ left: b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); };
+  const i2 = (v) => Math.max(0, Number(v) || 0);
   function repair() { const box = $('.h-pair'); if (box) { box.innerHTML = pairHtml(B().data()); window.UPlain?.dress(box); } }
   function act2(b) {
     const h = b.dataset.h, i = Number(b.dataset.i), v = b.dataset.v;
@@ -360,11 +399,10 @@ window.UHomes = (() => {
     else if (h === 'pair-next') { pair.n++; pair.off.clear(); repair(); }
     else if (h === 'pair') { if (pair.off.has(v)) pair.off.delete(v); else pair.off.add(v); repair(); }
     else if (h === 'pair-add') { let n = 0; for (const p of pairOf(B().data())) if (!pair.off.has(String(p.id)) && B().setQty(p, null, null, (Number(cart[cartKey(p.id, null, null)]?.qty) || 0) + 1)) n++; if (n) B().note(say(`${n} ta tovar savatda`, `Добавлено: ${n}`), `<button type="button" data-u="tab" data-tab="cart">${say('Savat', 'Корзина')}</button>`); }
-    else if (h === 'ask' || h === 'ask-back') {
-      if (h === 'ask-back') { if (v === 'cat') Object.assign(ask, { cat: null, sub: null, range: null }); else if (v === 'sub') Object.assign(ask, { sub: null, range: null }); else ask.range = null; }
-      else if (!ask.cat) ask.cat = v; else if (ask.sub === null && B().cats(ask.cat).length > 1) ask.sub = v; else ask.range = Number(v);
-      const box = $('.h-ask'); box.innerHTML = askHtml(B().data()); window.UPlain?.dress(box); B().syncBuys(box); if (ask.cat) box.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
+    else if (h === 'ask') { if (!ask.path.length || (ask.path[ask.path.length - 1] !== '' && B().cats(ask.path[ask.path.length - 1]).length > 1)) ask.path.push(v); else ask.range = Number(v); const m = matched(B().data()); reask(ask.range !== null || (ask.path.length && !ranges(m.base || []).length && (v === '' || B().cats(v).length < 2)) ? '.y-res' : '.y-ask'); }
+    else if (h === 'ask-back') { if (v === 'all') clearAsk(); else if (v === 'range') ask.range = null; else { ask.path = ask.path.slice(0, i2(v)); ask.range = null; } reask(); }
+    else if (h === 'ask-tip') { clearAsk(); ask.tip = tips(B().data())[i] || null; reask('.y-res'); }
+    else if (h === 'ask-all') { const m = matched(B().data()), at = ask.path.filter(Boolean).pop() || ask.tip?.c || null; if (ask.text || ask.tip?.k) B().sheet(ask.text || ask.tip.t, `<div class="u-lines">${best3(m.list, m.low).slice(0, 60).map(B().line).join('')}</div>`); else B().go({ id: at, min: m.lo || 0, max: m.hi || 0 }); }
   }
   return { html, mount, stop, facts, banner: bannerHtml, act: act2 };
 })();

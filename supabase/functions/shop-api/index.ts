@@ -839,14 +839,26 @@ const STYLE_OPTIONS = {
   home: ["", "klassik", "oqim", "yorliq", "sahna", "bolim", "maqsad", "kun", "juft", "ramka", "top", "bloklar", "tezkor", "yordamchi", "kutish", "rasta"],
   palette: ["", "p1", "p2", "p3", "p4", "p5"],
 } as const;
-function readShopStyle(raw: any): Record<string, string> {
-  const out: Record<string, string> = {};
+// "Yordamchi" bosh sahifasining matnlari va tayyor so'rovlari.
+function readHelper(raw: any) {
+  if (!raw || typeof raw !== "object") return null;
+  const text = (v: unknown, max: number) => String(v ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, max), id = (v: unknown) => (/^[0-9a-z-]{1,40}$/i.test(String(v ?? "")) ? String(v) : "");
+  const out = {
+    t: text(raw.t, 40), tr: text(raw.tr, 40), s: text(raw.s, 90), sr: text(raw.sr, 90), q: text(raw.q, 50), qr: text(raw.qr, 50), n: Number(raw.n) === 6 ? 6 : 3,
+    cats: (Array.isArray(raw.cats) ? raw.cats : []).map(id).filter(Boolean).slice(0, 30),
+    tips: (Array.isArray(raw.tips) ? raw.tips : []).slice(0, 6).map((x: any) => ({ t: text(x?.t, 32), r: text(x?.r, 32), c: id(x?.c), max: Math.min(999999999, Math.max(0, Math.round(Number(x?.max) || 0))) })),
+  };
+  return out.t || out.tr || out.s || out.sr || out.q || out.qr || out.n === 6 || out.cats.length || out.tips.length ? out : null;
+}
+function readShopStyle(raw: any): Record<string, any> {
+  const out: Record<string, any> = {};
   for (const [key, values] of Object.entries(STYLE_OPTIONS)) {
     const value = raw?.[key];
     out[key] = (values as readonly string[]).includes(value) ? value : (values as readonly string[])[0];
   }
   // Egasining o'z rangi: faqat #rrggbb.
   out.tint = /^#[0-9a-f]{6}$/i.test(String(raw?.tint || "")) ? String(raw.tint).toLowerCase() : "";
+  out.helper = readHelper(raw?.helper);
   return out;
 }
 // Qoralama faqat egaga ko'rinadi; jonli sozlama "Do'konga yuborish"gacha o'zgarmaydi.

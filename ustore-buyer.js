@@ -92,7 +92,7 @@ window.UBuyer = (() => {
       products = DEMO.map((d, i) => ({ id: `demo-${i}`, name: d[0], nameUz: d[0], nameRu: d[1], img: `./assets/art/${d[2]}.webp`, thumbImg: `./assets/art/${d[2]}.webp`, images: [], price: d[3], oldPrice: d[4] || null, stock: 9, soldCount: 9 - i, categoryId: `demo-c${i % 4}`, isVisible: true, isFeatured: true, status: 'ACTIVE', variants: [], sizes: [], colors: [], sortOrder: i }));
     }
     try {
-      const id = UUI.homeFor(st), html = window.UHomes.html(id, data());
+      const id = UUI.homeFor(st), html = window.UHomes.html(id, data(), st);
       return `<header id="u-top" class="t-${UUI.get(st?.ui).id}">${window.UHead.html(UUI.get(st?.ui).id)}</header><div class="u-page u-home is-${id}">${full ? html : html.split('</section>').slice(0, 2).join('</section>') + '</section>'}</div><nav id="u-nav" style="--at:0">${navHtml().replace('data-tab="home"', 'data-tab="home" class="is-on"')}</nav>`;
     } finally { [products, categories] = keep; }
   }
@@ -324,11 +324,11 @@ window.UBuyer = (() => {
   /* ================= Bosh sahifa ================= */
 
   function home(container) {
-    const s = style(), id = UUI.homeFor(s), sig = ['h', id, s.ui, uiLang, rev(), (marketingCampaigns || []).length, (activeBanners || []).map((b) => b.id).join(), window.UReviews?.version, window.UHall?.available(), catalogLoading && !products.length].join('|');
+    const s = style(), id = UUI.homeFor(s), sig = ['h', id, s.ui, uiLang, rev(), (marketingCampaigns || []).length, (activeBanners || []).map((b) => b.id).join(), window.UReviews?.version, window.UHall?.available(), id === 'yordamchi' ? JSON.stringify(s.helper || 0) : '', catalogLoading && !products.length].join('|');
     if (container.firstElementChild?.dataset.sig === sig) return syncBuys(container);
     window.UHomes.stop();
     if (!products.length) { container.innerHTML = `<div class="u-page" data-sig="${esc(sig)}">${catalogLoading && !catalogLoadError ? wait() : `<div class="u-empty">${ico('box')}<b>${say('Tez kunda ochiladi', 'Скоро откроемся')}</b></div>`}</div>`; return; }
-    container.innerHTML = `<div class="u-page u-home is-${id}" data-sig="${esc(sig)}">${window.UHomes.html(id, data())}<div class="u-foot">${storefrontFooterHtml()}</div></div>`;
+    container.innerHTML = `<div class="u-page u-home is-${id}" data-sig="${esc(sig)}">${window.UHomes.html(id, data(), s)}<div class="u-foot">${storefrontFooterHtml()}</div></div>`;
     window.UHomes.mount(id, container.firstElementChild); syncBuys(container); safeCreateIcons();
   }
   const wait = () => `<div class="u-wait" role="status" aria-busy="true"><i class="is-hero"></i><i></i><i></i><i></i><i></i></div>`;
