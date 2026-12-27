@@ -43,9 +43,9 @@ html[data-aui]:not([data-aui=hozirgi]) .ud:not(.ud-tun) .ud-action.has-work .ud-
 html[data-aui]:not([data-aui=hozirgi]) .ud:not(.ud-tun) .ud-action-icon{background:color-mix(in srgb,var(--u-p) 13%,var(--ustore-card-bg))}
 html[data-aui]:not([data-aui=hozirgi]) .rp{--p:var(--u-ink);--ink:var(--ink-a);--mute:var(--dim-a);--soft:color-mix(in srgb,var(--u-ink) 38%,var(--ustore-card-bg))}
 html[data-aui]:not([data-aui=hozirgi]) #page-container .fc-page-wide:has(.rp){background-image:none!important}
-html[data-aui]:not([data-aui=hozirgi]) .rp :is(.rp-tile,.rp-pick,.rp-find,.rp-chips button,.rp-sticky,.rp-dark.is-soft){background:var(--ustore-card-bg)}
+html[data-aui]:not([data-aui=hozirgi]) .rp :is(.rp-tile,.rp-pick,.rp-find,.rp-chips button:not([aria-pressed=true]),.rp-sticky,.rp-dark.is-soft){background:var(--ustore-card-bg)}
 html[data-aui]:not([data-aui=hozirgi]) .rp .rp-tabs{background:color-mix(in srgb,var(--ustore-text) 5%,var(--ustore-card-bg))}
-html[data-aui]:not([data-aui=hozirgi]) .rp .rp-tabs [aria-selected=true]{background:var(--u-p);color:var(--u-on);box-shadow:none}
+html[data-aui]:not([data-aui=hozirgi]) .rp :is(.rp-tabs [aria-selected=true],.rp-chips [aria-pressed=true]){background:var(--u-p);color:var(--u-on);box-shadow:none}
 html[data-aui]:not([data-aui=hozirgi]) .rp .rp-dark:not(.is-soft){background:var(--u-p);color:var(--u-on)!important}
 html[data-aui]:not([data-aui=hozirgi]) .rp-dialog{background:var(--ustore-card-bg);color:var(--ink-a)}
 html[data-aui]:not([data-aui=hozirgi]) .rp-dialog :is(label,form>div button){border-color:var(--ustore-border);background:none}

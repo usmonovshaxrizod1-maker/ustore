@@ -3991,7 +3991,7 @@ const WEB_ADMIN_ACTION_PERMISSIONS: Readonly<Record<string, Permission | null>> 
   // Reports / temporary PDF export.
   get_dashboard_lite: 'reports.view',
   get_admin_action_center: 'reports.view',
-  get_report_overview: 'reports.view',
+  get_report_overview: 'reports.view', get_report_insights: 'reports.view',
   get_sales_report: 'reports.view',
   get_customer_report: 'reports.view',
   get_product_report: 'reports.view',
@@ -8156,6 +8156,15 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         auditLater("SALES_GOAL_SET", "shop_settings", shopId, { goal });
         return json({ ok: true, salesGoal: goal });
+      }
+
+      // Hisobotda ko'rinmay kelgan ma'lumotlar: ko'rgan-olgan, kutilayotgan tovar, savatda qolgan pul, soatlar...
+      case "get_report_insights": {
+        await requirePermission('reports.view');
+        const { fromIso, toIso, period } = resolveReportDateRange(payload);
+        const { data, error } = await db.rpc("ustore_report_insights", { p_shop_id: shopId, p_from: fromIso, p_to: toIso });
+        if (error) throw error;
+        return json({ period, dateFrom: fromIso, dateTo: toIso, ...data });
       }
 
       case "get_sales_report": {

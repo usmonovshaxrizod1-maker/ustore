@@ -136,7 +136,7 @@ window.UReport = (() => {
       <div class="rp-bars">${rows.map((r, i) => `<span class="${i === best ? 'is-now' : ''}" ${tip(say(...full[i]), sum(r.salesAmount), `${count(r.orderCount)} ${say('buyurtma', 'заказов')}`)}><i style="--h:${((r.salesAmount / max) * 100).toFixed(1)}%;--i:${i}"></i><small>${say(...DAYS[i])}</small></span>`).join('')}</div></section>`;
   }
 
-  const share = (title, rows, act) => (rows.length ? `<section class="rp-tile">${head(title)}${lines(rows.slice(0, 5).map((r) => ({ label: r.label ?? r.regionLabel, value: n0(r.salesAmount), text: short(r.salesAmount), act: act?.(r) })), rows.reduce((s, r) => s + n0(r.salesAmount), 0))}</section>` : '');
+  const share = (title, rows, act) => (rows.length ? `<section class="rp-tile">${head(title)}${lines(rows.slice(0, 5).map((r) => ({ label: reportLabel(r.label ?? r.regionLabel), value: n0(r.salesAmount), text: short(r.salesAmount), act: act?.(r) })), rows.reduce((s, r) => s + n0(r.salesAmount), 0))}</section>` : '');
 
   /* ---------- Savdo, Mijozlar, Tovarlar ---------- */
 
@@ -157,10 +157,56 @@ window.UReport = (() => {
         ${Object.values(f).some(Boolean) ? `<button type="button" class="rp-link" data-rp="clear">${say('Tozalash', 'Сбросить')}</button>` : ''}</div>
       <div class="rp-grid">
         <section class="rp-tile rp-hero"><header><small>${say('Savdo', 'Продажи')} · ${esc(reportsPeriodLabel())}</small></header><b class="rp-big">${sum(d.totalSales)}</b><p class="rp-under">${count(d.totalOrders)} ${say('buyurtma', 'заказов')} · ${say('o‘rtacha chek', 'средний чек')} ${short(d.avgOrderValue)}</p>${stems(d)}</section>
-        ${cash(d)}${share(say('To‘lov turi', 'Способы оплаты'), d.byPaymentMethod || [])}${share(say('Hududlar', 'Регионы'), d.byRegion || [])}
+        ${cash(d)}${share(say('To‘lov turi', 'Способы оплаты'), d.byPaymentMethod || [])}${share(say('Hududlar', 'Регионы'), d.byRegion || [])}${salesMore()}
         <section class="rp-tile rp-wide">${head(say('Sotilgan tovarlar', 'Проданные товары'), `<small>${count((d.byProduct || []).length)}</small>`)}
           ${pg.items.length ? `<ol class="rp-rows">${pg.items.map((p) => `<li>${photo(picOf(p.productId))}<span class="rp-main"><b>${esc(p.name)}</b><i><i style="width:${Math.max(2, Math.round((n0(p.revenue) / max) * 100))}%"></i></i><small>${count(p.unitsSold)} ${say('dona', 'шт.')} · ${count(p.orderCount)} ${say('buyurtma', 'заказов')}</small></span><strong>${sum(p.revenue)}</strong></li>`).join('')}</ol>${renderPagerHTML(pg.page, pg.totalPages, 'setReportSalesProductPage')}` : empty(say('Savdo yo‘q', 'Продаж нет'))}</section>
       </div></div>`;
+  }
+
+  /* ---------- Qiziqish: do'kon yig'adigan, lekin savdoda ko'rinmaydigan ma'lumot ---------- */
+
+  const people = (v) => `${count(v)} ${say('kishi', 'чел.')}`;
+  // Tovar qatori bosilsa, tahrir oynasi ochiladi: narxi yoki rasmi shu yerda tuzatiladi.
+  const goodsRows = (rows, note, end) => `<ol class="rp-rows">${rows.map((p) => `<li><button type="button" data-rp="edit" data-v="${esc(p.id)}">${photo(p.img || picOf(p.id))}<span class="rp-main"><b>${esc(p.name)}</b><small>${note(p)}</small></span><span class="rp-end"><strong>${end(p)}</strong></span></button></li>`).join('')}</ol>`;
+  const more = (title, sub, body) => `<section class="rp-tile">${head(title, sub ? `<small>${sub}</small>` : '')}${body}</section>`;
+
+  function interest() {
+    const d = reportInsightsData; if (!d) return reportInsightsError ? fail() : wait();
+    const f = d.funnel || {}, steps = [[say('Ko‘rdi', 'Смотрели'), f.looked, 'eye'], [say('Savatga soldi', 'В корзину'), f.carted, 'shopping-cart'], [say('Oldi', 'Купили'), f.bought, 'circle-check-big']], max = Math.max(1, n0(f.looked)), left = d.left || {}, r = d.reviews || {}, all = n0(r.count);
+    const pc = n0(f.looked) ? Math.round((n0(f.bought) / n0(f.looked)) * 100) : 0;
+    return `<div class="rp-grid rp-likes">
+      <section class="rp-tile rp-wide rp-way">${head(say('Ko‘rgandan olgangacha', 'От просмотра до покупки'), `<small>${esc(reportsPeriodLabel())}</small>`)}
+        ${n0(f.looked) ? `<b class="rp-big">${pc}%</b><p class="rp-under">${say('ko‘rgan mijozlar xarid qildi', 'посмотревших купили')}</p><div>${steps.map(([label, v, ic], i) => `<span style="--w:${Math.max(4, Math.round((n0(v) / max) * 100))}%;--i:${i}"><i></i>${icon(ic)}<b>${label}</b><strong>${count(v)}</strong></span>`).join('')}</div>` : empty(say('Hali hech kim kirmagan', 'Пока никто не заходил'))}</section>
+      ${n0(left.people) ? `<section class="rp-tile rp-left">${head(say('Savatda qolgan', 'Осталось в корзинах'))}<b class="rp-mid">${sum(left.total)}</b><p class="rp-under">${people(left.people)} ${say('tashlab ketgan', 'не оформили')}</p><button type="button" class="rp-dark" data-rp="carts">${icon('send')}${say('Eslatish', 'Напомнить')}</button></section>` : ''}
+      ${more(say('Kutishyapti', 'Ждут поступления'), say('keltirsangiz, sotiladi', 'привезёте — купят'), d.waiting?.length ? goodsRows(d.waiting, (p) => (p.stock ? `${count(p.stock)} ${say('dona bor', 'шт. есть')}` : `<em class="is-bad">${say('tugagan', 'закончился')}</em>`), (p) => people(p.people)) : empty(say('Kutayotgan mijoz yo‘q', 'Никто не ждёт')))}
+      ${more(say('Ko‘rishadi, olishmaydi', 'Смотрят, но не берут'), say('narxi yoki rasmini tekshiring', 'проверьте цену и фото'), d.looked?.length ? goodsRows(d.looked, (p) => `${count(p.bought)} ${say('kishi oldi', 'купили')}`, (p) => `${count(p.people)} ${say('ko‘rdi', 'смотрели')}`) : empty(say('Bunday tovar yo‘q', 'Таких товаров нет')))}
+      ${more(say('Yoqtirishadi', 'Нравится'), '', d.liked?.length ? goodsRows(d.liked, () => say('sevimlilarda', 'в избранном'), (p) => people(p.people)) : empty(say('Hali yo‘q', 'Пока нет')))}
+      <section class="rp-tile rp-rev">${head(say('Sharhlar', 'Отзывы'), all ? `<button type="button" class="rp-link" data-rp="reviews">${n0(r.waiting) ? `${count(r.waiting)} ${say('javobsiz', 'без ответа')}` : say('Hammasi', 'Все')}</button>` : '')}
+        ${all ? `<div class="rp-stars"><span><b>${String(r.average).replace('.', ',')}</b><small>${count(all)} ${say('sharh', 'отзывов')}</small></span>${lines([5, 4, 3, 2, 1].map((n) => ({ label: `${n} ★`, value: n0(r.stars?.[n - 1]), text: count(r.stars?.[n - 1]), tone: n < 3 ? 'bad' : '' })), all)}</div>` : empty(say('Hali sharh yo‘q', 'Отзывов пока нет'))}</section>
+    </div><p class="rp-foot">${say('Do‘konga akkaunt yoki Telegram bilan kirgan mijozlar hisoblanadi.', 'Считаются клиенты, вошедшие через аккаунт или Telegram.')}</p>`;
+  }
+
+  const WAY = { FREE: ['Bepul', 'Бесплатно'], FIXED: ['Kuryer', 'Курьер'], TAXI: ['Taksi', 'Такси'], POST: ['Pochta', 'Почта'], UNKNOWN: ['Boshqa', 'Другое'] };
+  function hours(d) {
+    const rows = d.hours || [], max = Math.max(0, ...rows); if (!max) return '';
+    const best = rows.indexOf(max), two = (n) => String(n % 24).padStart(2, '0');
+    return `<section class="rp-tile rp-hours">${head(say('Qaysi soatda buyurtma ko‘p?', 'В какие часы заказывают?'), `<small>${two(best)}:00–${two(best + 1)}:00</small>`)}<div class="rp-bars">${rows.map((v, i) => `<span class="${i === best ? 'is-now' : ''}" ${tip(`${two(i)}:00–${two(i + 1)}:00`, `${count(v)} ${say('buyurtma', 'заказов')}`, '')}><i style="--h:${((v / max) * 100).toFixed(1)}%;--i:${i}"></i>${i % 6 ? '' : `<small>${two(i)}</small>`}</span>`).join('')}</div></section>`;
+  }
+  // "Savdo" sahifasining qo'shimcha kartalari. Ma'lumot bo'lmasa karta chizilmaydi.
+  function salesMore() {
+    const d = reportInsightsData; if (!d) return '';
+    const del = d.delivery || [], all = del.reduce((s, r) => s + n0(r.orders), 0), h = d.deliveryHours == null ? null : n0(d.deliveryHours), off = d.discounts || {}, given = n0(off.promo) + n0(off.tier) + n0(off.vip), why = d.cancelReasons || [], back = d.returns || {};
+    const time = h == null ? '' : h < 48 ? `${Math.max(1, Math.round(h))} ${say('soatda yetadi', 'ч. в пути')}` : `${Math.round(h / 24)} ${say('kunda yetadi', 'дн. в пути')}`;
+    const reasons = (rows) => lines(rows.map((r) => ({ label: r.reason, value: n0(r.orders), text: count(r.orders), tone: 'bad' })), rows.reduce((s, r) => s + n0(r.orders), 0));
+    return `${hours(d)}
+      ${all ? more(say('Qanday yetkaziladi?', 'Как доставляют?'), time, lines(del.map((r) => ({ label: r.name || say(...(WAY[r.kind] || WAY.UNKNOWN)), value: n0(r.orders), text: count(r.orders) })), all)) : ''}
+      ${given ? more(say('Chegirma berildi', 'Дали скидок'), `${count(off.orders)} ${say('buyurtmada', 'заказов')}`, `<b class="rp-mid">${sum(given)}</b>${off.codes?.length ? lines(off.codes.map((c) => ({ label: c.code, note: `${count(c.orders)} ${say('marta', 'раз')}`, value: n0(c.sales), text: short(c.sales) })), off.codes.reduce((s, c) => s + n0(c.sales), 0)) : ''}`) : ''}
+      ${why.length ? more(say('Nega bekor bo‘ldi?', 'Почему отменяли?'), '', reasons(why)) : ''}
+      ${n0(back.count) ? more(say('Nega qaytarishdi?', 'Почему возвращали?'), `${count(back.count)} ${say('ta', 'шт.')}${n0(back.refunded) ? ` · ${short(back.refunded)}` : ''}`, reasons(back.reasons || [])) : ''}`;
+  }
+  function stockFacts() {
+    const s = reportInsightsData?.stock; if (!s || !n0(s.units)) return '';
+    return facts([[say('Omborda', 'На складе'), `${count(s.units)} ${say('dona', 'шт.')}`], [say('Ombordagi tovar puli', 'Товара на сумму'), short(s.value)], [say('60 kundan beri sotilmagan', 'Не продаётся 60 дней'), `${count(s.asleep)} ${say('tovar', 'товаров')}`, n0(s.asleep) ? short(s.asleepValue) : '']]);
   }
 
   function customers() {
@@ -182,7 +228,7 @@ window.UReport = (() => {
     const list = d.products || [], max = Math.max(1, ...list.map((p) => n0(p.revenue)));
     const stock = (p) => (p.isDeleted ? say('o‘chirilgan', 'удалён') : p.stockState === 'OUT' ? `<em class="is-bad">${say('tugagan', 'закончился')}</em>` : p.currentStock === null || p.currentStock === undefined ? '' : `<${p.stockState === 'LOW' ? 'em' : 'span'}>${count(p.currentStock)} ${say('qoldi', 'осталось')}</${p.stockState === 'LOW' ? 'em' : 'span'}>`);
     const diff = (p) => (p.unitsSoldDelta ? `<span class="rp-delta is-small is-${p.unitsSoldDelta > 0 ? 'up' : 'down'}">${icon(p.unitsSoldDelta > 0 ? 'arrow-up-right' : 'arrow-down-right')}${count(Math.abs(p.unitsSoldDelta))}</span>` : '');
-    return `<div class="rp-stack">${chips('view', kinds, reportProductView)}
+    return `<div class="rp-stack">${stockFacts()}${chips('view', kinds, reportProductView)}
       <section class="rp-tile">${head(`${count(d.totalCount)} ${say('tovar', 'товаров')}`, `<small>${say('davr savdosi', 'продажи за период')} ${short(d.totalSales)}</small>`)}
       ${list.length ? `<ol class="rp-rows">${list.map((p) => `<li>${photo(p.img || picOf(p.productId))}<span class="rp-main"><b>${esc(p.name)}</b><i><i style="width:${n0(p.revenue) ? Math.max(2, Math.round((n0(p.revenue) / max) * 100)) : 0}%"></i></i><small>${count(p.unitsSold)} ${say('sotildi', 'продано')}${stock(p) ? ` · ${stock(p)}` : ''}</small></span><span class="rp-end"><strong>${sum(p.revenue)}</strong>${diff(p)}</span></li>`).join('')}</ol>` : empty(say('Bunday tovar yo‘q', 'Таких товаров нет'))}${renderPagerHTML(d.page, d.totalPages, 'goToReportProductPage')}</section></div>`;
   }
@@ -204,17 +250,17 @@ window.UReport = (() => {
 
   let seen = null;
   function render(container) {
-    const tabs = [['OVERVIEW', say('Umumiy', 'Общий')], ['SALES', say('Savdo', 'Продажи')], ['CUSTOMERS', say('Mijozlar', 'Клиенты')], ['PRODUCTS', say('Tovarlar', 'Товары')]];
-    const tab = reportsActiveTab, body = (tab === 'SALES' ? sales : tab === 'CUSTOMERS' ? customers : tab === 'PRODUCTS' ? goods : overview)();
+    const tabs = [['OVERVIEW', say('Umumiy', 'Общий')], ['SALES', say('Savdo', 'Продажи')], ['CUSTOMERS', say('Mijozlar', 'Клиенты')], ['PRODUCTS', say('Tovarlar', 'Товары')], ['INTEREST', say('Qiziqish', 'Интерес')]];
+    const tab = reportsActiveTab, body = (tab === 'INTEREST' ? interest : tab === 'SALES' ? sales : tab === 'CUSTOMERS' ? customers : tab === 'PRODUCTS' ? goods : overview)();
     const old = doc.getElementById('rp-find'), typing = old && doc.activeElement === old ? { text: old.value, at: old.selectionStart } : null;
     hideTip();
     const periods = Object.entries(REPORT_PERIOD_LABELS);
     renderPageShell(container, say('Hisobotlar', 'Отчёты'), `<div class="rp">
       <div class="rp-bar"><div class="rp-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-rp="tab" data-v="${k}">${l}</button>`).join('')}</div>
         <label class="rp-pick">${icon('calendar-days')}<select data-rp-period aria-label="${say('Davr', 'Период')}">${periods.map(([k, l]) => `<option value="${k}"${reportsPeriod === k ? ' selected' : ''}>${l()}</option>`).join('')}<option value="custom"${reportsPeriod === 'custom' ? ' selected' : ''}>${reportsPeriod === 'custom' ? esc(reportsPeriodLabel()) : say('Sana tanlash…', 'Выбрать даты…')}</option></select>${icon('chevron-down')}</label>
-        <button type="button" class="rp-dark" data-rp="pdf">${icon('download')}PDF</button></div>
+        ${tab === 'INTEREST' ? '' : `<button type="button" class="rp-dark" data-rp="pdf">${icon('download')}PDF</button>`}</div>
       ${body}</div>`, { wide: true });
-    const root = container.querySelector('.rp'), key = tab === 'OVERVIEW' ? reportOverviewData : tab === 'SALES' ? reportSalesData : null;
+    const root = container.querySelector('.rp'), key = tab === 'OVERVIEW' ? reportOverviewData : tab === 'SALES' ? reportSalesData : tab === 'INTEREST' ? reportInsightsData : null;
     if (key && key !== seen) { seen = key; root.classList.add('is-in'); }
     if (typing) { const now = doc.getElementById('rp-find'); if (now) { now.value = typing.text; now.focus({ preventScroll: true }); now.setSelectionRange(typing.at, typing.at); } }
     root.addEventListener('input', (e) => { if (e.target.id === 'rp-find') onReportCustomerSearchInput(e.target.value); });
@@ -240,6 +286,9 @@ window.UReport = (() => {
     else if (rp === 'order') openOrderModal(Number(v) || v);
     else if (rp === 'orders') dashboardGoToOrders('ALL');
     else if (rp === 'goal') openGoal();
+    else if (rp === 'carts') openAbandonedCartsPage();
+    else if (rp === 'reviews') openPage('REVIEWS');
+    else if (rp === 'edit' && hasPermission('products.manage')) window.UGoods.openEditor(v);
   }
   function onChange(e) {
     if (e.target.dataset.rpFilter) return setSalesFilter(e.target.dataset.rpFilter, e.target.value);

@@ -43,6 +43,8 @@ body:has(#ustore-try.is-open) :is(#u-nav,.hl-float,#hl-float){visibility:hidden}
 /* Rasmiylashtirish yoki boshqa oyna ochiq turganda tugma uni to'smaydi. */
 body.is-demo:has(.fc-checkout-dialog,.fc-modal-overlay:not(.hidden)) :is(.ut-go,#ud-role),body.u-lock #ud-role,html.hl-open #ud-role{display:none}
 /* Namuna do'kon: "Xaridor | Admin" */
+body.is-demo #action-toast{bottom:calc(160px + env(safe-area-inset-bottom))!important}
+@media(max-width:899px){body.is-demo .hl-float{bottom:calc(158px + env(safe-area-inset-bottom))!important}}
 #ud-role{position:fixed;left:152px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:119;display:flex;gap:3px;padding:4px;border-radius:99px;background:#11151f;box-shadow:0 0 0 2px rgba(255,255,255,.85),0 14px 30px -8px rgba(10,14,28,.5);font:700 15px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #ud-role button{min-height:44px;padding:0 15px;border:0;border-radius:99px;background:none;color:#cfd6e4!important;font:inherit;cursor:pointer;touch-action:manipulation;transition:background .18s,color .18s}#ud-role [aria-pressed=true]{background:#fff;color:#11151f!important}#ud-role button:focus-visible{outline:3px solid #7db0ff;outline-offset:2px}#ud-role.is-busy [aria-pressed=true]{animation:ud-wait .7s ease-in-out infinite alternate}
 @keyframes ud-wait{to{opacity:.45}}

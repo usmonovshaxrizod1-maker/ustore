@@ -73,6 +73,7 @@ function sampleOrders(count) {
   const NAMES = Array.from({ length: 64 }, (_, i) => (i % 2 ? `${WOMEN[(i * 5 + 3) % 11]} ${LAST[(i * 7 + (i >> 4)) % 11]}a` : `${MEN[(i * 3) % 11]} ${LAST[(i * 5 + (i >> 4)) % 11]}`));
   const REGIONS = [['tashkent_city', 'Toshkent shahri'], ['tashkent_city', 'Toshkent shahri'], ['tashkent_city', 'Toshkent shahri'], ['samarkand', 'Samarqand viloyati'], ['fergana', 'Farg‘ona viloyati'], ['bukhara', 'Buxoro viloyati'], ['andijan', 'Andijon viloyati'], ['namangan', 'Namangan viloyati'], ['khorezm', 'Xorazm viloyati']];
   const goods = db.products.filter((p) => live(p) && Number(p.price) > 0); if (!goods.length) return [];
+  const code = db.promos?.find((x) => x.code)?.code;
   const T = Date.now(), midnight = Date.parse(`${dayOf(now())}T00:00:00+05:00`);
   return Array.from({ length: count }, (_, i) => {
     // Birinchi yettitasi bugungi; qolganlari 75 kunga yoyiladi, yaqin kunlarda ko'proq.
@@ -81,7 +82,9 @@ function sampleOrders(count) {
     const subtotal = items.reduce((n, x) => n + x.price * x.qty, 0), r = rnd(), who = Math.floor(rnd() ** 1.5 * NAMES.length), region = pick(REGIONS), payMethod = pick(['CLICK', 'CLICK', 'CASH']);
     const status = age === 0 ? pick(['NEW', 'NEW', 'PROCESSING']) : age < 3 ? pick(['PROCESSING', 'PROCESSING', 'DELIVERED']) : r < 0.05 ? 'CANCELLED' : 'DELIVERED', createdAt = new Date(at).toISOString();
     return order({ id: 0, sample: true, tgId: String(9100 + who), user: NAMES[who], phone: `+9989000000${String(who + 10).padStart(2, '0')}`, region: region[0], address: 'Namuna ko‘chasi, 1-uy', items, subtotal, deliveryFee: 0, status, paymentStatus: status === 'CANCELLED' ? 'PENDING' : payMethod === 'CLICK' || status === 'DELIVERED' ? 'PAID' : 'PENDING', payMethod, createdAt,
-      delivery: { kind: 'POST', methodId: 'POST:BTS', label: 'BTS', providerName: 'BTS', regionKey: region[0], regionLabel: region[1], fee: 0 } });
+      ...(status === 'DELIVERED' ? { deliveredAt: new Date(at + (region[0] === 'tashkent_city' ? 5 + i % 20 : 30 + i % 40) * 3600000).toISOString() } : null), ...(status === 'CANCELLED' ? { cancelReason: ['Boshqa joydan oldim', 'Fikrim o‘zgardi', 'Fikrim o‘zgardi', 'O‘lchami to‘g‘ri kelmadi'][i % 4], cancelledBy: 'USER' } : null),
+      ...(code && status !== 'CANCELLED' && i % 8 === 0 ? { promoCode: code, promoDiscount: Math.round(subtotal * 0.05 / 1000) * 1000 } : null),
+      delivery: { ...(region[0] === 'tashkent_city' && i % 3 ? { kind: 'TAXI', methodId: 'TAXI', label: 'Taksi' } : i % 4 ? { kind: 'POST', methodId: 'POST:BTS', label: 'BTS', providerName: 'BTS' } : { kind: 'POST', methodId: 'POST:EMU', label: 'EMU', providerName: 'EMU' }), regionKey: region[0], regionLabel: region[1], fee: 0 } });
   }).sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map((o, i) => ({ ...o, id: 1 + i })).reverse();
 }
 
@@ -126,6 +129,25 @@ const actions = {
       topProduct: top[0] || null, topRegion: reg[0] || null, topPaymentMethod: pay[0] || null, salesTimeline: timeline(rows, from, to), paymentBreakdown: pay, regionBreakdown: reg, topProducts: top.slice(0, 10), orderStatuses: Object.entries(b).map(([status, count]) => ({ status, count })), prevTimeline: timeline(prev, from - (to - from), from), months: months(), salesGoal: db.salesGoal || 0,
       weekdaySales: Array.from({ length: 7 }, (_, i) => { const r = ok.filter((o) => (new Date(o.createdAt).getUTCDay() + 6) % 7 === i); return { salesAmount: sum(r), orderCount: r.length }; }),
       comparison: { totalSalesChangePercent: pct(sum(rows), sum(prev)), orderCountChangePercent: pct(rows.length, prev.length), avgOrderChangePercent: pct(avg(rows), avg(prev)), customersChangePercent: pct(customers(rows).length, customers(prev).length), previousSales: sum(prev) } };
+  },
+  // Ko'rishlar va kutayotganlar namunada o'ylab topiladi, qolgani namuna buyurtmalardan hisoblanadi.
+  get_report_insights(p) {
+    const { from, to, rows } = inRange(p), alive = rows.filter((o) => o.status !== 'CANCELLED'), buyers = new Set(alive.map((o) => o.tgId)).size, left = leftCarts(), P = db.products.filter(live);
+    const tally = (list, key) => { const m = new Map(); for (const x of list) { const k = key(x); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1]); };
+    const lite = (x) => ({ id: x.id, name: x.name, img: x.thumb_img || x.img }), days = Math.max(1, Math.min(75, (to - from) / DAY)), k = db.orders.some((o) => o.sample) ? Math.min(1, days / 30) : 0;
+    const taken = new Set(db.orders.filter((o) => o.status !== 'CANCELLED').flatMap((o) => o.items.map((x) => x.productId))), idle = P.filter((x) => x.stock > 0 && !taken.has(x.id));
+    const looked = k ? idle.slice(0, 5).map((x, i) => ({ ...lite(x), people: Math.max(3, Math.round((46 - i * 7) * k)), bought: 0 })) : [], out = P.filter((x) => !(x.stock > 0));
+    const hours = Array(24).fill(0); for (const o of alive) hours[new Date(Date.parse(o.createdAt) + 5 * 3600000).getUTCHours()]++;
+    const spent = alive.filter((o) => o.deliveredAt && Date.parse(o.deliveredAt) > Date.parse(o.createdAt)).map((o) => (Date.parse(o.deliveredAt) - Date.parse(o.createdAt)) / 3600000).sort((a, b) => a - b), promo = alive.filter((o) => o.promoDiscount > 0);
+    const reviews = (db.reviews || []).filter((r) => { const t = Date.parse(r.createdAt); return t >= from && t <= to; }), stars = [1, 2, 3, 4, 5].map((n) => reviews.filter((r) => r.rating === n).length);
+    return { period: p.period, dateFrom: new Date(from).toISOString(), dateTo: new Date(to).toISOString(),
+      funnel: { looked: Math.round(buyers * (k ? 5.6 : 1)), carted: Math.round(buyers * (k ? 1.9 : 1)), bought: buyers }, left: { people: left.length, total: left.reduce((n, c) => n + c.cartValue, 0) }, looked,
+      waiting: k ? out.slice(0, 5).map((x, i) => ({ ...lite(x), stock: 0, people: Math.max(1, 9 - i * 3) })) : [], liked: k ? P.filter((x) => taken.has(x.id)).slice(3, 8).map((x, i) => ({ ...lite(x), people: 31 - i * 5 })) : [],
+      reviews: { count: reviews.length, average: reviews.length ? Math.round(reviews.reduce((n, r) => n + r.rating, 0) / reviews.length * 10) / 10 : 0, waiting: reviews.filter((r) => r.body && !r.reply).length, stars }, hours,
+      delivery: tally(alive, (o) => `${o.delivery?.kind || 'UNKNOWN'}|${o.delivery?.kind === 'POST' ? o.delivery.providerName || '' : ''}`).map(([key, orders]) => ({ kind: key.split('|')[0], name: key.split('|')[1], orders })), deliveryHours: spent.length ? Math.round(spent[Math.floor(spent.length / 2)]) : null,
+      discounts: { orders: promo.length, promo: promo.reduce((n, o) => n + o.promoDiscount, 0), tier: 0, vip: 0, codes: tally(promo, (o) => o.promoCode).slice(0, 5).map(([code, orders]) => { const own = promo.filter((o) => o.promoCode === code); return { code, orders, sales: sum(own), given: own.reduce((n, o) => n + o.promoDiscount, 0) }; }) },
+      cancelReasons: tally(rows.filter((o) => o.status === 'CANCELLED'), (o) => o.cancelReason).slice(0, 5).map(([reason, orders]) => ({ reason, orders })), returns: { count: 0, refunded: 0, reasons: [] },
+      stock: { units: P.reduce((n, x) => n + Math.max(0, Number(x.stock) || 0), 0), value: P.reduce((n, x) => n + Math.max(0, Number(x.stock) || 0) * (Number(x.price) || 0), 0), asleep: k ? idle.length : 0, asleepValue: k ? idle.reduce((n, x) => n + x.stock * Number(x.price), 0) : 0 } };
   },
   hall_try() { if (db.hallTried) throw new Error('hall_already_tried'); db.hallTried = true; db.hallUntil = new Date(Date.now() + 3 * DAY).toISOString(); return { ok: true, hallUntil: db.hallUntil }; },
   // Domen: qo'shiladi, ikkinchi tekshiruvda qator topiladi, uchinchisida tayyor bo'ladi.

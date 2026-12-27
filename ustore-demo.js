@@ -66,7 +66,7 @@ window.UDemo = (() => {
     if (!old) {
       db.orders = s.sampleOrders(SAMPLE_ORDERS);
       // Uchta tovar ataylab kam: "Diqqat" va ombor qanday ishlashi ko'rinsin.
-      db.products.filter((p) => !p.deleted_at && !(p.variants || []).length && p.stock > 5).slice(12, 15).forEach((p, i) => { p.stock = i % 2 + 1; });
+      db.products.filter((p) => !p.deleted_at && !(p.variants || []).length && p.stock > 5).slice(12, 17).forEach((p, i) => { p.stock = [1, 2, 1, 0, 0][i]; if (!p.stock) p.status = 'OUT_OF_STOCK'; });
       const ask = (n, name, body, mins) => { const m = { id: `q${n}`, sender: 'USER', body, createdAt: new Date(Date.now() - mins * 60000).toISOString() }, t = { id: `t${n}`, sample: true, tgId: String(9100 + n), ticketType: 'SUPPORT', status: 'OPEN', createdAt: m.createdAt, lastMessage: m, customer: { name, phone: '+998900000000' } }; db.tickets.push(t); db.messages[t.id] = [m]; };
       ask(1, 'Malika Yusupova', say('Salom, bugun yetkazib berasizmi?', 'Здравствуйте, доставите сегодня?'), 18); ask(2, 'Jasur Aliyev', say('L o‘lchami bormi?', 'Есть размер L?'), 95);
     }

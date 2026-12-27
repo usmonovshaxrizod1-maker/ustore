@@ -1,5 +1,5 @@
 /* UStorE admin: Hisobotlar (ustore-report.js). Bitta siyoh rangi: to'q = hozirgi/eng muhim. */
-.rp{--p:var(--ustore-primary,#1f5ce6);--ink:#101a36;--mute:#5d6883;--soft:color-mix(in srgb,var(--p) 34%,#c3cce0);--up:#0a7a4c;--down:#b8213f;position:relative;display:grid;gap:12px;color:var(--ink);font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+.rp{--p:var(--ustore-primary,#1f5ce6);--ink:#101a36;--mute:#5d6883;--soft:color-mix(in srgb,var(--p) 34%,#c3cce0);--up:#0a7a4c;--down:#b8213f;position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--ink);font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
 #page-container .fc-page-wide:has(.rp){max-width:1280px!important;min-height:100%;background-image:radial-gradient(60% 420px at 12% 0,color-mix(in srgb,var(--ustore-primary,#1f5ce6) 17%,transparent),transparent),radial-gradient(50% 460px at 88% 120px,rgba(255,176,120,.24),transparent),radial-gradient(60% 520px at 55% 620px,rgba(236,140,200,.16),transparent),radial-gradient(70% 600px at 20% 1100px,color-mix(in srgb,var(--ustore-primary,#1f5ce6) 12%,transparent),transparent)!important}
 .rp button{font:inherit;color:inherit;cursor:pointer}
 .rp svg.lucide{width:17px;height:17px;flex:none}
@@ -229,6 +229,32 @@ html:not(.u-lite) .rp.is-in .rp-lines i i{animation:rp-wide .6s calc(var(--i)*60
 .rp-grid>.rp-tile:nth-child(n+7){grid-column:span 3}
 .rp-stack .rp-hero{grid-column:span 6}
 .rp-stack .rp-hero~.rp-tile{grid-column:span 3}
-.rp-stack .rp-grid>.rp-wide{grid-column:span 9}
+.rp-stack .rp-grid>.rp-wide{grid-column:1/-1}
 .rp-big{font-size:42px}
+}
+
+/* Qiziqish: ko'rgandan olgangacha, savatdagi pul, sharhlar */
+.rp-mid{display:block;font-size:27px;font-weight:850;line-height:1.15;letter-spacing:-.03em}
+.rp-mid+.rp-lines{margin-top:14px}
+.rp-left{display:flex;flex-direction:column;align-items:flex-start}.rp-left .rp-dark{margin-top:auto;translate:0 4px}.rp-left .rp-under{margin-bottom:14px}
+.rp-way>div{display:grid;gap:8px;margin-top:16px}
+.rp-way>div span{position:relative;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;overflow:hidden;border-radius:calc(14px*var(--ar,1));background:rgba(16,26,54,.05);font-size:14.5px}
+.rp-way>div i{position:absolute;inset:0 auto 0 0;width:var(--w);background:color-mix(in srgb,var(--p) calc(16% + var(--i)*12%),transparent);transform-origin:left}
+.rp-way>div :is(svg,b,strong){position:relative}
+.rp-way strong{margin-left:auto;font-size:18px;font-weight:850;font-variant-numeric:tabular-nums}
+.rp-stars{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:18px}
+.rp-stars>span b{display:block;font-size:38px;font-weight:850;line-height:1;letter-spacing:-.04em}.rp-stars>span small{color:var(--mute);font-size:12.5px}
+.rp-stars .rp-lines{gap:7px}.rp-stars .rp-lines em{display:none}
+.rp-hours .rp-bars{height:130px;gap:3px}
+.rp-foot{margin:2px 4px 0;color:var(--mute);font-size:12.5px}
+@media(max-width:699px){.rp-tabs{gap:0;overflow-x:auto;scrollbar-width:none}.rp-tabs button{padding:0 5px;font-size:13px;white-space:nowrap}}
+.rp-facts:has(>:nth-child(3):last-child)>:last-child{grid-column:1/-1}
+@media(min-width:900px){.rp-facts:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}.rp-facts:has(>:nth-child(3):last-child)>:last-child{grid-column:auto}}
+html:not(.u-lite) .rp.is-in .rp-way i{animation:rp-wide .6s calc(var(--i)*90ms) cubic-bezier(.2,.8,.2,1) backwards}
+@media(min-width:1100px){
+.rp-grid.rp-likes>.rp-tile{grid-column:span 4;order:1}
+.rp-likes>:is(.rp-way,.rp-left,.rp-rev){order:0!important}
+.rp-grid.rp-likes>.rp-way{grid-column:span 5}
+.rp-grid.rp-likes>.rp-left{grid-column:span 3}
+.rp-grid.rp-likes:not(:has(>.rp-left))>.rp-way{grid-column:span 8}
 }

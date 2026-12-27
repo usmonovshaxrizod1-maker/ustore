@@ -2475,6 +2475,11 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       if (order?.region === 'TASHKENT') return 'tashkent_city';
       return null;
     }
+    // Server hisobot nomlarini o'zbekcha beradi: ruscha sahifada tarjimasi chiqadi.
+    function reportLabel(v) {
+      if (uiLang !== 'ru') return v; const flat = (x) => String(x || '').replace(/[‘’`ʻʼ]/g, "'").toLowerCase(), k = flat(v);
+      return REGION_DEFS.find((r) => flat(r.nameUz) === k)?.nameRu || { "naqd": 'Наличные', "naqd pul": 'Наличные', "karta": 'Карта', "click (avtomatik)": 'Click (авто)', "payme (avtomatik)": 'Payme (авто)', "uzum (avtomatik)": 'Uzum (авто)', "noma'lum": 'Не указано' }[k] || v;
+    }
     function payMethodLabel(v) { return v === 'CASH' ? tr('Naqd pul','Наличные') : (v === 'CARD' ? tr('Karta','Карта') : (v || '')); }
 
     const STATUS_LABELS_BY_LANG = {
@@ -4784,7 +4789,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       return { period: reportsPeriod };
     }
     function reportsInvalidateAll() {
-      reportOverviewData = null; reportSalesData = null; reportCustomerData = null; reportProductData = null;
+      reportOverviewData = null; reportSalesData = null; reportCustomerData = null; reportProductData = null; reportInsightsData = null; reportInsightsError = null;
       reportSalesProductPage = 1; reportCustomerPage = 1; reportProductPage = 1;
     }
     const REPORT_PERIOD_LABELS = {
@@ -4811,6 +4816,23 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       else if (reportsActiveTab === 'SALES') loadReportSalesLazy();
       else if (reportsActiveTab === 'CUSTOMERS') loadReportCustomerLazy();
       else if (reportsActiveTab === 'PRODUCTS') loadReportProductLazy();
+      if (['INTEREST', 'SALES', 'PRODUCTS'].includes(reportsActiveTab)) loadReportInsightsLazy();
+    }
+
+    let reportInsightsData = null, reportInsightsError = null, reportInsightsRun = 0;
+    async function loadReportInsightsLazy() {
+      if (reportInsightsData) return;
+      const run = ++reportInsightsRun; reportInsightsError = null;
+      try {
+        const data = await callApi('get_report_insights', reportsPeriodParams());
+        if (run !== reportInsightsRun) return;
+        reportInsightsData = data;
+      } catch (e) {
+        if (run !== reportInsightsRun) return;
+        console.error('Qiziqish hisoboti yuklanmadi:', e);
+        reportInsightsError = e?.message || 'failed';
+      }
+      if (activePage === 'REPORTS' && reportsActiveTab !== 'OVERVIEW') render();
     }
 
     async function loadReportOverviewLazy(force = false) {

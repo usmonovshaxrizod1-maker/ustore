@@ -150,7 +150,7 @@ window.UDashboards = (() => {
   const regionList = (data) => {
     if (!data.regions.length) return '';
     const max = Math.max(1, ...data.regions.map((r) => num(r.count)));
-    return `<section class="ud-tile">${head(data.tr('Hududlar', 'Регионы'))}<div class="ud-best">${data.regions.map((r, i) => `<div style="--w:${Math.max(6, Math.round((num(r.count) / max) * 100))}%;--i:${i}"><span>${esc(r.label)}</span><b>${num(r.count)}</b><i></i></div>`).join('')}</div></section>`;
+    return `<section class="ud-tile">${head(data.tr('Hududlar', 'Регионы'))}<div class="ud-best">${data.regions.map((r, i) => `<div style="--w:${Math.max(6, Math.round((num(r.count) / max) * 100))}%;--i:${i}"><span>${esc(reportLabel(r.label))}</span><b>${num(r.count)}</b><i></i></div>`).join('')}</div></section>`;
   };
 
   const trend = (data) => {
