@@ -1,4 +1,4 @@
-/* UStorE: 15 ta bosh sahifa. Har biri istalgan mos ko'rinishda (ustore-ui.js) chiziladi.
+/* UStorE: 16 ta bosh sahifa. Har biri istalgan mos ko'rinishda (ustore-ui.js) chiziladi.
    Umumiy qismlar tepada: avtomatik banner, kun tovari, soat, almashinuvchi blok, uzluksiz tovarlar. */
 window.UHomes = (() => {
   'use strict';
@@ -7,7 +7,7 @@ window.UHomes = (() => {
   let timers = [], watchers = [], offs = [];
   const every = (ms, fn) => timers.push(setInterval(() => { if (!doc.hidden && !$('#u-product') && !$('#u-find') && !doc.documentElement.classList.contains('hl-open')) fn(); }, ms));
   const on = (el, name, fn, opt) => { el.addEventListener(name, fn, opt); offs.push(() => el.removeEventListener(name, fn, opt)); };
-  function stop() { timers.forEach(clearInterval); watchers.forEach((w) => w.disconnect()); offs.forEach((f) => f()); timers = []; watchers = []; offs = []; }
+  function stop() { window.URail?.stop(); timers.forEach(clearInterval); watchers.forEach((w) => w.disconnect()); offs.forEach((f) => f()); timers = []; watchers = []; offs = []; }
 
   /* ================= Umumiy bo'laklar ================= */
 
@@ -346,7 +346,10 @@ window.UHomes = (() => {
     return `<div class="h-split${day ? '' : ' is-one'}">${slides(tops(d))}${day}</div>${cats(d, 'ring')}${d.sale.length > 3 ? frame(say(`Hamyonbop: −${maxOff(d)}% gacha`, `Выгодно: до −${maxOff(d)}%`), d.sale, 'data-u="sale"') : ''}${sec(say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}${big.map(([c, l], i) => frame(esc(c.name), l, goCat(c), i + 1)).join('')}${feed('ramka', d, used)}`;
   }
 
-  const make = { klassik, top, bloklar, tezkor, yordamchi, kutish, rasta, oqim, yorliq, sahna, bolim, maqsad, kun, juft, ramka };
+  /* 16. Ilgich (faqat kiyim do'koni): kiyimlar ilgichda, tagida katalog va qolgan tovarlar. */
+  function ilgich(d) { const r = window.URail?.html(d) || ''; return `${r || slides(tops(d))}${d.banners.length && r ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : ''}${cats(d, 'ring')}${feed('ilgich', d)}`; }
+
+  const make = { ilgich, klassik, top, bloklar, tezkor, yordamchi, kutish, rasta, oqim, yorliq, sahna, bolim, maqsad, kun, juft, ramka };
   const html = (id, d, st) => { cfg = st?.helper || {}; return (make[id] || klassik)(d); };
 
   /* ================= Harakat ================= */
@@ -374,7 +377,7 @@ window.UHomes = (() => {
     on(doc, 'pointermove', move, { passive: true }); on(doc, 'pointerdown', move, { passive: true });
   }
   function mount(id, root) {
-    window.UPlain?.dress(root);
+    window.UPlain?.dress(root); if (id === 'ilgich') window.URail?.mount(root);
     $$('.u-slides', root).forEach(runSlides); $$('[data-spin]', root).forEach(runSpin); growFeed(root);
     if ($('.h-face', root) && !UUI.lite) runEyes(root);
     if ($('.h-ask', root)) root.addEventListener('submit', (e) => { const f = e.target.closest('[data-ask-form]'); if (!f) return; e.preventDefault(); const q = f.elements.y.value.trim(); clearAsk(); ask.text = q; f.elements.y.blur(); reask(q ? '.y-res' : '.y-ask'); });
@@ -387,7 +390,7 @@ window.UHomes = (() => {
   function repair() { const box = $('.h-pair'); if (box) { box.innerHTML = pairHtml(B().data()); window.UPlain?.dress(box); } }
   function act2(b) {
     const h = b.dataset.h, i = Number(b.dataset.i), v = b.dataset.v;
-    if (h === 'slide') slideTo(b.closest('.u-slides'), i); else if (h === 'step') { const box = b.closest('.u-slides'); slideTo(box, Number(box.dataset.at || 0) + i); }
+    if (h.startsWith('rail-')) window.URail?.act(h, b); else if (h === 'slide') slideTo(b.closest('.u-slides'), i); else if (h === 'step') { const box = b.closest('.u-slides'); slideTo(box, Number(box.dataset.at || 0) + i); }
     else if (h === 'turn') turn(b.closest('[data-spin]'), i);
     else if (h === 'up') { if (scrollY > 2400) scrollTo(0, 1200); scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (h === 'cheap') B().go({ id: null, sort: 'low', max: Number(v) || 0 }); else if (h === 'dear') B().go({ id: null, sort: 'high' });

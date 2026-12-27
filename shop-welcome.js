@@ -53,7 +53,7 @@
   // Do'konning o'z ranglari va shakli ma'lum bo'lishi bilan salomlashuv o'rniga
   // o'sha sahifaning konturi chiziladi: tovar kelganda hech narsa sakramaydi.
   const SHAPES = {
-    klassik: 'hero row two', top: 'title stage row', bloklar: 'hero tiles', tezkor: 'row list list', yordamchi: 'line tiles two', kutish: 'stage line two', rasta: 'chips shelf shelf',
+    klassik: 'hero row two', ilgich: 'stage line row two', top: 'title stage row', bloklar: 'hero tiles', tezkor: 'row list list', yordamchi: 'line tiles two', kutish: 'stage line two', rasta: 'chips shelf shelf',
     oqim: 'chips hero row two', yorliq: 'hero row chips two', sahna: 'full', bolim: 'hero row two', maqsad: 'row chips hero two', kun: 'stage row two', juft: 'stage row two', ramka: 'hero row two',
   };
   const UI_IDS = ['hozirgi','glass','minimal','tungi','jurnal','bento','market','yumshoq','dadil','milliy'];

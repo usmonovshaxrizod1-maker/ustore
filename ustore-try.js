@@ -29,7 +29,7 @@ window.UTry = (() => {
     if (quiet) paintColor(); else draw();
   }
   function rename(name) { real ||= { contact: shopContact, logo: shopLogoUrl }; name = name.trim(); shopContact = name ? { ...real.contact, name } : real.contact; shopLogoUrl = name ? null : real.logo; render(); }
-  function lucky() { const any = (l) => l[Math.floor(Math.random() * l.length)], ui = any(UUI.list.filter((u) => u.id !== now().ui)); own = false; set({ ui: ui.id, home: any(ui.homes), palette: any(ui.palettes).id, tint: '' }); }
+  function lucky() { const any = (l) => l[Math.floor(Math.random() * l.length)], ui = any(UUI.list.filter((u) => u.id !== now().ui)); own = false; set({ ui: ui.id, home: any(UUI.homesOf(ui)), palette: any(ui.palettes).id, tint: '' }); }
 
   const L = (x, k = '') => (uiLang === 'ru' ? x[`${k}Ru`] || x.ru : x[`${k}Uz`] || x.uz);
 
@@ -58,7 +58,7 @@ window.UTry = (() => {
       <nav class="ut-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-ut="tab" data-v="${k}" aria-selected="${tab === k}">${l}</button>`).join('')}</nav>
       <div class="ut-body" data-k="body">
         <div class="ut-sec" data-s="name"><h3>${say('Do‘kon nomi', 'Название магазина')}</h3><input data-name maxlength="22" value="${esc(typed)}" placeholder="${say('Nomingizni yozing', 'Напишите своё название')}" autocomplete="off" enterkeyhint="done"></div>
-        <div class="ut-sec ut-pair" data-s="look"><h3>${say('Ko‘rinish', 'Вид')}</h3><h3>${say('Bosh sahifa', 'Главная')}</h3>${names('ui', UUI.list, ui.id)}${names('home', UUI.homes.filter((h) => ui.homes.includes(h.id)), home)}</div>
+        <div class="ut-sec ut-pair" data-s="look"><h3>${say('Ko‘rinish', 'Вид')}</h3><h3>${say('Bosh sahifa', 'Главная')}</h3>${names('ui', UUI.list, ui.id)}${names('home', UUI.homes.filter((h) => UUI.homesOf(ui).includes(h.id)), home)}</div>
         <div class="ut-sec" data-s="color"><h3>${say('Rang', 'Цвет')}</h3>${colorHtml(s, ui)}</div>
       </div>
       <footer><a href="${SITE}" target="_blank" rel="noopener">${say('Shu dizaynda do‘kon ochish', 'Открыть магазин с этим дизайном')}${ico('go')}</a></footer></section>` : `<button type="button" class="ut-go" data-ut="open"><i></i><span class="is-long">${say('Dizaynni o‘zgartiring', 'Меняйте дизайн')}</span><span class="is-short">${say('Dizayn', 'Дизайн')}</span></button>`;

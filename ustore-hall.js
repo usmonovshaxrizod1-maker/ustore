@@ -71,7 +71,7 @@ window.UHall = (() => {
       ${preview ? '' : `<div class="hl-card-do">${line && !many ? `<div class="hl-step"><button type="button" data-hl="less" aria-label="−1">${svg('minus')}</button><b>${line.qty}</b><button type="button" data-hl="add" aria-label="+1">${svg('plus')}</button></div>` : `<button type="button" class="hl-add" data-hl="${many ? 'more' : 'add'}">${many ? say('Rang va o‘lcham', 'Цвет и размер') : say('Savatga', 'В корзину')}</button>`}<button type="button" class="hl-more" data-hl="more">${say('Batafsil', 'Подробнее')}</button></div>`}`;
     box.hidden = false; root.classList.add('has-card');
   }
-  function unpick() { picked = null; if (root?.classList.contains('has-info')) { root.classList.remove('has-info'); B().closeProduct(true); } root?.classList.remove('has-card'); const b = root?.querySelector('.hl-card'); if (b) b.hidden = true; }
+  function unpick() { picked = null; engine?.unpick?.(); if (root?.classList.contains('has-info')) { root.classList.remove('has-info'); B().closeProduct(true); } root?.classList.remove('has-card'); const b = root?.querySelector('.hl-card'); if (b) b.hidden = true; }
   // Tovar bosildi: yaqin turgan bo'lsa darrov savatga tushadi. Rangi yoki o'lchami bor tovarda avval tanlanadi.
   function pick(id, close) { const p = products.find((x) => x.id === id); if (!p) return; if (close && !preview && !productVariants(p).length && totals().n >= 0) add(id); else sheet(id); }
   function add(id) {
@@ -105,7 +105,7 @@ window.UHall = (() => {
 
   const css = () => new Promise((ok) => { if (doc.getElementById('hl-css')) return ok(); const l = doc.createElement('link'); l.id = 'hl-css'; l.rel = 'stylesheet'; l.href = './ustore-hall.css?v=2'; l.onload = l.onerror = () => ok(); doc.head.append(l); });
   const script = (src) => new Promise((ok, no) => { const s = doc.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); loadingJs = null; no(new Error('load')); }; doc.head.append(s); });
-  const js = () => (loadingJs ||= Promise.all([window.UHallEngine || script('./ustore-hall-3d.min.js?v=2'), window.ULex || script('./ustore-lex.js?v=1')]));
+  const js = () => (loadingJs ||= Promise.all([window.UHallEngine || script('./ustore-hall-3d.min.js?v=3'), window.ULex || script('./ustore-lex.js?v=1')]));
 
   async function open(opt = {}) {
     preview = opt.preview === true; if (root || !(preview ? enough() : available())) return; await css(); root = doc.createElement('div'); root.id = 'ustore-hall'; root.classList.toggle('is-preview', preview); root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', say('3D zal', '3D зал'));

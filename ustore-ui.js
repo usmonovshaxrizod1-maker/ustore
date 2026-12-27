@@ -83,6 +83,7 @@ window.UUI = (() => {
     { id: 'yordamchi', uz: 'Yordamchi', ru: 'Помощник', noteUz: 'Savol berib topib beradi', noteRu: 'Подбирает по вопросам' },
     { id: 'kutish', uz: 'Aksiya', ru: 'Акция', noteUz: 'Banneringiz va aksiya soati', noteRu: 'Ваш баннер и таймер акции' },
     { id: 'rasta', uz: 'Rasta', ru: 'Полки', noteUz: 'Har katalog bitta tokcha', noteRu: 'Полка на каждый каталог' },
+    { id: 'ilgich', uz: 'Ilgich', ru: 'Вешалка', noteUz: 'Kiyimlar ilgichda buriladi', noteRu: 'Одежда поворачивается на вешалке' },
   ];
 
   const get = (id) => list.find((u) => u.id === id) || list[0];
@@ -152,6 +153,9 @@ window.UUI = (() => {
   function clear() { if (!applied) return; applied = ''; delete root.dataset.ui; delete root.dataset.tone; delete root.dataset.aui; delete root.dataset.atone; }
   // Har bir ko'rinishda hamma bosh sahifa bor; ro'yxat boshida unga eng yarashganlari turadi.
   for (const u of list) for (const h of homes) if (!u.homes.includes(h.id)) u.homes.push(h.id);
-  const homeFor = (style) => { const ui = get(style?.ui); return ui.homes.includes(style?.home) ? style.home : ui.homes[0]; };
-  return { scope, fontUrl, list, homes, get, palette, colors, apply, admin, clear, homeFor, lum, mix, ratio, isHex, onColor, lite };
+  // Ilgich faqat kiyim do'koniga: tovarlar kelmaguncha tanlov o'zgarmaydi.
+  const goods = () => (typeof products !== 'undefined' ? products : []);
+  const homesOf = (ui) => (window.URail?.fits(goods()) ? ui.homes : ui.homes.filter((h) => h !== 'ilgich'));
+  const homeFor = (style) => { const ui = get(style?.ui), h = style?.home; return !ui.homes.includes(h) || (h === 'ilgich' && goods().length && window.URail && !homesOf(ui).includes(h)) ? ui.homes[0] : h; };
+  return { scope, fontUrl, list, homes, get, palette, colors, apply, admin, clear, homeFor, homesOf, lum, mix, ratio, isHex, onColor, lite };
 })();

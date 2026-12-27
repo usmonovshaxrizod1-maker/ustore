@@ -206,8 +206,9 @@ window.UBuyer = (() => {
   }
   function repaintKinds() {
     const p = products.find((x) => String(x.id) === String(sel.id)); if (!p) return;
-    $$('.u-kinds').forEach((el) => { el.innerHTML = kindsHtml(p); }); $$('.u-bar').forEach((el) => { el.innerHTML = buyBar(p); });
-    const img = variantDisplayImage(p, sel.size, sel.color); const shot = $('.u-pick .u-shot img'); if (shot && img && shot.src !== img) shot.src = img;
+    const mine = (el) => { const f = el.closest('[data-for]'); return !f || f.dataset.for === String(p.id); };
+    $$('.u-kinds').filter(mine).forEach((el) => { el.innerHTML = kindsHtml(p); }); $$('.u-bar').filter(mine).forEach((el) => { el.innerHTML = buyBar(p); });
+    const img = variantDisplayImage(p, sel.size, sel.color); window.URail?.sync(p, img); const shot = $('.u-pick .u-shot img'); if (shot && img && shot.src !== img) shot.src = img;
     const strip = $('#u-product .u-gallery'); if (strip) { const at = $$('img', strip).findIndex((i) => i.getAttribute('src') === img); if (at >= 0) strip.scrollTo({ left: at * strip.clientWidth, behavior: 'smooth' }); }
   }
 
@@ -341,7 +342,9 @@ window.UBuyer = (() => {
 
   doc.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-u]'); if (!b || !isOn()) return;
-    const act = b.dataset.u, id = b.dataset.id, v = b.dataset.v;
+    const act = b.dataset.u, id = b.dataset.id, v = b.dataset.v, own = b.closest('[data-for]')?.dataset.for;
+    // Ilgichdagi tanlov boshqa tovar sahifasi ochilib yopilgandan keyin ham o'z tovariniki bo'lib qoladi.
+    if (own && String(sel.id) !== own && ['color', 'size', 'sel'].includes(act)) choose(products.find((x) => String(x.id) === own) || {});
     if (act === 'tab') { closeSheet(true); closeFind(); closeProduct(true); if (b.dataset.tab === 'categories' && currentTab === 'categories') Object.assign(cata, { id: null, q: '', likes: false, shown: STEP }); const same = currentTab === b.dataset.tab && !activePage; switchTab(b.dataset.tab); scrollTo({ top: 0, behavior: same ? 'smooth' : 'auto' }); }
     else if (act === 'menu') window.UHead.openMenu();
     else if (act === 'offer-x') closePage();
@@ -360,7 +363,7 @@ window.UBuyer = (() => {
     else if (act === 'sheet-x') closeSheet(); else if (act === 'p-x') closeProduct(); else if (act === 'share') void share(id);
     else if (act === 'color') { sel.color = v; const p = products.find((x) => String(x.id) === String(sel.id)); const vs = productVariants(p).filter((x) => x.color === v); if (!vs.some((x) => (x.size || null) === sel.size && Number(x.qty) > 0)) sel.size = (vs.find((x) => Number(x.qty) > 0) || vs[0])?.size || null; repaintKinds(); }
     else if (act === 'size') { sel.size = v; repaintKinds(); }
-    else if (act === 'sel') { const p = products.find((x) => String(x.id) === String(sel.id)), k = productVariants(p).length; const now = Number(cart[cartKey(p.id, k ? sel.size : null, k ? sel.color : null)]?.qty) || 0; if (setQty(p, k ? sel.size : null, k ? sel.color : null, now + Number(b.dataset.d))) $$('.u-bar').forEach((el) => { el.innerHTML = buyBar(p); }); }
+    else if (act === 'sel') { const p = products.find((x) => String(x.id) === String(sel.id)), k = productVariants(p).length; const now = Number(cart[cartKey(p.id, k ? sel.size : null, k ? sel.color : null)]?.qty) || 0; if (setQty(p, k ? sel.size : null, k ? sel.color : null, now + Number(b.dataset.d))) repaintKinds(); }
     else if (act === 'shot') { const strip = $('#u-product .u-gallery'); strip.scrollTo({ left: Number(b.dataset.i) * strip.clientWidth, behavior: 'smooth' }); }
     else if (act === 'deal') openCampaignDetail(b.dataset.kind, id); else if (act === 'banner') openBannerTarget(id);
     else if (act === 'home') window.UHomes.act(b, e);
@@ -369,5 +372,5 @@ window.UBuyer = (() => {
   doc.addEventListener('input', (e) => { if (/^u-(min|max)$/.test(e.target.name || '')) e.target.value = num(e.target.value) ? spaced(num(e.target.value)) : ''; });
   doc.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !isOn()) return; if ($('#u-sheet')) closeSheet(); else if ($('#u-product')) closeProduct(); });
 
-  return { closed, icons: PATHS, isOn, sample, shell, home, catalog, offer, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
+  return { closed, icons: PATHS, isOn, sample, shell, home, catalog, offer, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, choose, kindsHtml, buyBar, shotOf: (p) => { choose(p); return variantDisplayImage(p, sel.size, sel.color) || info(p).full; }, go, guest, liked, wait, cats, subtree, setQty };
 })();

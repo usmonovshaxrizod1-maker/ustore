@@ -225,6 +225,20 @@ export function createHall(host, opt) {
   function drawTag(i, it) { const cc = i % tagRow, rr = (i / tagRow) | 0, X = 0, Y = 0; tx.save(); tx.scale(1 / tagK, 1 / tagK); tx.translate(cc * 256, rr * 102); tx.fillStyle = it.off ? '#ffe14d' : '#ffffff'; tx.fillRect(X + 1, Y + 1, 254, 100); tx.textAlign = 'left'; tx.textBaseline = 'alphabetic'; tx.fillStyle = '#5b6068'; tx.font = '600 21px system-ui, sans-serif'; let n = it.name; while (tx.measureText(n).width > 228 && n.length > 4) n = `${n.slice(0, -2).trimEnd()}…`; tx.fillText(n, X + 14, Y + 32); tx.fillStyle = '#111418'; let size = 50; do { tx.font = `800 ${size}px system-ui, sans-serif`; size -= 3; } while (tx.measureText(it.price).width > 230 && size > 24); tx.fillText(it.price, X + 13, Y + 82); tx.restore(); return [(cc * 256 + 2) / tagK / 2048, 1 - (rr * 102 + 101) / tagK / tagH, (cc * 256 + 254) / tagK / 2048, 1 - (rr * 102 + 1) / tagK / tagH]; }
   { const tb = new Batch(); for (const p of places) { const tw = Math.min(0.29, p.slot.w * 0.94); tb.face(p.M, p.slot.x, p.slot.tag[0], p.slot.tag[1], tw, tw * 0.4, tagOf(p.it)); } world.add(tb.mesh(Mt.tag)); T.tag.needsUpdate = true; }
   const arc = total > 260 ? 5 : 8;
+  // Ilgichdagi kiyim: tanlanganda (yoki ro'parasida turilganda) o'z ilgichida oldi bilan buriladi va sal oldinga chiqadi.
+  let spun = null; const spins = new Set();
+  function spin(p) { const h = p?.hung || null; if (spun === h) return; if (spun) spun.want = 0; spun = h; if (h) { h.want = 1; h.k ??= 0; h.yaw = p.yaw; spins.add(h); } wake(); }
+  function spinStep(dt) {
+    for (const h of [...spins]) {
+      const g = atlases[h.a].mesh?.geometry.attributes.position; if (!g || h.to > g.count) { spins.delete(h); continue; } h.base ||= g.array.slice(h.from * 3, h.to * 3); h.k += (h.want - h.k) * Math.min(1, dt * 7); if (Math.abs(h.want - h.k) < 0.003) h.k = h.want;
+      const e = ease(h.k), a = -h.turn * e, c = Math.cos(a), s = Math.sin(a), fx = Math.sin(h.yaw) * 0.17 * e, fz = Math.cos(h.yaw) * 0.17 * e, o = g.array;
+      for (let i = 0, j = h.from * 3; i < h.base.length; i += 3, j += 3) { const x = h.base[i] - h.c[0], z = h.base[i + 2] - h.c[2]; o[j] = h.c[0] + x * c + z * s + fx; o[j + 1] = h.base[i + 1]; o[j + 2] = h.c[2] - x * s + z * c + fz; }
+      g.addUpdateRange(h.from * 3, h.base.length); g.needsUpdate = true; if (h.k === h.want && !h.want) spins.delete(h);
+    }
+    return [...spins].some((h) => h.k !== h.want);
+  }
+  // Ro'parada turgan kiyim: ekran o'rtasiga eng yaqin, 1,9 metrdan yaqin bo'lgani.
+  function facing() { let best = null, near2 = 0.2; for (const p of places) { if (!p.hung) continue; const q = centre(p), dx = q[0] - me.x, dz = q[2] - me.z, d = Math.hypot(dx, dz); if (d > 1.9) continue; let a = Math.atan2(-dx, -dz) - me.yaw; a = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) + Math.abs(Math.atan2(q[1] - 1.58, d) - me.pitch) * 0.35; if (a < near2) { near2 = a; best = p; } } return best; }
   function placeGoods() { // faqat yangi surat kelgan qismlar qayta teriladi
     atlases.forEach((a, n) => {
       if (!a.dirty) return; a.dirty = false; const b = new Batch(), owner = [];
@@ -232,13 +246,14 @@ export function createHall(host, opt) {
         const { it, slot, M, few } = p, cell = cells.get(it.id); if (cell?.a !== n) continue; let h = slot.h * (it.size || 1), w = h * cell.ratio, before = b.i.length / 3;
         if (slot.hang) {
           if (w > 0.66) { w = 0.66; h = w / cell.ratio; } const turn = Math.acos(clamp(slot.w * 1.12 / w, 0.5, 1)), c = Math.cos(turn), s2 = Math.sin(turn), wide = turn < 0.05 ? clamp(Math.floor(slot.w / (w * 0.72)), 1, 4) : 1, deep2 = few <= 2 ? 3 : few <= 4 ? 2 : 1;
-          for (let row = deep2 - 1; row >= 0; row--) for (let k = 0; k < wide; k++) { const cx = slot.x + (k - (wide - 1) / 2) * slot.w / wide + row * 0.03, cz = slot.z - row * 0.1 + (k % 2) * 0.03, R2 = (q) => M([cx + q[0] * c + q[2] * s2, q[1], cz - q[0] * s2 + q[2] * c]); b.bulge(R2, 0, slot.y + slot.h - h, 0, w, h, cell.uv, 0, 1 - row * 0.3); }
+          for (let row = deep2 - 1; row >= 0; row--) for (let k = 0; k < wide; k++) { const cx = slot.x + (k - (wide - 1) / 2) * slot.w / wide + row * 0.03, cz = slot.z - row * 0.1 + (k % 2) * 0.03, R2 = (q) => M([cx + q[0] * c + q[2] * s2, q[1], cz - q[0] * s2 + q[2] * c]); if (!row && !k && turn > 0.05) p.hung = { a: n, from: b.p.length / 3, turn, c: M([cx, 0, cz]) }; b.bulge(R2, 0, slot.y + slot.h - h, 0, w, h, cell.uv, 0, 1 - row * 0.3); }
         } else {
           const maxW = slot.w * 0.97; if (w > maxW) { w = maxW; h = w / cell.ratio; } const n2 = clamp(Math.floor(slot.w / (w * 1.06)), 1, 7), pitch = n2 > 1 ? Math.min(slot.w / n2, w * 1.22) : 0, depth = cell.photo ? 0 : Math.min(0.11, w * 0.34), back = few >= 5 ? 1 : slot.rows;
           for (let row = back - 1; row >= 0; row--) for (let k = 0; k < n2; k++) { const x = slot.x + (k - (n2 - 1) / 2) * pitch, z = slot.z - row * (slot.gap || Math.min(0.14, depth * 1.5 + 0.05)); if (cell.photo) b.bulge(M, x, slot.y, z + 0.03, w * 0.94, h * 0.94, cell.uv, 0, 0.96 - row * 0.3); else b.bulge(M, x, slot.y, z, w, h, cell.uv, depth, (slot.light || 1) * (1 - row * 0.36), arc); }
         }
-        for (let t = before; t < b.i.length / 3; t++) owner[t] = p;
+        for (let t = before; t < b.i.length / 3; t++) owner[t] = p; if (p.hung?.a === n) p.hung.to = b.p.length / 3;
       }
+      if (spun?.a === n) spun = null; for (const h of [...spins]) if (h.a === n) spins.delete(h);
       for (const g of [a.mesh, a.mirror]) if (g) { g.parent.remove(g); g.geometry.dispose(); } if (!b.i.length) return;
       a.t.needsUpdate = true; a.mesh = b.mesh(a.m); a.mesh.userData = { owner, a }; world.add(a.mesh); a.mirror = new Mesh(a.mesh.geometry, a.m); a.mirror.matrixAutoUpdate = false; mirror.add(a.mirror);
     });
@@ -283,7 +298,7 @@ export function createHall(host, opt) {
   }
   function setTier(t) { tier = clamp(t, 0, 4); mirror.visible = tier < 2; Mt.floor.transparent = tier < 2; Mt.floor.opacity = tier < 2 ? (night ? 0.8 : 0.86) : 1; Mt.floor.needsUpdate = true; resize(); }
   function frame(now) {
-    raf = 0; if (!alive) return; const raw = now - last, dt = Math.min(0.05, raw / 1000); last = now; const moving = step(dt); draw();
+    raf = 0; if (!alive) return; const raw = now - last, dt = Math.min(0.05, raw / 1000); last = now; const walking = step(dt); spin(picked && Math.hypot(me.x - picked.q[0], me.z - picked.q[2]) < 3.2 ? (picked.p.hung ? picked.p : null) : facing()); const moving = spinStep(dt) || walking; draw();
     // Sekin qurilma: sifat bosqichma-bosqich tushadi, yurish silliq qoladi.
     if (moving && raw < 400) { sum += raw; if (++frames >= 24) { const avg = sum / frames; frames = sum = 0; slow = avg > 24 ? slow + 1 : 0; if (slow >= 2 && tier < 4) { slow = 0; setTier(tier + 1); } } }
     idle = moving ? 0 : idle + 1; onMove?.(near()); if (idle < 6) raf = requestAnimationFrame(frame);
@@ -300,7 +315,7 @@ export function createHall(host, opt) {
   function tap(px, py) {
     v2.set(px / host.clientWidth * 2 - 1, -py / host.clientHeight * 2 + 1); cam.updateMatrixWorld(); ray.setFromCamera(v2, cam);
     const hit = ray.intersectObjects(atlases.map((a) => a.mesh).filter(Boolean), false).find((h) => solidAt(h)); const o3 = ray.ray, t = o3.direction.y < -0.02 ? -o3.origin.y / o3.direction.y : Infinity;
-    if (hit && hit.distance < 9) { const p = hit.object.userData.owner[hit.faceIndex]; if (p) { const close = hit.distance < 4.6; picked = { p, q: centre(p) }; if (!close) walkTo(p); onPick?.(p.it.id, close); return; } }
+    if (hit && hit.distance < 9) { const p = hit.object.userData.owner[hit.faceIndex]; if (p) { const close = hit.distance < 4.6; picked = { p, q: centre(p) }; if (!close) walkTo(p); else wake(); onPick?.(p.it.id, close); return; } }
     if (t < 16) { goal = { x: clamp(o3.origin.x + o3.direction.x * t, X0 + R, X1 - R), z: clamp(o3.origin.z + o3.direction.z * t, -L + R, Z1 - 0.6) }; wake(); }
   }
   // Suratning shaffof joyi bosilsa, orqasidagi tovar olinadi.
@@ -324,7 +339,7 @@ export function createHall(host, opt) {
 
   el.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (alive) onFail?.('lost'); }); const ro = new ResizeObserver(resize); ro.observe(host);
   return {
-    input, wake, tap, goBay, goDesk, fillCart, screenOf, turn(dx, dy) { me.yaw += dx * 0.0042; me.pitch = clamp(me.pitch + dy * 0.0044, PMIN, PMAX); look2 = null; wake(); }, peek(v) { me.peekTo = v; wake(); }, steer(v) { if (v === me.steerTo) return; me.steerTo = v; wake(); }, near, setTier, state: () => ({ ...me, tier, units: units.length, W, isles, atlases: atlases.length, cell: CELL, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, L }), place: (x, z, yaw, pitch = -0.05) => { Object.assign(me, { x, z, yaw, pitch }); wake(); },
+    input, wake, tap, unpick() { picked = null; wake(); }, spun: () => (spun ? { turn: spun.turn, k: spun.k } : null), goBay, goDesk, fillCart, screenOf, turn(dx, dy) { me.yaw += dx * 0.0042; me.pitch = clamp(me.pitch + dy * 0.0044, PMIN, PMAX); look2 = null; wake(); }, peek(v) { me.peekTo = v; wake(); }, steer(v) { if (v === me.steerTo) return; me.steerTo = v; wake(); }, near, setTier, state: () => ({ ...me, tier, units: units.length, W, isles, atlases: atlases.length, cell: CELL, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, L }), place: (x, z, yaw, pitch = -0.05) => { Object.assign(me, { x, z, yaw, pitch }); wake(); },
     destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); for (const s of [scene, cartScene]) s.traverse((m) => m.geometry?.dispose()); Object.values(Mt).forEach((m) => m.dispose()); for (const a of atlases) { a.m.dispose(); a.t.dispose(); } Object.values(T).forEach((t) => t.dispose()); renderer.dispose(); renderer.forceContextLoss(); el.remove(); },
   };
 }
