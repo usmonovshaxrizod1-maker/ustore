@@ -7702,6 +7702,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
           }).join('')}<button onclick="openStorefrontInfoPage('seller')"><i data-lucide="store"></i><span>${tr('Sotuvchi haqida','О продавце')}</span><i data-lucide="chevron-right"></i></button></section>
         </div>
         <div class="fc-storefront-footer-attribution"><b>© ${new Date().getFullYear()} ${escapeHtml(shopDisplayName())}</b><span><button onclick="openStorefrontInfoPage('terms')">${tr('Shartlar','Условия')}</button><span>·</span><button onclick="openStorefrontInfoPage('privacy')">${tr('Maxfiylik','Конфиденциальность')}</button></span><a href="https://ustr.uz" target="_blank" rel="noopener noreferrer">${tr('UStorE platformasida ishlaydi','Работает на платформе UStorE')}</a></div>
+        ${window.UDemo?.on ? `<p class="fc-demo-credit">${tr('Rasmlar','Фото')}: <a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html" target="_blank" rel="noopener noreferrer">Amazon Berkeley Objects</a>, Amazon.com, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. ${tr('Rasmlar kesilgan va tahrirlangan.','Фото обрезаны и изменены.')}</p>` : ''}
       </footer>`;
     }
 
@@ -22231,7 +22232,7 @@ if (activePopupModal === 'LOGO_CROP') {
       try {
         // boot endi faqat auth + foydalanuvchi holati + shop settings. Orders/users/admins bu yerda yuklanmaydi.
         const bootData = await callApi('boot', {});
-        if (bootData.demo && !bootData.isAdmin) { await ensureScript('./ustore-demo.js?v=1'); await UDemo.start(bootData); }
+        if (bootData.demo && !bootData.isAdmin) { await ensureScript('./ustore-demo.js?v=2'); await UDemo.start(bootData); }
         currentTgId = bootData.tgId;
         isSuperAdmin = bootData.isSuperAdmin;
         staffRole = bootData.staffRole || null;

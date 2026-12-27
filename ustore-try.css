@@ -53,3 +53,4 @@ body.is-demo #action-toast{bottom:calc(160px + env(safe-area-inset-bottom))!impo
 @media (min-width:900px){#ud-role{left:50%;bottom:24px;transform:translateX(-50%)}#ud-role button{padding:0 22px}}
 @media (min-width:1024px){body.uc-admin .ut-go{left:260px}html body.uc-admin.ut-push{padding-left:644px!important}body.uc-admin.ut-push>:is(#u-top,#app-content){zoom:1!important}body.uc-admin.ut-push #uc-admin-nav{left:408px}body.uc-admin.ut-push #page-container{left:644px}}
 @media (prefers-reduced-motion:reduce){#ud-role *{animation:none!important;transition:none!important}}
+.fc-demo-credit{margin:0;padding:12px 16px 4px;color:inherit;font-size:12px;line-height:1.5;text-align:center;opacity:.75}.fc-demo-credit a{color:inherit;text-decoration:underline}

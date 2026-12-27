@@ -42,7 +42,7 @@ window.UDemo = (() => {
   function ready() {
     document.body.classList.add('is-demo'); drawRole();
     if (document.getElementById('ustore-try') || window.UTry) return;
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = './ustore-try.css?v=1'; document.head.append(css);
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = './ustore-try.css?v=2'; document.head.append(css);
     ensureScript('./ustore-try.js?v=1').then(() => UTry.start(null, { fresh })).catch(() => {});
   }
   function reset() { clearTimeout(saving); store = null; try { sessionStorage.removeItem(KEY); sessionStorage.removeItem(STORE); } catch (_) { /* yopiq xotira */ } forget(); location.reload(); }
