@@ -92,8 +92,11 @@ window.URail = (() => {
   async function hang() {
     const s = live, run = ++s.run, d = B().data(), pool = groups(d).all.filter((p) => !s.cat || String(p.categoryId) === s.cat), H = Math.round(measure(s.width, 9).H * Math.min(2, devicePixelRatio || 1)); s.pool = pool;
     s.box.classList.add('is-wait'); const list = []; let first = true;
-    for (const p of pool.slice(0, 40)) {
-      const i = B().info(p), q = await shot(i.full || i.img, H); if (s !== live || run !== s.run) return; if (!q) continue;
+    // Keyingi beshtasi oldindan yo'lga chiqadi: internetda navbat kutilmaydi, tartib esa buzilmaydi.
+    const line = pool.slice(0, 40), src = (p) => { const i = B().info(p); return i.full || i.img; };
+    for (const [k, p] of line.entries()) {
+      for (const q of line.slice(k + 1, k + 6)) void shot(src(q), H);
+      const q = await shot(src(p), H); if (s !== live || run !== s.run) return; if (!q) continue;
       if (first) { first = false; s.line.innerHTML = ''; s.list = []; s.at = s.to = 0; s.lock = false; s.box.classList.remove('is-wait', 'is-lock'); }
       list.push({ p, s: q }); s.list = list; s.m = measure(s.width, list.length); const n = list.length - 1, el = doc.createElement('div'); el.innerHTML = pieceHtml(p, q, s.m, n, s.at); list[n].el = el.firstChild; list[n].el.classList.add('is-new'); s.line.append(list[n].el);
       if (!s.touched) s.to = Math.min(3, Math.floor(n / 2)); s.shown = -1; paint(); wake(); if (list.length >= MAX) break;
