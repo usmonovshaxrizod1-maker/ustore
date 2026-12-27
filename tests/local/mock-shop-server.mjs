@@ -10,7 +10,9 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const dataFile = process.env.USTORE_LOCAL_DATA || path.resolve(root, '../store bot/lokal-nusxa/fitcore.json');
+// Namuna do'kon (200 tovar) bo'lsa o'sha ochiladi; eski to'liq nusxa: USTORE_LOCAL_DATA=.../fitcore.json
+const copyDir = path.resolve(root, '../store bot/lokal-nusxa'), sampleDir = path.join(copyDir, 'namuna'), sampleFile = path.join(sampleDir, 'namuna.json');
+const dataFile = process.env.USTORE_LOCAL_DATA || (fs.existsSync(sampleFile) ? sampleFile : path.join(copyDir, 'fitcore.json'));
 const port = Number(process.argv[2] || process.env.PORT || 4173);
 const raw = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
 const DAY = 86400000;
@@ -19,7 +21,7 @@ const now = () => new Date().toISOString();
 
 const db = {
   products: raw.products, categories: raw.categories, settings: raw.shop_settings[0],
-  design: raw.design_settings[0] || {}, promos: [], bundles: [], banners: [], tierGroups: [], gifts: [], personal: [],
+  design: raw.design_settings[0] || {}, promos: (dataFile === sampleFile ? raw.promotions : []).map((x) => ({ ...x, endsAt: x.endsInDays ? new Date(Date.now() + x.endsInDays * 86400000).toISOString() : x.endsAt || null })), bundles: dataFile === sampleFile ? raw.bundles : [], banners: dataFile === sampleFile ? raw.banners : [], tierGroups: [], gifts: [], personal: [],
   trash: [], reviews: [], favorites: { admin: [], user: [] }, recent: { admin: [], user: [] }, drafts: {}, designDraft: null,
   tickets: [], messages: {}, unknown: {}, profile: { firstName: 'Sinov', lastName: 'Mijoz', phone: '+998901234567' },
 };
@@ -166,6 +168,7 @@ const actions = {
   get_users_summary: () => ({ users: NAMES.map((n, i) => ({ tgId: String(9000 + i), tg_id: String(9000 + i), firstName: n.split(' ')[0], lastName: n.split(' ')[1], name: n, phone: '+998901112233', ordersCount: 3 + i, totalSpent: 400000 * (i + 1), isBlocked: false, lastSeenAt: now() })) }),
   get_warehouse_summary: () => { const P = db.products.filter(live), low = P.filter((x) => x.stock > 0 && x.stock <= 5), out = P.filter((x) => !(x.stock > 0)); return { totalProducts: P.length, totalStock: P.reduce((s, x) => s + (Number(x.stock) || 0), 0), lowStock: low.length, lowStockIds: low.map((x) => x.id), outOfStock: out.length, outOfStockIds: out.map((x) => x.id), lowStockThreshold: 5, generatedAt: now() }; },
   marketing_summary: () => { const c = { featured: (db.settings.featured_category_ids || []).length, banners: db.banners.length, bundles: db.bundles.length, promos: db.promos.length, tiers: db.tierGroups.length, gifts: db.gifts.length, personal: db.personal.length }; return { counts: c, activeCounts: c, activeTotal: c.banners + c.bundles + c.promos + c.tiers + c.gifts + c.personal }; },
+  get_campaign_detail: ({ kind, id }) => { const b = db.bundles.find((x) => x.id === id), c = db.promos.find((x) => x.id === id); return kind === 'BUNDLE' ? { kind, bundle: b } : { kind, promotion: c && { ...c, previewProducts: db.products.filter((x) => x.old_price).slice(0, 8) } }; },
   get_marketing_campaigns: () => ({ bundles: db.bundles, promotions: db.promos, tiers: [], gifts: [], personal: [] }),
   ...list('promo', { key: 'promotions', one: 'promotion', store: 'promos' }), ...list('bundle', { key: 'bundles', one: 'bundle', store: 'bundles' }), ...list('banner', { key: 'banners', one: 'banner', store: 'banners' }),
   ...list('discount_tier_group', { key: 'groups', one: 'group', store: 'tierGroups' }), ...list('automatic_gift', { key: 'rules', one: 'rule', store: 'gifts' }), ...list('reward_rule', { key: 'rules', one: 'rule', store: 'rewards' }), customer_discount_batch_list: () => ({ batches: [...(db.batches || []), ...db.personal] }), 
@@ -230,6 +233,7 @@ http.createServer(async (req, res) => {
       if (!actions[action]) { db.unknown[action] = (db.unknown[action] || 0) + 1; return send(200, '{"ok":true}'); }
       try { return send(200, JSON.stringify(actions[action](payload, role) ?? { ok: true })); } catch (e) { return send(400, JSON.stringify({ error: e.message })); }
     }
+    if (url.pathname.startsWith('/__namuna/')) { const f = path.join(sampleDir, 'rasm', path.basename(decodeURIComponent(url.pathname))); if (!fs.existsSync(f)) return send(404, '{}'); res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'max-age=3600', 'access-control-allow-origin': '*' }); return res.end(fs.readFileSync(f)); }
     if (url.pathname === '/__state') return send(200, JSON.stringify({ unknown: db.unknown, orders: db.orders.length, products: db.products.filter(live).length }));
     if (url.pathname === '/') { if (!url.searchParams.get('bot_id')) { url.searchParams.set('bot_id', '1'); res.writeHead(302, { location: url.pathname + url.search }); return res.end(); } if (url.searchParams.get('reset')) { useShop('1'); shops[2] = blank(); } return send(200, shopPage(url), TYPES.html); }
     const file = path.join(root, decodeURIComponent(url.pathname)); if (!file.startsWith(root)) return send(403, '{}');

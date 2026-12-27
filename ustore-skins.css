@@ -128,7 +128,7 @@
 [data-ui=market] .u-buy:not(.is-wide){padding:4px 8px 8px}[data-ui=market] .u-card .u-add{height:40px;background:var(--u-p);color:var(--u-on)}[data-ui=market] .u-card .u-add .u-i{display:none}[data-ui=market] .u-card .u-add-word{display:inline;font-size:14px}[data-ui=market] .u-card .u-add.is-wait{background:var(--u-soft);color:var(--u-mute)}[data-ui=market] .u-card .u-add.is-wait .u-i{display:block}
 [data-ui=market] .h-dense .u-add-word{display:none!important}[data-ui=market] .h-dense .u-add .u-i{display:block!important}
 [data-ui=market] .u-step{background:var(--u-text)!important;color:var(--u-bg)!important}
-[data-ui=market] .u-tag{top:auto;bottom:calc(100% - 100%);top:8px;left:0;padding:4px 9px 4px 7px;border-radius:0 8px 8px 0;font-size:13px}[data-ui=market] .u-tag.is-off{background:var(--u-a);color:var(--u-aon)}[data-ui=market] .u-burst{background:var(--u-a);color:var(--u-aon);border-radius:10px;font-size:19px}
+[data-ui=market] .u-tag{top:8px;left:0;padding:4px 9px 4px 7px;border-radius:0 8px 8px 0;font-size:13px}[data-ui=market] .u-tag.is-off{background:var(--u-a);color:var(--u-aon)}[data-ui=market] .u-burst{background:var(--u-a);color:var(--u-aon);border-radius:10px;font-size:19px}
 [data-ui=market] .u-cat-row .u-cat{width:72px}[data-ui=market] .u-cat .u-shot{border-radius:50%;box-shadow:0 0 0 2px var(--u-soft)}[data-ui=market] .u-cat-row{gap:10px;padding-top:4px}
 [data-ui=market] #u-nav{border-top:1px solid var(--u-line)}[data-ui=market] #u-nav .is-on .u-i{fill:color-mix(in srgb,var(--u-p) 22%,transparent)}
 [data-ui=market] .h-fast-find{display:none!important}[data-ui=market] .h-fast{margin-top:-10px;padding:14px 0 14px;background:var(--u-card);border-radius:0 0 18px 18px}
@@ -212,3 +212,4 @@
 [data-ui] .h-dense .u-card .u-add-word{display:none!important}[data-ui] .h-dense .u-card .u-add{justify-content:center}[data-ui=market] .h-dense .u-card .u-add .u-i,[data-ui] .h-dense .u-card .u-add .u-i{display:block!important}
 [data-ui=minimal] .h-dense{padding-top:0;margin-top:0}
 [data-ui=dadil] .h-ticket .u-price{flex-wrap:wrap;white-space:normal}[data-ui=dadil] .h-ticket .u-price *{white-space:nowrap}
+[data-ui=dadil] .h-tile.is-goods:not(.is-xl,.is-wide) .u-price{font-size:12.5px;letter-spacing:-.02em}

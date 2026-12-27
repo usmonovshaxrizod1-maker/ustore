@@ -116,7 +116,7 @@ body.u-lock{overflow:hidden}
 .u-cat .u-shot{width:100%;aspect-ratio:1;border-radius:var(--r);padding:8px}
 .u-cat b{display:-webkit-box;overflow:hidden;font-size:12.5px;font-weight:650;line-height:1.25;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .u-cat small{display:none;color:var(--u-mute);font-size:12px}
-.u-cats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 12px;padding:0 var(--pad)}
+.u-cats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 12px;padding:0 var(--pad)}@media(max-width:767px){.u-cats:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,1fr);gap:10px 8px}}
 .u-chips,.u-tools{display:flex;gap:8px;padding:0 var(--pad) 12px;overflow-x:auto;scrollbar-width:none}
 .u-chips button,.u-chip,.u-words button{display:inline-flex!important;align-items:center;gap:7px;flex:none;min-height:42px;padding:0 15px!important;border:1px solid var(--u-line)!important;border-radius:var(--rs);background:var(--u-card)!important;font-size:14px!important;font-weight:650!important;white-space:nowrap}
 .u-chips button.is-on,.u-chip.is-on{border-color:var(--u-p)!important;background:var(--u-p)!important;color:var(--u-on)!important}
@@ -154,7 +154,7 @@ body.u-lock{overflow:hidden}
 .h-tile.is-goods .u-shot{flex:1;min-height:0;padding:10px;background:none}
 .h-tile.is-goods>div:not(.u-buy){padding:0 60px 12px 14px;cursor:pointer}
 .h-tile.is-goods b{font-size:14px;font-weight:650}
-.h-tile.is-goods>div>b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.h-tile.is-goods>div>b{display:-webkit-box;overflow:hidden;line-height:1.2;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .h-tile .u-buy{position:absolute;right:10px;bottom:10px;padding:0}.h-tile .u-add{width:44px;border-radius:50%}
 .h-tile.is-goods:has(.u-step)>div:not(.u-buy){padding-right:12px;padding-bottom:62px}.h-tile .u-step{width:118px}.h-tile .u-step button{width:40px}
 .h-tile.is-wide{display:grid;grid-template-columns:42% 1fr;align-items:center}.h-tile.is-wide .u-shot{height:100%}
@@ -207,6 +207,9 @@ body.u-lock{overflow:hidden}
 .h-ticket{margin:-1px 8px 0;padding:9px 9px 8px;border-radius:0 0 10px 10px;background:var(--u-card);cursor:pointer}
 .h-ticket b{font-size:12.5px;font-weight:550}.h-ticket>b{display:-webkit-box;overflow:hidden;min-height:2.6em;margin-top:3px;line-height:1.3;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .h-ticket .u-price b{font-size:16px;font-weight:850}
+/* Tor plitkada "69 000 so'mdan" o'rniga "69 000 dan": narx kesilmaydi */
+:is(.h-ticket,.h-tile.is-goods:not(.is-xl,.is-wide)) .u-price b:has(i) small{display:none}:is(.h-ticket,.h-tile.is-goods:not(.is-xl,.is-wide)) .u-price b>i:last-child{margin:0 0 0 4px}
+:is(.h-ticket,.h-tile.is-goods) .u-price{display:block;white-space:normal}:is(.h-ticket,.h-tile.is-goods) .u-price>*{display:inline-block;margin-right:6px}.h-tile.is-goods:not(.is-xl) .u-price{font-size:14px;line-height:1.2}
 .h-board .u-buy{padding:8px 8px 4px}.h-board .u-step button{width:40px}
 [data-tone=dark] .h-board .u-shot{background:var(--shot);border-radius:var(--rs) var(--rs) 0 0}
 
@@ -276,7 +279,7 @@ body.u-lock{overflow:hidden}
 
 /* Eski sahifalar (savat, buyurtmalar, profil, rasmiylashtirish) yangi qobiqda */
 body.u-on #app-content:not(:has(>.u-page)){max-width:760px!important;margin:0 auto!important;padding:calc(var(--top) + 14px + env(safe-area-inset-top)) 16px 20px!important}
-body.u-on #page-container{padding-top:calc(var(--top) + env(safe-area-inset-top));background:var(--u-bg)!important}
+body.u-on #page-container{top:calc(var(--top) + env(safe-area-inset-top))!important;padding-top:0;background:var(--u-bg)!important}
 body.u-on #page-container .fc-page-header{top:0}
 
 /* Kompyuter */
@@ -391,7 +394,7 @@ body.u-closed :is(#u-nav,#u-top,.ustore-bottom-nav,.u-find,body>header){display:
 .h-live-t{display:grid;justify-items:start;gap:6px;min-width:0}.h-live-t small{font-size:12.5px;font-weight:650;opacity:.72}.h-live-t h2{display:-webkit-box;overflow:hidden;font-size:18px;line-height:1.2;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .h-live .u-buy{position:static;width:100%;max-width:200px}.h-live .u-add{width:100%!important;border-radius:var(--rs)!important}.h-live .u-add-word{display:inline!important}.h-live .u-step{width:100%}.h-live .u-buy.is-wide :is(.u-add,.u-step){height:46px;font-size:15px}
 .h-bars{position:absolute;z-index:4;right:0;bottom:2px;left:0;display:flex;justify-content:center;gap:2px}.h-bars button{display:grid;place-items:center;width:32px;height:24px}.h-bars button::after{width:22px;height:4px;border-radius:9px;background:currentColor;opacity:.22;content:"";transition:opacity .2s}.h-bars .is-on::after{opacity:.9}
-.h-tile.is-fact{display:grid;grid-template-columns:44px 1fr;align-content:center;gap:1px 10px;grid-row:span 1}.is-fact img{grid-row:span 2;width:44px;height:44px;object-fit:contain}.is-fact small{align-self:end}.is-fact strong{display:-webkit-box;overflow:hidden;font-size:14px;line-height:1.2;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.h-tile.is-fact{display:grid;grid-template-columns:44px 1fr;align-content:center;gap:1px 10px;grid-row:span 1}.is-fact img{grid-row:span 2;width:44px;height:44px;object-fit:contain}.is-fact small{align-self:end}.h-tile.is-fact{grid-template-columns:38px 1fr;gap:1px 8px;padding:10px 10px!important}.is-fact img{width:38px!important;height:38px!important}.is-fact strong{display:-webkit-box;overflow:hidden;font-size:13px;letter-spacing:-.01em;line-height:1.2;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .h-tile.is-banner{grid-row:span 2}.is-banner .u-slides,.is-banner .u-track,.is-banner .u-track>*{height:100%}.is-banner .u-track{gap:0;padding:0}.is-banner .u-pips{position:absolute;right:0;bottom:4px;left:0}
 
 /* Yordamchi: yuzi bor, ko'zi barmoqqa qaraydi */
@@ -520,3 +523,13 @@ body.u-closed :is(#u-nav,#u-top,.ustore-bottom-nav,.u-find,body>header){display:
 .hl-gate-pic{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:3px;width:46px;height:46px;flex:none;overflow:hidden;border-radius:50%;background:var(--u-p,var(--ustore-primary,#1f5ce6));perspective:80px}
 .hl-gate-pic i{background:repeating-linear-gradient(0deg,rgba(255,255,255,.92) 0 3px,rgba(255,255,255,.28) 3px 13px)}.hl-gate-pic i:first-child{transform:rotateY(52deg);transform-origin:left}.hl-gate-pic i:nth-child(2){margin:12px 0;opacity:.75}.hl-gate-pic i:last-child{transform:rotateY(-52deg);transform-origin:right}
 body.u-lock .hl-float{display:none}
+
+/* Aksiya va to'plam sahifasi */
+body.u-on .u-page.u-offer{padding-top:0}
+.u-offer-top{padding:12px var(--pad) 0}.u-offer-b{display:grid;gap:16px;max-width:760px;margin:0 auto;padding:12px 0 24px}
+.u-offer-h{display:grid;overflow:hidden;margin:0 var(--pad);border-radius:var(--r);background:var(--u-p);color:var(--u-on)}.u-offer-h img{width:100%;aspect-ratio:2;object-fit:cover}
+.u-offer-h>div{display:grid;justify-items:start;gap:5px;padding:18px 20px 20px}.u-offer-h small{font-size:13px;font-weight:650;opacity:.82}.u-offer-h :is(h1,p,small,strong){color:inherit!important}.u-offer-h h1{font-family:var(--fh);font-size:28px;font-weight:var(--hw);line-height:1.12;overflow-wrap:anywhere}.u-offer-h p{font-size:15px;line-height:1.4;opacity:.92}.u-offer-h strong{font-size:44px;font-weight:900;line-height:1.05}
+.u-offer-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0;padding:0 var(--pad)}.u-offer-f div{padding:12px 14px;border-radius:var(--rs);background:var(--u-card)}.u-offer-f dt{color:var(--u-mute);font-size:13px}.u-offer-f dd{margin:2px 0 0;font-weight:750}
+.u-offer-bar{margin:0 var(--pad);padding:14px 16px;border-radius:var(--r);background:var(--u-card)}.u-offer-g .u-grid{padding-top:0}.u-offer-wait{height:280px;margin:12px var(--pad);border-radius:var(--r);background:var(--u-soft)}
+@media(max-width:400px){.u-offer-bar{flex-wrap:wrap}.u-offer-bar:has(.u-step) .u-price{flex:1 0 100%}.u-offer-bar:has(.u-step) .u-btn{flex:1}}
+.u-bar .u-btn[data-u=notify]{flex:0 1 auto;min-width:0;padding:0 14px!important;font-size:14px;line-height:1.2;white-space:normal}

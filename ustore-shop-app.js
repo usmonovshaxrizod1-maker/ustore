@@ -7197,6 +7197,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       }
     }
     function renderCampaignDetailPage(container) {
+      if (window.UBuyer?.isOn()) return window.UBuyer.offer(container, campaignDetailLoading ? null : campaignDetail);
       if (campaignDetailLoading || !campaignDetail) {
         renderPageShell(container, tr('Aksiya', 'Акция'), `<div class="fc-empty-state"><div class="fc-spinner"></div></div>`);
         return;

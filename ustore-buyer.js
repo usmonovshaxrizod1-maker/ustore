@@ -6,6 +6,7 @@ window.UBuyer = (() => {
   const doc = document, $ = (s, r = doc) => r.querySelector(s), $$ = (s, r = doc) => [...r.querySelectorAll(s)];
   const say = (uz, ru) => tr(uz, ru), esc = (v) => escapeHtml(v ?? '');
   const PATHS = {
+    copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
     up: 'M12 19V5M5.5 11.5 12 5l6.5 6.5', home: 'M3 10.6 12 3l9 7.6V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z', grid: 'M4 4h6.4v6.4H4zM13.6 4H20v6.4h-6.4zM4 13.6h6.4V20H4zM13.6 13.6H20V20h-6.4z', bag: 'M5.2 8h13.6l1 12a1 1 0 0 1-1 1H5.2a1 1 0 0 1-1-1zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5', box: 'M12 3 4 7.2v9.6L12 21l8-4.2V7.2zM4 7.2l8 4.2 8-4.2M12 11.4V21', user: 'M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4M4 20.6a8 8 0 0 1 16 0', search: 'M11 18.2a7.2 7.2 0 1 0 0-14.4 7.2 7.2 0 0 0 0 14.4M20.5 20.5l-4.3-4.3', heart: 'M12 20.6 4.2 13a5.1 5.1 0 0 1 7.1-7.3l.7.7.7-.7A5.1 5.1 0 0 1 19.8 13z', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6 6 18', back: 'M19 12H5M11.5 5.5 5 12l6.5 6.5', next: 'M9 5l7 7-7 7', share: 'M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5', bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4', check: 'M5 12.5l4.5 4.5L19 7.5', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4M9 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7.5V12l3 2', star: 'm12 3.4 2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.9l-5.3 2.9 1.1-6L3.4 9.7l6-.8z', gift: 'M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18V11H3zM12 7.5V21M12 7.5S11 3 8.2 3a2.2 2.2 0 0 0 0 4.5zM12 7.5S13 3 15.8 3a2.2 2.2 0 0 1 0 4.5z', trash: 'M4 7h16M9 7V4h6v3M6.5 7l1 14h9l1-14', phone: 'M5 3.5h4l1.6 4.6-2.3 1.7a12 12 0 0 0 5.9 5.9l1.7-2.3 4.6 1.6v4a1.5 1.5 0 0 1-1.6 1.5A17 17 0 0 1 3.5 5 1.5 1.5 0 0 1 5 3.5', swipe: 'M8 9 5 12l3 3M16 9l3 3-3 3M5 12h14', repeat: 'M4 11a7 7 0 0 1 12-4.5L19 9M19 4v5h-5M20 13a7 7 0 0 1-12 4.5L5 15M5 20v-5h5' };
   const ico = (n, cls = '') => `<svg class="u-i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n] || PATHS.box}"/></svg>`;
   const admin = () => isAdminMode && isUserAnAdmin;
@@ -186,7 +187,7 @@ window.UBuyer = (() => {
 
   // Rang va o'lcham tanlash: kartadan ham, tovar sahifasidan ham bir xil ishlaydi.
   const sel = { id: null, color: null, size: null };
-  function choose(p) { const d = defaultVariantSelection(p) || {}; if (String(sel.id) !== String(p.id)) Object.assign(sel, { id: p.id, color: d.color ?? d.variant?.color ?? null, size: d.size ?? d.variant?.size ?? null }); }
+  function choose(p) { let d = defaultVariantSelection(p) || {}; const vars = productVariants(p), now = vars.find((v) => (v.color || null) === ((d.color ?? d.variant?.color) || null) && (v.size || null) === ((d.size ?? d.variant?.size) || null)); if (!(Number(now?.qty) > 0)) { const v = vars.find((x) => Number(x.qty) > 0); if (v) d = { color: v.color ?? null, size: v.size ?? null }; } if (String(sel.id) !== String(p.id)) Object.assign(sel, { id: p.id, color: d.color ?? d.variant?.color ?? null, size: d.size ?? d.variant?.size ?? null }); }
   function kindsHtml(p) {
     const vars = productVariants(p), colorsList = [...new Set(vars.map((v) => v.color).filter(Boolean))], sizes = [...new Set(vars.filter((v) => !colorsList.length || v.color === sel.color).map((v) => v.size).filter(Boolean))];
     const left = (c, s) => vars.filter((v) => (c === undefined || (v.color || null) === c) && (s === undefined || (v.size || null) === s)).reduce((n, v) => n + (Number(v.qty) || 0), 0);
@@ -233,6 +234,21 @@ window.UBuyer = (() => {
   function closeProduct(silent) {
     const el = $('#u-product'); if (!el) return; doc.body.classList.remove('u-lock'); el.classList.remove('is-on'); setTimeout(() => el.remove(), 220);
     if (silent !== true && browserBridge && !applyingWebRoute) browserBridge.navigate(currentTab === 'categories' ? '/catalog' : '/');
+  }
+  /* ================= Aksiya va to'plam sahifasi ================= */
+
+  function offer(container, c) {
+    if (!c) { container.innerHTML = `<div class="u-page u-offer"><div class="u-offer-top"><button type="button" class="u-round" data-u="offer-x" aria-label="${say('Orqaga', 'Назад')}">${ico('back')}</button></div><div class="u-offer-wait"></div></div>`; return; }
+    const set = c.kind === 'BUNDLE', list = (c.previewProducts || []).map((x) => ({ x, p: products.find((p) => String(p.id) === String(x.id)) })), n = set ? Number(bundleCart[c.id]?.qty) || 0 : 0;
+    const day = (v) => { const d = new Date(v); return `${d.getDate()}-${say(['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'], ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'])[d.getMonth()]}`.replace('-', say('-', ' ')); };
+    const facts = [c.endsAt && [say('Tugaydi', 'До'), day(c.endsAt)], c.minOrderAmount && [say('Xarid kamida', 'Заказ от'), `${spaced(c.minOrderAmount)} ${say('so‘m', 'сум')}`], c.maxOrderAmount && [say('Xarid ko‘pi bilan', 'Заказ до'), `${spaced(c.maxOrderAmount)} ${say('so‘m', 'сум')}`], c.usageLimit && [say('Qoldi', 'Осталось'), `${Math.max(0, c.usageLimit - c.usedCount)} ${say('ta', 'раз')}`], c.newCustomerOnly && [say('Kimga', 'Кому'), say('Yangi mijozga', 'Новым клиентам')]].filter(Boolean);
+    const row = ({ x, p }) => { const d = p ? info(p) : null; return `<div class="u-line"><button type="button" data-u="open" data-id="${esc(x.id)}"><span class="u-shot">${pic(d?.img || x.imageUrl || '', 64)}</span><span><b>${esc(p ? productName(p) : x.name)}${x.qty > 1 ? ` × ${x.qty}` : ''}</b>${d ? priceHtml(d) : x.price ? `<span class="u-price"><b>${cash(x.price)}</b></span>` : ''}</span></button></div>`; };
+    const goods = list.map((i) => i.p).filter(Boolean);
+    container.innerHTML = `<div class="u-page u-offer"><div class="u-offer-top"><button type="button" class="u-round" data-u="offer-x" aria-label="${say('Orqaga', 'Назад')}">${ico('back')}</button></div>
+      <div class="u-offer-b"><section class="u-offer-h">${c.coverImageUrl ? `<img src="${esc(c.coverImageUrl)}" alt="">` : ''}<div><small>${set ? say('To‘plam', 'Набор') : say('Aksiya', 'Акция')}</small><h1>${esc(c.name || '')}</h1>${c.description ? `<p>${esc(c.description)}</p>` : ''}${set ? '' : `<strong>${esc(c.discountLabel || '')}</strong>`}</div></section>
+      ${facts.length ? `<dl class="u-offer-f">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+      ${c.code ? `<button type="button" class="u-btn is-wide" data-u="offer-code" data-v="${esc(c.code)}">${ico('copy')}<span>${esc(c.code)}</span></button>` : ''}
+      ${set ? `<div class="u-lines">${list.map(row).join('')}</div><div class="u-bar u-offer-bar"><span class="u-price"><b>${cash(c.bundlePrice)}</b>${c.savings > 0 ? `<s>${spaced(c.regularTotal)}</s>` : ''}</span>${n ? `<div class="u-step is-big"><button type="button" data-u="offer-n" data-id="${esc(c.id)}" data-d="-1" aria-label="−1">${ico('minus')}</button><b>${n}</b><button type="button" data-u="offer-n" data-id="${esc(c.id)}" data-d="1" aria-label="+1">${ico('plus')}</button></div><button type="button" class="u-btn" data-u="tab" data-tab="cart">${say('Savatga o‘tish', 'В корзину')}</button>` : `<button type="button" class="u-btn is-main" data-u="offer-add" data-id="${esc(c.id)}">${ico('bag')}${say('Savatga', 'В корзину')}</button>`}</div>` : `${goods.length ? `<div class="u-offer-g">${grid(goods)}</div>` : ''}<button type="button" class="u-btn is-main is-wide" data-u="tab" data-tab="categories">${say('Katalogga o‘tish', 'В каталог')}</button>`}</div></div>`;
   }
   async function share(id) {
     const p = products.find((x) => String(x.id) === String(id)); if (!p) return;
@@ -326,6 +342,10 @@ window.UBuyer = (() => {
     const b = e.target.closest?.('[data-u]'); if (!b || !isOn()) return;
     const act = b.dataset.u, id = b.dataset.id, v = b.dataset.v;
     if (act === 'tab') { closeSheet(true); closeFind(); closeProduct(true); if (b.dataset.tab === 'categories' && currentTab === 'categories') Object.assign(cata, { id: null, q: '', likes: false, shown: STEP }); const same = currentTab === b.dataset.tab && !activePage; switchTab(b.dataset.tab); scrollTo({ top: 0, behavior: same ? 'smooth' : 'auto' }); }
+    else if (act === 'offer-x') closePage();
+    else if (act === 'offer-add') addBundleToCart(b.dataset.id);
+    else if (act === 'offer-n') changeBundleCartQty(b.dataset.id, Number(b.dataset.d));
+    else if (act === 'offer-code') { navigator.clipboard?.writeText(b.dataset.v).then(() => note(say('Nusxalandi', 'Скопировано')), () => {}); }
     else if (act === 'open') { const q = $('#u-find input')?.value; if (q) remember(q); openProduct(id); }
     else if (act === 'more') change(id, 1); else if (act === 'less') change(id, -1); else if (act === 'like') like(id); else if (act === 'notify') void notify(id);
     else if (act === 'cat') go({ id: id || null }); else if (act === 'all') go({ id: null, sale: false }); else if (act === 'sale') go({ id: null, sale: true }); else if (act === 'new') go({ id: null, sort: 'new' }); else if (act === 'likes') go({ id: null, likes: true });
@@ -347,5 +367,5 @@ window.UBuyer = (() => {
   doc.addEventListener('input', (e) => { if (/^u-(min|max)$/.test(e.target.name || '')) e.target.value = num(e.target.value) ? spaced(num(e.target.value)) : ''; });
   doc.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !isOn()) return; if ($('#u-sheet')) closeSheet(); else if ($('#u-product')) closeProduct(); });
 
-  return { closed, icons: PATHS, isOn, sample, shell, home, catalog, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
+  return { closed, icons: PATHS, isOn, sample, shell, home, catalog, offer, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, go, guest, liked, wait, cats, subtree, setQty };
 })();
