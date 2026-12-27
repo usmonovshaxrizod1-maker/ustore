@@ -259,7 +259,7 @@ export function createHall(host, opt) {
     if (cartGoods) { cart.remove(cartGoods); cartGoods.children.forEach((m) => m.geometry.dispose()); cartGoods = null; } const seen = list.filter((c) => cells.has(c.id)).slice(-8); if (seen.length) { cartGoods = new Group(); const pos = [[-0.13, -0.56], [0.12, -0.52], [0, -0.4], [-0.17, -0.34], [0.18, -0.3], [-0.05, -0.24], [0.1, -0.16], [-0.16, -0.14]]; atlases.forEach((a, n) => { const b = new Batch(); seen.forEach((c, i) => { const cell = cells.get(c.id); if (cell.a !== n) return; const h = Math.min(0.23, 0.2 / cell.ratio), w = h * cell.ratio; b.bulge(at(pos[i][0], pos[i][1], (i % 3 - 1) * 0.22), 0, 0.012, 0, w, h, cell.uv, cell.photo ? 0 : w * 0.32, 1); }); if (b.i.length) cartGoods.add(b.mesh(a.m)); }); cart.add(cartGoods); } bump = 1; wake(); }
 
   /* ---------- Yurish ---------- */
-  const PMIN = -0.62, PMAX = 0.34, me = { x: island ? -W / 2 + 0.65 + AISLE / 2 : -0.55, z: 0.75, yaw: 0, pitch: -0.13, peek: 0, peekTo: 0, vx: 0, vz: 0 }, // qarash faqat polkalar balandligida: shift ham, pol ham emas
+  const PMIN = -0.62, PMAX = 0.34, me = { x: island ? -W / 2 + 0.65 + AISLE / 2 : -0.55, z: 0.75, yaw: 0, pitch: -0.13, peek: 0, peekTo: 0, steer: 0, steerTo: 0, vx: 0, vz: 0 }, // qarash faqat polkalar balandligida: shift ham, pol ham emas
     input = { x: 0, y: 0, turn: 0 }; let goal = null, look2 = null, bump = 0, sway = 0, alive = true, raf = 0, idle = 0, last = 0, tier = quality, slow = 0, frames = 0, sum = 0;
   const R = 0.46, free = (x, z) => x > X0 + R && x < X1 - R && z < Z1 - 0.5 && z > -L + R && !solid.some((s) => x > s[0] - R && x < s[1] + R && z > s[2] - R && z < s[3] + R);
   if (!free(me.x, me.z)) me.x = 0;
@@ -273,8 +273,9 @@ export function createHall(host, opt) {
     const nx = me.x + me.vx * dt, nz = me.z + me.vz * dt; let stuck = 0; if (free(nx, me.z)) me.x = nx; else { me.vx = 0; stuck++; } if (free(me.x, nz)) me.z = nz; else { me.vz = 0; stuck++; } if (stuck === 2 && goal) goal = null;
     // Rastaga yaqin kelinsa aravacha pastga tushib, pastki javonni to'smaydi.
     const ahead = !free(me.x - Math.sin(me.yaw) * 1.55, me.z - Math.cos(me.yaw) * 1.55) ? 1 : 0, was = cartLow; cartLow += (ahead - cartLow) * Math.min(1, dt * 5); if (Math.abs(ahead - cartLow) < 0.004) cartLow = ahead;
+    const st = goal || look2 ? 0 : me.steerTo; me.steer += (st - me.steer) * Math.min(1, dt * 6); if (Math.abs(me.steer) < 0.003 && !st) me.steer = 0; me.yaw -= me.steer * dt * 1.6;
     const pk = me.peekTo - me.peek; me.peek += pk * Math.min(1, dt * 7);
-    const v = Math.hypot(me.vx, me.vz); sway += v * dt * 5; bump = Math.max(0, bump - dt * 2.6); return v > 0.012 || busy || goal || look2 || input.turn || bump > 0 || cartLow !== was || Math.abs(pk) > 0.002;
+    const v = Math.hypot(me.vx, me.vz); sway += v * dt * 5; bump = Math.max(0, bump - dt * 2.6); return v > 0.012 || busy || goal || look2 || input.turn || me.steer || st || bump > 0 || cartLow !== was || Math.abs(pk) > 0.002;
   }
   function draw() {
     cam.position.set(me.x, 1.58, me.z); cam.rotation.set(clamp(me.pitch + me.peek, PMIN, PMAX), me.yaw, 0, 'YXZ'); renderer.clear(); renderer.render(scene, cam);
@@ -323,7 +324,7 @@ export function createHall(host, opt) {
 
   el.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (alive) onFail?.('lost'); }); const ro = new ResizeObserver(resize); ro.observe(host);
   return {
-    input, wake, tap, goBay, goDesk, fillCart, screenOf, turn(dx, dy) { me.yaw += dx * 0.0042; me.pitch = clamp(me.pitch + dy * 0.0044, PMIN, PMAX); look2 = null; wake(); }, peek(v) { me.peekTo = v; wake(); }, near, setTier, state: () => ({ ...me, tier, units: units.length, W, isles, atlases: atlases.length, cell: CELL, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, L }), place: (x, z, yaw, pitch = -0.05) => { Object.assign(me, { x, z, yaw, pitch }); wake(); },
+    input, wake, tap, goBay, goDesk, fillCart, screenOf, turn(dx, dy) { me.yaw += dx * 0.0042; me.pitch = clamp(me.pitch + dy * 0.0044, PMIN, PMAX); look2 = null; wake(); }, peek(v) { me.peekTo = v; wake(); }, steer(v) { if (v === me.steerTo) return; me.steerTo = v; wake(); }, near, setTier, state: () => ({ ...me, tier, units: units.length, W, isles, atlases: atlases.length, cell: CELL, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, L }), place: (x, z, yaw, pitch = -0.05) => { Object.assign(me, { x, z, yaw, pitch }); wake(); },
     destroy() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); for (const s of [scene, cartScene]) s.traverse((m) => m.geometry?.dispose()); Object.values(Mt).forEach((m) => m.dispose()); for (const a of atlases) { a.m.dispose(); a.t.dispose(); } Object.values(T).forEach((t) => t.dispose()); renderer.dispose(); renderer.forceContextLoss(); el.remove(); },
   };
 }

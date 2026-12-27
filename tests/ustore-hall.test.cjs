@@ -56,3 +56,13 @@ test('the 3D engine is never part of the first load', () => {
   const html = read('index.html'); assert.doesNotMatch(html, /ustore-hall-3d/); assert.match(html, /ustore-hall\.js/); assert.doesNotMatch(html, /ustore-zal/);
   assert.ok(fs.statSync(path.join(root, 'ustore-hall-3d.min.js')).size < 700 * 1024);
 });
+
+test('product details open over the hall and never leave it', () => {
+  const h = read('ustore-hall.js'), b = read('ustore-buyer.js');
+  assert.match(h, /B\(\)\.openProduct\(id, \{ aside: true \}\)/); assert.doesNotMatch(h, /openProductDetailModal/);
+  assert.match(b, /!el\.classList\.contains\('is-aside'\) && browserBridge/); assert.match(read('hall/hall.js'), /steer\(v\)/);
+});
+
+test('minus lowers the last chosen variant instead of opening the size window', () => {
+  const b = read('ustore-buyer.js'); assert.match(b, /delta < 0 \? Object\.entries\(cart\)/); assert.match(b, /return last \? setQty\(/);
+});

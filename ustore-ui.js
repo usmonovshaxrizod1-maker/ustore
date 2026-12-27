@@ -94,13 +94,15 @@ window.UUI = (() => {
   const isHex = (v) => /^#[0-9a-f]{6}$/i.test(v || '');
   const onColor = (p) => (ratio(p, '#ffffff') >= ratio(p, '#000000') * 0.62 ? '#ffffff' : '#0b0b0f');
 
-  // Egasining o'z rangi: palitraning foni qoladi, asosiy rang almashadi va fonda ko'rinadigan qilib to'g'rilanadi.
+  const turn = (c, deg) => { const [r, g, b] = rgb(c).map((v) => v / 255), x = Math.max(r, g, b), n = Math.min(r, g, b), d = x - n; if (d < 0.06) return c; let h = x === r ? ((g - b) / d + 6) % 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + deg + 360) % 360; const l = Math.max(0.46, Math.min(0.64, (x + n) / 2)), q = Math.min(0.9, d / (1 - Math.abs(x + n - 1))) * Math.min(l, 1 - l), f = (k) => { const m = (k + h / 30) % 12; return (l - q * Math.max(-1, Math.min(m - 3, 9 - m, 1))) * 255; }; return hex([f(0), f(8), f(4)]); };
+  // Egasining o'z rangi: bitta rang tanlanadi, qo'shimcha rang va fon shunga moslanadi (o'qilishi tekshiriladi).
   function palette(style) {
     const ui = get(style?.ui), base = ui.palettes.find((p) => p.id === style?.palette) || ui.palettes[0];
     if (!isHex(style?.tint)) return base;
-    let p = style.tint.toLowerCase(); const dark = lum(base.bg) < 0.2;
-    if (ui.id !== 'dadil') for (let i = 0; i < 14 && ratio(p, base.bg) < 3.6; i++) p = mix(p, dark ? '#ffffff' : '#000000', 0.1);
-    return { ...base, id: 'own', p, on: onColor(p) };
+    let p = style.tint.toLowerCase(); const dark = lum(base.bg) < 0.2, own = p, bg = ui.id === 'dadil' ? base.bg : ui.id === 'glass' && !dark ? mix('#ffffff', own, lum(own) < 0.12 ? 0.1 : 0.17) : mix(base.bg, own, dark ? 0.05 : 0.035);
+    if (ui.id !== 'dadil') for (let i = 0; i < 14 && ratio(p, bg) < 3.6; i++) p = mix(p, dark ? '#ffffff' : '#000000', 0.1);
+    const a = ui.id === 'dadil' ? base.a : ['minimal', 'jurnal'].includes(ui.id) ? p : ui.id === 'tungi' ? mix(p, '#ffffff', 0.45) : turn(own, ui.id === 'glass' ? 52 : 34);
+    return { ...base, id: 'own', p, on: onColor(p), a, bg, card: ui.id === 'glass' && !dark ? mix('#ffffff', own, 0.03) : base.card, line: mix(base.line, own, 0.08) };
   }
   // Eski sahifalar (rasmiylashtirish, buyurtmalar, profil) ham shu rangda chiqadi.
   function colors(style) {

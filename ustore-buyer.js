@@ -162,7 +162,11 @@ window.UBuyer = (() => {
   }
   function change(id, delta) {
     const p = products.find((x) => String(x.id) === String(id)); if (!p) return;
-    if (productVariants(p).length) return pick(p);
+    if (productVariants(p).length) {
+      // Minus oyna ochmaydi: oxirgi qo'shilgan rang/o'lchamdan bittasini kamaytiradi. Plyusda qaysi o'lcham kerakligi so'raladi.
+      const last = delta < 0 ? Object.entries(cart).filter(([k, x]) => String(cartEntryProductId(k, x)) === String(p.id)).pop()?.[1] : null;
+      return last ? setQty(p, last.size || null, last.color || null, (Number(last.qty) || 0) + delta) : pick(p);
+    }
     setQty(p, null, null, (Number(cart[cartKey(p.id, null, null)]?.qty) || 0) + delta);
   }
   async function notify(id) {
@@ -210,15 +214,15 @@ window.UBuyer = (() => {
   /* ================= Tovar sahifasi ================= */
 
   function attrRows(p) { const a = p.attrs || {}; return Object.entries(a).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [window.UAttrNames?.(k) || k, Array.isArray(v) ? v.join(', ') : v]); }
-  function openProduct(id, { silent = false } = {}) {
+  function openProduct(id, { silent = false, aside = false } = {}) {
     const p = products.find((x) => String(x.id) === String(id)); if (!p) return;
     closeSheet(true); closeFind(); sel.id = null; choose(p);
     const main = info(p), shots = [...new Set([main.full, ...(p.images || []), ...productVariants(p).map((v) => v.colorImg || v.img)].filter(Boolean))].slice(0, 8);
     const rows = attrRows(p), text = productDesc(p), cat = categories.find((c) => c.id === p.categoryId);
     const near = subtree(p.categoryId || '-'), like2 = visible().filter((x) => x.id !== p.id && x.stock > 0 && near.has(String(x.categoryId))).sort((a, b) => (info(b).img ? 1 : 0) - (info(a).img ? 1 : 0) || Math.abs(a.price - p.price) - Math.abs(b.price - p.price)).slice(0, 10);
     let el = $('#u-product'); const again = !!el; if (!el) { el = doc.createElement('div'); el.id = 'u-product'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); doc.body.append(el); }
-    el.dataset.id = p.id;
-    el.innerHTML = `<div class="u-p-top"><button type="button" class="u-round" data-u="p-x" aria-label="${say('Orqaga', 'Назад')}">${ico('back')}</button><span></span><button type="button" class="u-round" data-u="share" data-id="${esc(p.id)}" aria-label="${say('Ulashish', 'Поделиться')}">${ico('share')}</button>${likeHtml(p)}</div>
+    el.dataset.id = p.id; el.classList.toggle('is-aside', aside); // is-aside: 3D zal ustida yon panel, manzil o'zgarmaydi
+    el.innerHTML = `<div class="u-p-top"><button type="button" class="u-round" data-u="p-x" aria-label="${aside ? say('Yopish', 'Закрыть') : say('Orqaga', 'Назад')}">${ico(aside ? 'x' : 'back')}</button><span></span><button type="button" class="u-round" data-u="share" data-id="${esc(p.id)}" aria-label="${say('Ulashish', 'Поделиться')}">${ico('share')}</button>${likeHtml(p)}</div>
       <div class="u-p-body"><div class="u-p-left"><div class="u-gallery">${shots.length ? shots.map((s, i) => `<div class="u-shot">${pic(s, 640, i === 0)}</div>`).join('') : `<div class="u-shot is-none">${pic('')}</div>`}</div>${shots.length > 1 ? `<div class="u-dots">${shots.map((s, i) => `<button type="button" class="${i ? '' : 'is-on'}" data-u="shot" data-i="${i}" aria-label="${i + 1}"><img src="${esc(s)}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}</div>
       <div class="u-p-right">${cat ? `<button type="button" class="u-crumb" data-u="cat" data-id="${esc(cat.id)}">${esc(categoryName(cat))}</button>` : ''}<h1>${esc(productName(p))}</h1><div class="u-p-meta">${main.off ? `<em class="u-tag is-off">−${main.off}%</em>` : ''}${p.stock > 0 ? (p.stock <= 3 ? `<span class="is-few">${say(`Oxirgi ${p.stock} ta`, `Осталось ${p.stock}`)}</span>` : `<span class="is-have">${ico('check')}${say('Bor', 'В наличии')}</span>`) : `<span>${say('Hozir yo‘q', 'Нет в наличии')}</span>`}<span class="u-stars-mini" data-stars="${esc(p.id)}"></span></div>
       <div class="u-kinds">${kindsHtml(p)}</div><div class="u-bar u-p-bar">${buyBar(p)}</div>${rows.length ? `<section class="u-spec"><h3>${say('Xususiyatlari', 'Характеристики')}</h3><dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>` : ''}${text ? `<section class="u-text"><h3>${say('Tavsif', 'Описание')}</h3><p>${esc(text)}</p></section>` : ''}<section class="u-reviews" data-reviews="${esc(p.id)}"></section></div>
@@ -226,11 +230,11 @@ window.UBuyer = (() => {
     el.scrollTop = 0; if (!again) requestAnimationFrame(() => el.classList.add('is-on')); doc.body.classList.add('u-lock');
     const strip = $('.u-gallery', el); strip.addEventListener('scroll', () => { const at = Math.round(strip.scrollLeft / strip.clientWidth); $$('.u-dots button', el).forEach((b, i) => b.classList.toggle('is-on', i === at)); }, { passive: true });
     window.UReviews?.mount(el, p);
-    if (!silent) { if (browserBridge && !applyingWebRoute) browserBridge.navigate(`/product/${encodeURIComponent(p.id)}`); recordProductView(p.id); }
+    if (aside) recordProductView(p.id); else if (!silent) { if (browserBridge && !applyingWebRoute) browserBridge.navigate(`/product/${encodeURIComponent(p.id)}`); recordProductView(p.id); }
   }
   function closeProduct(silent) {
     const el = $('#u-product'); if (!el) return; doc.body.classList.remove('u-lock'); el.classList.remove('is-on'); setTimeout(() => el.remove(), 220);
-    if (silent !== true && browserBridge && !applyingWebRoute) browserBridge.navigate(currentTab === 'categories' ? '/catalog' : '/');
+    if (silent !== true && !el.classList.contains('is-aside') && browserBridge && !applyingWebRoute) browserBridge.navigate(currentTab === 'categories' ? '/catalog' : '/');
   }
   /* ================= Aksiya va to'plam sahifasi ================= */
 
