@@ -842,8 +842,8 @@ const STYLE_OPTIONS = {
   category: ["mosaic", "circles", "list"],
   motion: ["full", "calm"],
   // Do'konning umumiy ko'rinishi, bosh sahifasi va rang to'plami. "" = tanlanmagan (standart).
-  ui: ["hozirgi", "glass", "minimal", "tungi", "jurnal", "bento", "market", "yumshoq", "dadil", "milliy"],
-  home: ["", "klassik", "oqim", "yorliq", "sahna", "bolim", "maqsad", "kun", "juft", "ramka", "top", "bloklar", "tezkor", "yordamchi", "kutish", "rasta", "ilgich"],
+  ui: ["hozirgi", "glass", "minimal", "tungi", "jurnal", "bento", "market", "yumshoq", "dadil", "milliy", "kubik"],
+  home: ["", "klassik", "oqim", "yorliq", "sahna", "bolim", "maqsad", "kun", "juft", "ramka", "top", "bloklar", "tezkor", "yordamchi", "kutish", "rasta", "ilgich", "suring", "davomi", "devor", "avtomat", "shaharcha"],
   palette: ["", "p1", "p2", "p3", "p4", "p5"],
 } as const;
 // "Yordamchi" bosh sahifasining matnlari va tayyor so'rovlari.

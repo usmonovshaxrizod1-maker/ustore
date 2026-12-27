@@ -1,5 +1,5 @@
 import { createStatePanel } from '../../components/ui.js';
-import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261228a';
+import { LANDING_NAV, LANDING_MAIN_TOP, LANDING_MAIN_BOTTOM, LANDING_FOOTER } from './platform-landing-markup.js?v=20261228b';
 import { SHOP_KINDS } from './shop-kinds.js?v=20261227a';
 import { startLandingEffects } from './platform-landing-effects.js?v=20261227a';
 

@@ -68,6 +68,8 @@ window.UHead = (() => {
     yumshoq: () => ({ b: `<button type="button" class="t-hi" ${tab('home')}><small>${hello()}</small><b>${esc(shopDisplayName())}</b></button>${menu('x-d')}${find('x-d')}<div class="t-side is-end">${mag('x-m')}${likes()}${orders('x-d')}${bag('x-d')}${me('x-d')}${lang('is-one')}</div>`, c: row({ pics: true, max: 8 }) }),
     // Yuguruvchi yozuv va qalin chiziqli kataklar
     dadil: () => ({ a: tape(), b: `<div class="t-box is-logo">${brand()}</div>${menu('t-box x-d')}<div class="t-box is-find x-d">${find()}</div>${mag('t-box x-m')}${likes('t-box')}${orders('t-box x-d')}${bag('t-box x-d')}${me('t-box x-d')}<div class="t-box">${lang('is-one')}</div>` }),
+    // Maysa bloki va kataklar
+    kubik: () => ({ b: `${brand()}${menu('t-cube x-d')}${find('x-d')}${mag('t-cube x-m')}${likes('t-cube')}${orders('t-cube x-d')}${bag('t-cube x-d')}${me('t-cube x-d')}<div class="t-cube">${lang('is-one')}</div>` }),
     // Atlas hoshiya, o'rtada osilgan medalyon
     milliy: () => ({ a: '<i class="t-atlas"></i>', b: `<div class="t-side">${menu()}${mag()}<span class="x-d t-side">${words()}</span></div><div class="t-medal">${brand()}</div><div class="t-side is-end">${likes()}${orders('x-d')}${bag('x-d')}${me('x-d')}${lang('is-one')}</div>` }),
   };

@@ -79,6 +79,11 @@ body.u-closed #u-top{display:none!important}
 
 @media(max-width:359px){#u-top .t-in{gap:5px}#u-top .t-cell{width:44px}#u-top .t-cell.is-logo{padding:0 9px}[data-ui=bento] .u-brand img{width:100%;max-width:100%}[data-ui=minimal] .u-brand img,[data-ui=milliy] .t-medal .u-brand img{max-width:88px}.t-medal{padding-inline:11px}}
 
+/* 11. Kubik: maysa bosgan blok, tugmalar alohida katakda */
+[data-ui=kubik]{--tb:62px;--hb:var(--u-p);--hc:var(--u-on)}[data-ui=kubik] #u-top .t-b{position:relative;background:var(--noise) 0 0/36px,var(--u-p)}[data-ui=kubik] #u-top .t-b::after{position:absolute;top:100%;right:0;left:0;height:14px;background:var(--u-p);-webkit-mask:var(--drip) repeat-x 0 0/56px 14px;mask:var(--drip) repeat-x 0 0/56px 14px;content:"";pointer-events:none}
+#u-top .t-cube{display:grid;place-items:center;flex:none;width:44px;height:44px;border:2px solid rgba(0,0,0,.62);border-radius:0;background:var(--u-card);color:var(--u-text);box-shadow:var(--bev)}#u-top .t-cube:active{box-shadow:inset 3px 3px 0 rgba(0,0,0,.3)}#u-top .t-cube.is-on{outline:3px solid #fff;outline-offset:-1px}[data-ui=kubik] #u-top .t-cube>.t-lang{min-width:0;height:auto}[data-ui=kubik] .t-lang i{border-radius:0;font-family:var(--fh);font-size:16px}
+[data-ui=kubik] #u-top .u-brand{flex:1;min-width:0;font-family:var(--fh);font-size:23px;font-weight:600;text-shadow:2px 2px 0 rgba(0,0,0,.3)}[data-ui=kubik] #u-top .u-brand img{padding:3px 8px;border:2px solid rgba(0,0,0,.62);background:#fff}
+
 @media(min-width:1024px){
   #u-top .x-m{display:none!important}#u-top .x-d{display:flex!important}
   #u-top .t-in{gap:14px;padding:0 24px}
@@ -111,3 +116,4 @@ body.u-closed #u-top{display:none!important}
   [data-ui=milliy]{--ta:20px;--tb:76px}[data-ui=milliy] #u-top .t-in{padding:0 24px}.t-atlas{height:20px;-webkit-mask-size:42px 17px;mask-size:42px 17px}[data-ui=milliy] .u-page{padding-top:calc(var(--top) + 36px)}.t-medal{height:104px;padding:14px 34px 0;border-radius:0 0 50% 50%/0 0 48px 48px}[data-ui=milliy] .t-medal .u-brand img{height:50px;max-width:170px}.t-medal::after{bottom:14px}
 }
 @media(prefers-reduced-motion:reduce){#u-top,#u-top *{transition-duration:.01ms!important}.t-tape div{animation:none!important}}
+@media(min-width:1024px){[data-ui=kubik]{--tb:78px}#u-top .t-cube{width:50px;height:50px}[data-ui=kubik] #u-top .u-brand{flex:none;font-size:30px}[data-ui=kubik] #u-top .t-find{height:50px;margin:0 14px;border:2px solid rgba(0,0,0,.62);border-radius:0;background:var(--u-card);color:var(--u-text);box-shadow:var(--dent)}}

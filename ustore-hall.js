@@ -56,7 +56,7 @@ window.UHall = (() => {
   const item = (p) => { const d = B().info(p); return { id: p.id, name: productName(p), price: `${d.from ? `${say('dan', 'от')} ` : ''}${spaced(d.price)}`, off: d.off, img: d.full && !/^data:/.test(d.full) ? d.img || d.full : d.full }; };
   function look() {
     const s = B().style(), c = UUI.colors(s), dark = UUI.lum(c.pageBg) < 0.2;
-    const tone = { milliy: { wood: '#b98452', floor: '#d8c3a0' }, minimal: { wood: '#e0cdb2', floor: '#dddad4' }, tungi: { wood: '#6e4e34', floor: '#55483d' }, jurnal: { wood: '#c9a783', floor: '#d6d0c6' }, yumshoq: { wood: '#e3c6a4', floor: '#e2d6cb' }, dadil: { wood: '#caa06c', floor: '#c9c6c0' }, bento: { wood: '#dcb98c', floor: '#dcd6cc' } }[s.ui] || {};
+    const tone = { milliy: { wood: '#b98452', floor: '#d8c3a0' }, minimal: { wood: '#e0cdb2', floor: '#dddad4' }, tungi: { wood: '#6e4e34', floor: '#55483d' }, jurnal: { wood: '#c9a783', floor: '#d6d0c6' }, yumshoq: { wood: '#e3c6a4', floor: '#e2d6cb' }, dadil: { wood: '#caa06c', floor: '#c9c6c0' }, bento: { wood: '#dcb98c', floor: '#dcd6cc' }, kubik: { wood: '#a9794a', floor: '#b9b8ae' } }[s.ui] || {};
     return { primary: c.primary, dark, ...tone, font: getComputedStyle(doc.body).fontFamily };
   }
 

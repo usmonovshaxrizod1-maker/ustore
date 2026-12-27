@@ -27,4 +27,4 @@ test('odam kiygan rasm ajratiladi, bej kiyim esa yo‘q', () => {
   assert.equal(URail.person(img(() => [203, 180, 146]), box, w), false);
   assert.equal(URail.person(img(() => [20, 40, 120]), box, w), false);
 });
-test('ilgich tanlovi hamma joyda bor', () => { assert.match(read('supabase/functions/shop-api/index.ts'), /"rasta", "ilgich"\]/); assert.match(read('shop-welcome.js'), /ilgich: '/); assert.match(read('ustore-ui.js'), /id: 'ilgich'/); assert.match(read('index.html'), /ustore-rail\.js/); });
+test('ilgich tanlovi hamma joyda bor', () => { assert.match(read('supabase/functions/shop-api/index.ts'), /"rasta", "ilgich"/); assert.match(read('shop-welcome.js'), /ilgich: '/); assert.match(read('ustore-ui.js'), /id: 'ilgich'/); assert.match(read('index.html'), /ustore-rail\.js/); });

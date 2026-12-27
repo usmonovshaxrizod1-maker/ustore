@@ -216,7 +216,7 @@ window.UBuyer = (() => {
 
   function attrRows(p) { const a = p.attrs || {}; return Object.entries(a).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => [window.UAttrNames?.(k) || k, Array.isArray(v) ? v.join(', ') : v]); }
   function openProduct(id, { silent = false, aside = false } = {}) {
-    const p = products.find((x) => String(x.id) === String(id)); if (!p) return;
+    const p = products.find((x) => String(x.id) === String(id)); if (!p) return; window.UWorlds?.saw(p.id);
     closeSheet(true); closeFind(); sel.id = null; choose(p);
     const main = info(p), shots = [...new Set([main.full, ...(p.images || []), ...productVariants(p).map((v) => v.colorImg || v.img)].filter(Boolean))].slice(0, 8);
     const rows = attrRows(p), text = productDesc(p), cat = categories.find((c) => c.id === p.categoryId);
@@ -372,5 +372,5 @@ window.UBuyer = (() => {
   doc.addEventListener('input', (e) => { if (/^u-(min|max)$/.test(e.target.name || '')) e.target.value = num(e.target.value) ? spaced(num(e.target.value)) : ''; });
   doc.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !isOn()) return; if ($('#u-sheet')) closeSheet(); else if ($('#u-product')) closeProduct(); });
 
-  return { closed, icons: PATHS, isOn, sample, shell, home, catalog, offer, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, choose, kindsHtml, buyBar, shotOf: (p) => { choose(p); return variantDisplayImage(p, sel.size, sel.color) || info(p).full; }, go, guest, liked, wait, cats, subtree, setQty };
+  return { closed, icons: PATHS, isOn, sample, shell, home, catalog, offer, syncBuys, moveLikes, openProduct, closeProduct, openFind, find, sheet, closeSheet, note, card, grid, rail, head, catTile, pic, ico, info, cash, spaced, say, esc, buyHtml, priceHtml, likeHtml, line, data, style, ownColors, choose, pick, kindsHtml, buyBar, shotOf: (p) => { choose(p); return variantDisplayImage(p, sel.size, sel.color) || info(p).full; }, go, guest, liked, wait, cats, subtree, setQty };
 })();

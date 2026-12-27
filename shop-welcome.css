@@ -62,6 +62,7 @@
 .uw-sk .sk-nav{width:26px;height:26px;border-radius:9px}.uw-sk .sk-nav:first-child{background:var(--sk-p)}
 .uw-sk.is-minimal{--r:4px}.uw-sk.is-jurnal{--r:0px}.uw-sk.is-bento{--r:28px}.uw-sk.is-market{--r:12px}.uw-sk.is-yumshoq{--r:34px}.uw-sk.is-tungi{--r:18px}.uw-sk.is-glass{--r:28px}
 .uw-sk.is-dadil{--r:0px;--b:3px solid var(--sk-text);--k:var(--sk-card)}.uw-sk.is-dadil header{border-bottom:var(--b);background:var(--sk-p)}.uw-sk.is-dadil footer{border-top:var(--b)}
+.uw-sk.is-kubik{--r:0px;--b:3px solid var(--sk-text);--k:var(--sk-card)}.uw-sk.is-kubik header{border-bottom:var(--b);background:var(--sk-p)}.uw-sk.is-kubik footer{border-top:var(--b)}.uw-sk.is-kubik header img{padding:3px 7px;background:#fff}
 .uw-sk:is(.is-market,.is-milliy) header{background:var(--sk-p);color:#fff}.uw-sk:is(.is-market,.is-milliy,.is-tungi,.is-glass) header img{padding:4px 7px;border-radius:9px;background:#fff}.uw-sk:is(.is-market,.is-milliy,.is-dadil) .sk-dot{opacity:.25}
 .uw-sk:is(.is-tungi,.is-milliy) :is(.sk-stage,.sk-card){border-radius:120px 120px 16px 16px}
 .uw-sk:is(.is-glass,.is-yumshoq,.is-bento) footer{margin:0 14px 12px;height:68px;border-radius:34px}

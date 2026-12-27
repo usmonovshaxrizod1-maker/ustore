@@ -956,11 +956,12 @@ test('a cabinet with no shop yet shows one clear start: name, plan, payment, one
   assert.match(hero, /\+7 kun bonus/);
 });
 
-test('the FAQ has exactly the 6 spec Q&A pairs, with the exact answer text (not paraphrased) for the "obuna tugasa ma\'lumotlar o\'chadimi" question specifically, since that answer states a real, load-bearing product guarantee (the canonical SHOP_FREEZE_DAYS grace period, not a re-hardcoded day count)', () => {
+test('the FAQ has exactly 8 Q&A pairs (6 from the spec, 2 saying the seller takes payments and delivers), with the exact answer text (not paraphrased) for the "obuna tugasa ma\'lumotlar o\'chadimi" question specifically, since that answer states a real, load-bearing product guarantee (the canonical SHOP_FREEZE_DAYS grace period, not a re-hardcoded day count)', () => {
   const faqStart = platformApp.indexOf('const FAQ_ITEMS = [');
   const faqBlock = platformApp.slice(faqStart, platformApp.indexOf('];', faqStart));
   const pairCount = (faqBlock.match(/^\s*\[/gm) || []).length;
-  assert.strictEqual(pairCount, 6);
+  assert.strictEqual(pairCount, 8);
+  assert.match(faqBlock, /Buyurtmani kim yetkazadi\?/);
   assert.match(faqBlock, /Yo'q\. Obuna tugaganda do'kon avval muzlatiladi va \$\{SHOP_FREEZE_DAYS\} kun davomida ma'lumotlar saqlanadi\./);
 });
 

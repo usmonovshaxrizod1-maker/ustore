@@ -1,4 +1,4 @@
-/* UStorE: 10 ta ko'rinish (UI), har birining 5 ta rangi va mos bosh sahifalari.
+/* UStorE: 11 ta ko'rinish (UI), har birining 5 ta rangi va mos bosh sahifalari.
    Shu yerda faqat tavsif va ranglarni qo'llash; chizish ustore-buyer.js va ustore-homes.js'da. */
 window.UUI = (() => {
   'use strict';
@@ -66,6 +66,12 @@ window.UUI = (() => {
       P('p3', 'Registon', 'Регистан', '#1f4e9c', '#ffffff', '#dba63f', '#f1f4f9', '#ffffff', '#12264a', '#5c6b87', '#d5deec'),
       P('p4', 'Za’faron', 'Шафран', '#a54a12', '#fffaf0', '#1f7a6d', '#fdf5e6', '#fffdf8', '#3b2010', '#80664f', '#eddcbe'),
       P('p5', 'Baxmal', 'Бархат', '#f0c266', '#2a0d14', '#e2607a', '#240b13', '#36131f', '#fbeed9', '#c3a39a', '#54283a')] },
+    { id: 'kubik', uz: 'Kubik', ru: 'Кубики', noteUz: 'Kub va piksel dunyosi', noteRu: 'Мир из кубов и пикселей', homes: ['shaharcha', 'avtomat', 'bloklar', 'klassik', 'rasta', 'top', 'devor', 'kun', 'suring', 'yordamchi'], palettes: [
+      P('p1', 'Maysa', 'Трава', '#3b7d2a', '#ffffff', '#f0a531', '#d3e8f5', '#f3f1ea', '#1f2420', '#545a50', '#a5a193'),
+      P('p2', 'Cho‘l', 'Пустыня', '#a1551a', '#ffffff', '#36b3aa', '#f1e2b8', '#fcf6e4', '#33240f', '#6b583a', '#c4ab72'),
+      P('p3', 'Muz', 'Лёд', '#1f6db3', '#ffffff', '#7fd6e8', '#dcf0fa', '#f7fcff', '#12293b', '#4a6375', '#9cbccd'),
+      P('p4', 'Lava', 'Лава', '#ff8a2b', '#1d0d05', '#ffd24a', '#1e1413', '#32211f', '#fff0e4', '#cdb0a2', '#5c3d37'),
+      P('p5', 'G‘or', 'Пещера', '#5fd67a', '#06210e', '#58c7f0', '#1b1d21', '#2b2e34', '#f1f4f6', '#b0b7c0', '#4a4f59')] },
   ];
   const homes = [
     { id: 'klassik', uz: 'Klassik', ru: 'Классика', noteUz: 'Katta tovar va kartalar', noteRu: 'Крупный товар и карточки' },
@@ -84,6 +90,11 @@ window.UUI = (() => {
     { id: 'kutish', uz: 'Aksiya', ru: 'Акция', noteUz: 'Banneringiz va aksiya soati', noteRu: 'Ваш баннер и таймер акции' },
     { id: 'rasta', uz: 'Rasta', ru: 'Полки', noteUz: 'Har katalog bitta tokcha', noteRu: 'Полка на каждый каталог' },
     { id: 'ilgich', uz: 'Ilgich', ru: 'Вешалка', noteUz: 'Kiyimlar ilgichda buriladi', noteRu: 'Одежда поворачивается на вешалке' },
+    { id: 'suring', uz: 'Suring', ru: 'Листай', noteUz: 'Bitta ekran, bitta tovar', noteRu: 'Один экран, один товар' },
+    { id: 'davomi', uz: 'Davomi', ru: 'Продолжить', noteUz: 'Ko‘rganlari va to‘rttalik bloklar', noteRu: 'Просмотренное и блоки по четыре' },
+    { id: 'devor', uz: 'Devor', ru: 'Стена', noteUz: 'Har tomonga suriladi', noteRu: 'Тянется во все стороны' },
+    { id: 'avtomat', uz: 'Avtomat', ru: 'Автомат', noteUz: 'Tovar avtomatdan tushadi', noteRu: 'Товар выпадает из автомата' },
+    { id: 'shaharcha', uz: 'Shaharcha', ru: 'Городок', noteUz: 'Har katalog bitta uycha', noteRu: 'Каждый каталог это домик' },
   ];
 
   const get = (id) => list.find((u) => u.id === id) || list[0];
@@ -124,7 +135,7 @@ window.UUI = (() => {
   const lite = (() => { const n = navigator; return !!(n.connection?.saveData || (n.deviceMemory && n.deviceMemory <= 3) || (n.hardwareConcurrency && n.hardwareConcurrency <= 4 && matchMedia('(pointer:coarse)').matches) || matchMedia('(prefers-reduced-motion:reduce)').matches); })();
   let applied = '';
   // Qalin shriftlar faqat tanlangan ko'rinish uchun yuklanadi; yetib kelmasa ichki nusxa (U ...) turaveradi.
-  const FONTS = { glass: 'Manrope:wght@400..800', minimal: 'Golos+Text:wght@400..700', tungi: 'Manrope:wght@400..800', jurnal: 'Playfair+Display:ital,wght@0,400..900;1,500..700&family=Golos+Text:wght@400..700', bento: 'Unbounded:wght@500..700&family=Manrope:wght@400..800', market: 'Rubik:wght@400..800', yumshoq: 'Nunito:wght@500..900', dadil: 'Golos+Text:wght@400..900', milliy: 'Golos+Text:wght@400..800' };
+  const FONTS = { glass: 'Manrope:wght@400..800', minimal: 'Golos+Text:wght@400..700', tungi: 'Manrope:wght@400..800', jurnal: 'Playfair+Display:ital,wght@0,400..900;1,500..700&family=Golos+Text:wght@400..700', bento: 'Unbounded:wght@500..700&family=Manrope:wght@400..800', market: 'Rubik:wght@400..800', yumshoq: 'Nunito:wght@500..900', dadil: 'Golos+Text:wght@400..900', milliy: 'Golos+Text:wght@400..800', kubik: 'Pixelify+Sans:wght@500..700&family=Golos+Text:wght@400..800' };
   const fontUrl = (id) => (FONTS[id] ? `https://fonts.googleapis.com/css2?family=${FONTS[id]}&display=swap` : '');
   function font(id) {
     const old = document.getElementById('u-font'); if (old?.dataset.id === id) return; old?.remove();

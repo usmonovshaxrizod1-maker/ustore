@@ -41,7 +41,7 @@ body:has(#ustore-try.is-open) :is(#u-nav,.hl-float,#hl-float){visibility:hidden}
 .fc-demo-note { margin:10px 0 0; padding:12px 14px; border-radius:14px; background:#e9fbf3; color:#065f46; font-size:14px; font-weight:700; line-height:1.45; }
 .fc-checkout-dialog .fc-demo-note { color:#065f46; }
 /* Rasmiylashtirish yoki boshqa oyna ochiq turganda tugma uni to'smaydi. */
-body.is-demo:has(.fc-checkout-dialog,.fc-modal-overlay:not(.hidden)) :is(.ut-go,#ud-role),body.u-lock #ud-role,html.hl-open #ud-role{display:none}
+body.is-demo:has(.fc-checkout-dialog,.fc-modal-overlay:not(.hidden)) :is(.ut-go,#ud-role),body.u-lock #ud-role,html.hl-open #ud-role,body:has(#u-sheet) :is(.ut-go,#ud-role){display:none}
 /* Namuna do'kon: "Xaridor | Admin" */
 body.is-demo #action-toast{bottom:calc(160px + env(safe-area-inset-bottom))!important}
 @media(max-width:899px){body.is-demo .hl-float{bottom:calc(158px + env(safe-area-inset-bottom))!important}}

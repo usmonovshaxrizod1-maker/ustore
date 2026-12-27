@@ -19,9 +19,12 @@ const featureCards = FEATURES.map(([title, text, picture]) => `<article class="l
 export const LANDING_NAV = '<div class="lv-glow" data-pl="glow" aria-hidden="true"></div>'
   + '<nav class="lv-nav" aria-label="Asosiy"><div class="lv-bar">'
   + '<a class="lv-logo" href="#platform-top"><b role="img" aria-label="UStorE logo"></b>UStorE</a>'
-  + '<div class="lv-links"><a href="#platform-benefits">Imkoniyatlar</a><a href="#platform-pricing">Tariflar</a><a href="#platform-faq">Savollar</a></div>'
+  + '<div class="lv-links"><a href="https://fitcore.ustr.uz/" target="_blank" rel="noopener">Namuna</a><a href="#platform-benefits">Imkoniyatlar</a><a href="#platform-pricing">Tariflar</a><a href="#platform-faq">Savollar</a></div>'
   + '<div class="lv-actions"><button class="lv-btn ghost sm" type="button" data-act="login">Kirish</button><button class="lv-btn pri sm" type="button" data-act="new-shop">Do‘kon ochish</button></div>'
   + '</div></nav>';
+
+// Namuna do'kon: har kirgan odam o'z nusxasini ko'radi, buyurtma serverga yozilmaydi.
+const SAMPLE_SHOP = 'https://fitcore.ustr.uz/';
 
 export const LANDING_MAIN_TOP = '<header class="lv-hero"><div class="lv-wrap lv-hero-grid">'
   + '<div class="lv-hero-copy">'
@@ -33,6 +36,7 @@ export const LANDING_MAIN_TOP = '<header class="lv-hero"><div class="lv-wrap lv-
   + '<div class="lv-cats" data-pl="cats" role="group" aria-label="Soha"></div>'
   + `<button class="lv-btn pri lg" data-act="new-shop" type="button">Shu do‘konni ochish${ARROW}</button>`
   + '</div>'
+  + `<a class="lv-demo" href="${SAMPLE_SHOP}" target="_blank" rel="noopener"><i aria-hidden="true"><s></s><s></s><s></s></i><span><b>Namuna do‘konni ko‘rish</b><small>Xaridor va admin tomoni</small></span>${ARROW}</a>`
   + '<ul class="lv-trust"><li>Web sayt</li><li>Telegram Mini App</li><li>Kodsiz</li></ul>'
   + '</div>'
   + '<div class="lv-show">'

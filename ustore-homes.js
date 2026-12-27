@@ -1,4 +1,4 @@
-/* UStorE: 16 ta bosh sahifa. Har biri istalgan mos ko'rinishda (ustore-ui.js) chiziladi.
+/* UStorE: 21 ta bosh sahifa (beshtasi ustore-worlds.js'da). Har biri istalgan mos ko'rinishda (ustore-ui.js) chiziladi.
    Umumiy qismlar tepada: avtomatik banner, kun tovari, soat, almashinuvchi blok, uzluksiz tovarlar. */
 window.UHomes = (() => {
   'use strict';
@@ -7,7 +7,7 @@ window.UHomes = (() => {
   let timers = [], watchers = [], offs = [];
   const every = (ms, fn) => timers.push(setInterval(() => { if (!doc.hidden && !$('#u-product') && !$('#u-find') && !doc.documentElement.classList.contains('hl-open')) fn(); }, ms));
   const on = (el, name, fn, opt) => { el.addEventListener(name, fn, opt); offs.push(() => el.removeEventListener(name, fn, opt)); };
-  function stop() { window.URail?.stop(); timers.forEach(clearInterval); watchers.forEach((w) => w.disconnect()); offs.forEach((f) => f()); timers = []; watchers = []; offs = []; }
+  function stop() { window.URail?.stop(); window.UWorlds?.stop(); timers.forEach(clearInterval); watchers.forEach((w) => w.disconnect()); offs.forEach((f) => f()); timers = []; watchers = []; offs = []; }
 
   /* ================= Umumiy bo'laklar ================= */
 
@@ -350,7 +350,7 @@ window.UHomes = (() => {
   function ilgich(d) { const r = window.URail?.html(d) || ''; return `${r || slides(tops(d))}${d.banners.length && r ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : ''}${cats(d, 'ring')}${feed('ilgich', d)}`; }
 
   const make = { ilgich, klassik, top, bloklar, tezkor, yordamchi, kutish, rasta, oqim, yorliq, sahna, bolim, maqsad, kun, juft, ramka };
-  const html = (id, d, st) => { cfg = st?.helper || {}; return (make[id] || klassik)(d); };
+  const html = (id, d, st) => { cfg = st?.helper || {}; return (make[id] || window.UWorlds?.make[id] || klassik)(d); };
 
   /* ================= Harakat ================= */
 
@@ -377,7 +377,7 @@ window.UHomes = (() => {
     on(doc, 'pointermove', move, { passive: true }); on(doc, 'pointerdown', move, { passive: true });
   }
   function mount(id, root) {
-    window.UPlain?.dress(root); if (id === 'ilgich') window.URail?.mount(root);
+    window.UPlain?.dress(root); if (id === 'ilgich') window.URail?.mount(root); window.UWorlds?.mount(id, root);
     $$('.u-slides', root).forEach(runSlides); $$('[data-spin]', root).forEach(runSpin); growFeed(root);
     if ($('.h-face', root) && !UUI.lite) runEyes(root);
     if ($('.h-ask', root)) root.addEventListener('submit', (e) => { const f = e.target.closest('[data-ask-form]'); if (!f) return; e.preventDefault(); const q = f.elements.y.value.trim(); clearAsk(); ask.text = q; f.elements.y.blur(); reask(q ? '.y-res' : '.y-ask'); });
@@ -390,7 +390,7 @@ window.UHomes = (() => {
   function repair() { const box = $('.h-pair'); if (box) { box.innerHTML = pairHtml(B().data()); window.UPlain?.dress(box); } }
   function act2(b) {
     const h = b.dataset.h, i = Number(b.dataset.i), v = b.dataset.v;
-    if (h.startsWith('rail-')) window.URail?.act(h, b); else if (h === 'slide') slideTo(b.closest('.u-slides'), i); else if (h === 'step') { const box = b.closest('.u-slides'); slideTo(box, Number(box.dataset.at || 0) + i); }
+    if (h.startsWith('rail-')) window.URail?.act(h, b); else if (h.startsWith('w-')) window.UWorlds?.act(h.slice(2), b); else if (h === 'slide') slideTo(b.closest('.u-slides'), i); else if (h === 'step') { const box = b.closest('.u-slides'); slideTo(box, Number(box.dataset.at || 0) + i); }
     else if (h === 'turn') turn(b.closest('[data-spin]'), i);
     else if (h === 'up') { if (scrollY > 2400) scrollTo(0, 1200); scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (h === 'cheap') B().go({ id: null, sort: 'low', max: Number(v) || 0 }); else if (h === 'dear') B().go({ id: null, sort: 'high' });
@@ -407,5 +407,5 @@ window.UHomes = (() => {
     else if (h === 'ask-tip') { clearAsk(); ask.tip = tips(B().data())[i] || null; reask('.y-res'); }
     else if (h === 'ask-all') { const m = matched(B().data()), at = ask.path.filter(Boolean).pop() || ask.tip?.c || null; if (ask.text || ask.tip?.k) B().sheet(ask.text || ask.tip.t, `<div class="u-lines">${best3(m.list, m.low).slice(0, 60).map(B().line).join('')}</div>`); else B().go({ id: at, min: m.lo || 0, max: m.hi || 0 }); }
   }
-  return { html, mount, stop, facts, banner: bannerHtml, act: act2 };
+  return { html, mount, stop, facts, banner: bannerHtml, act: act2, kit: { pic, shot, cats, slides, tops, feed, saleRail } };
 })();
