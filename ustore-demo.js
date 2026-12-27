@@ -36,7 +36,7 @@ window.UDemo = (() => {
     boot.fulfillmentConfig = { ...boot.fulfillmentConfig, payments: { ...pay, methods: [...(pay.methods || []).filter((m) => m.id === 'CASH'), { id: 'CLICK', name: say('Click orqali', 'Через Click'), enabled: true, regions }] } };
     if (!store && sessionStorage.getItem(STORE)) await openStore(boot).catch(() => { state.role = 'user'; });
     if (store) live(boot);
-    return Object.assign(boot, state.role === 'admin' && store ? { isAdmin: true, ...RIGHTS } : null, { profile: state.profile, profileHint: null, isBlocked: false, isWarned: false, pendingStaffInvite: null, legalConsentRequired: false, ordersPaused: false, mySubscribedProductIds: [], stockSubscriptions: state.waits });
+    return Object.assign(boot, state.role === 'admin' && store ? { isAdmin: true, ...RIGHTS, legalDocuments: store.legalDocs() } : null, { profile: state.profile, profileHint: null, isBlocked: false, isWarned: false, pendingStaffInvite: null, legalConsentRequired: false, ordersPaused: false, mySubscribedProductIds: [], stockSubscriptions: state.waits });
   }
   // "Dizayn" oynasi va eslatma do'kon chizilgach qo'shiladi.
   function ready() {
@@ -81,7 +81,7 @@ window.UDemo = (() => {
     if (design.colors) boot.designSettings = { themeId: design.theme_id || 'custom', colors: design.colors };
   }
   // Haqiqiy xizmatga ulanadigan yoki odam taklif qiladigan amallar namunada ishlamaydi.
-  const OUTSIDE = /^(click|payme|uzum|billz)_(?!get_status$)|^domains_(?!list$|get_)|^staff_(?!list$)|^role_(?!list$)|^shop_web_credentials|_admin$|^(transfer_ownership|setup_bot_webhook|set_legal_documents|hall_try|open_shop|save_setup|remind_abandoned_cart|create_abandoned_cart_campaign)$/;
+  const OUTSIDE = /^(click|payme|uzum|billz)_(?!get_status$)|^domains_(?!list$|get_)|^staff_(?!list$)|^role_(?!list$)|^shop_web_credentials|_admin$|^(transfer_ownership|setup_bot_webhook|hall_try|open_shop|save_setup|remind_abandoned_cart|create_abandoned_cart_campaign)$/;
   const QUIET = /^(get_|list_|marketing_summary)|_(list|status|detail|preview|take|accept|start)$/;
   function manage(action, p) {
     const { db, actions } = store;
@@ -96,13 +96,14 @@ window.UDemo = (() => {
 
   const isAdmin = () => isAdminMode && isUserAnAdmin;
   // Rol almashganda sahifa qayta yuklanmaydi: huquq va ro'yxatlar shu yerda yangilanadi.
+  let shopDocs = null;
   async function role(next) {
     if (busy || (next === 'admin') === isAdmin()) return; busy = true; drawRole(next);
     try {
       if (next === 'admin') await Promise.all([openStore(), ensureAdminBundle()]);
       else if (window.UAdmin?.previewing()) { isAdminMode = true; UAdmin.sync(); }
       state.role = next; keep(); const yes = next === 'admin';
-      isUserAnAdmin = isAdminMode = yes; myPermissions = yes ? ['*'] : []; staffRole = yes ? 'OWNER' : null; canViewAuditLog = yes;
+      isUserAnAdmin = isAdminMode = yes; myPermissions = yes ? ['*'] : []; staffRole = yes ? 'OWNER' : null; canViewAuditLog = yes; shopDocs ||= legalDocuments; legalDocuments = yes ? store.legalDocs() : store.db.legal || shopDocs;
       orders = []; ordersLoaded = false; ordersLoading = false; usersLoaded = false; supportTicketsLoaded = false; adminSupportTicketsLoaded = false; dashboardLiteData = null; adminActionCenter = null; adminActionCenterLoaded = false; marketingCampaignsLoaded = false; selectedOrderModal = null; warehouseSummaryLoaded = false;
       activeBanners = store.db.banners.filter((b) => b.isActive !== false).slice(0, 5); closeAdminCommandCenter();
       await loadCatalog(); applyDesignColors(designSettings.colors, designSettings.themeId); switchTab('home'); if (!yes) loadOrdersLazy(); scrollTo({ top: 0, behavior: 'instant' });

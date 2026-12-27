@@ -6052,6 +6052,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       </section>`;
     }
     function renderLegalSettingsPage(container) {
+      if (window.URooms) return window.URooms.renderLegal(container);
       if (!legalDraft) legalDraft = JSON.parse(JSON.stringify(legalDocuments || []));
       const docs = legalDraft || [];
       const body = `<div class="fc-legal-settings">
@@ -6123,6 +6124,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function openOrderPauseSettingsPage() { if (isUserAnAdmin && isAdminMode) openPage('ORDER_PAUSE_SETTINGS'); }
     function closeOrderPauseSettingsPage() { openPage('SETTINGS', 'nav-profile'); }
     function orderPauseDetailCardHtml() {
+      if (window.URooms) return window.URooms.pauseCard();
       const noteRow = ordersPaused ? `<div class="fc-pause-note-row">
   <textarea id="orders-paused-note" rows="2" aria-label="${tr('Mijozga izoh','Комментарий для клиента')}" placeholder="${tr('Mijozga ixtiyoriy izoh...', 'Необязательный комментарий для клиента...')}" oninput="ordersPausedNote=this.value">${escapeHtml(ordersPausedNote)}</textarea>
   <button type="button" onclick="saveOrdersPausedNote(document.getElementById('orders-paused-note')?.value || '')" class="fc-action-icon-btn is-save" aria-label="${tr('Izohni saqlash','Сохранить комментарий')}" title="${tr('Izohni saqlash','Сохранить комментарий')}"><i data-lucide="check" class="w-5 h-5"></i></button>
@@ -6137,7 +6139,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       safeCreateIcons();
     }
     function renderOrderPauseSettingsPage(container) {
-      renderPageShell(container, tr('Buyurtmalarni qabul qilish','Приём заказов'), orderPauseDetailCardHtml() + guestCheckoutSettingsHtml(), { onBack:'closeOrderPauseSettingsPage()' });
+      renderPageShell(container, tr('Buyurtma qabul qilish','Приём заказов'), `<div class="gd rm">${orderPauseDetailCardHtml()}${guestCheckoutSettingsHtml()}</div>`, { onBack:'closeOrderPauseSettingsPage()' });
     }
 
     function renderSettingsPage(container) {
@@ -6405,6 +6407,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
 
     function renderOrderPolicySettingsPanel() {
+      if (window.URooms) return window.URooms.policy();
       const cancelOptions = [
         ['NEW_ONLY', tr('Faqat yangi','Только новый')],
         ['BEFORE_SHIPPED', tr("Jo‘natilgunga qadar",'До отправки')],
@@ -6448,6 +6451,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       catch (_) { return true; }
     }
     function fulfillmentDraftActionHtml(extraClass = '') {
+      if (window.URooms) return window.URooms.draftBar(!fulfillmentDraftDirty(), fulfillmentSavePending);
       return `<div id="fulfillment-dirty-actions" class="${extraClass} fc-icon-action-bar ${fulfillmentDraftDirty() ? '' : 'hidden'}"><button type="button" onclick="saveFulfillmentSettings()" class="fc-action-icon-btn is-save" ${fulfillmentSavePending ? 'disabled' : ''} aria-label="${tr('Saqlash','Сохранить')}" title="${tr('Saqlash','Сохранить')}"><i data-lucide="check" class="w-[18px] h-[18px]"></i></button><button type="button" onclick="cancelFulfillmentDraftChanges()" class="fc-action-icon-btn is-cancel" ${fulfillmentSavePending ? 'disabled' : ''} aria-label="${tr('Bekor qilish','Отмена')}" title="${tr('Bekor qilish','Отмена')}"><i data-lucide="x" class="w-[18px] h-[18px]"></i></button></div>`;
     }
     function paymentViewUsesFulfillmentDraftActions() {
@@ -6483,12 +6487,14 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       </nav>`;
     }
     function fulfillmentDesktopWorkspace(kind, content, menuView) {
+      if (window.URooms) return content;
       return `<div class="fc-fulfillment-workspace ${menuView ? 'is-menu' : 'is-detail'} ${kind === 'DELIVERY' ? 'is-delivery' : 'is-payments'}">${menuView ? '' : fulfillmentDesktopSidebar(kind)}<div class="fc-fulfillment-main">${content}</div></div>`;
     }
 
     function renderDeliverySettingsPage(container) {
       if (!fulfillmentDraft) fulfillmentDraft = commerce.normalizeConfig(cloneData(fulfillmentConfig), TOP_LEVEL_REGION_IDS);
       fulfillmentSettingsSection = 'DELIVERY';
+      if (window.URooms) return window.URooms.renderDelivery(container);
       const view = DELIVERY_PAGE_META[fulfillmentDeliveryPageView] ? fulfillmentDeliveryPageView : 'MENU';
       if (view === 'MENU') {
         const body = `<div class="fc-settings-submenu-page fc-fulfillment-menu"><p class="fc-settings-submenu-help">${tr('Yetkazib berish usulini tanlang va uning hudud/narx sozlamalarini alohida boshqaring.','Выберите способ доставки и настройте регионы/стоимость отдельно.')}</p>${renderDeliverySettingsMenuHtml()}</div>`;
@@ -6542,7 +6548,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         </div>
       `, paymentsPageView === 'MENU');
       const view = PAYMENTS_PAGE_TITLES[paymentsPageView] ? paymentsPageView : 'MENU';
-      renderPageShell(container, PAYMENTS_PAGE_TITLES[view](), body, { onBack: PAYMENTS_PAGE_BACK[view] });
+      renderPageShell(container, PAYMENTS_PAGE_TITLES[view](), body, { onBack: window.URooms && view.startsWith('ACQUIRING') ? "setPaymentsPageView('MENU')" : PAYMENTS_PAGE_BACK[view] });
     }
 
     // 4 asosiy qator: Naqd/Karta/Ekvayring/QR. Har birida qisqa status
@@ -6552,6 +6558,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     // butun bo'lim ko'rinmaydi (eski yassi to'rdagi filter bilan bir xil
     // xavfsizlik niyati — ishlatib bo'lmaydigan funksiya ko'rsatilmaydi).
     function renderPaymentsMenuHtml() {
+      if (window.URooms) return window.URooms.payMenu();
       const rows = [
         { view: 'CASH', icon: ICON_CASH, label: tr('Naqd orqali', 'Наличными'), status: paymentsMethodStatusHtml('CASH') },
         { view: 'CARD', icon: ICON_CARD, label: tr('Karta orqali', 'Картой'), status: paymentsMethodStatusHtml('CARD') },
@@ -6609,6 +6616,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const isClick = providerId === 'CLICK';
       const conn = isClick ? clickConnectionStatus : paymeConnectionStatus;
       const progress = isClick ? clickTestProgress : paymeTestProgress;
+      if (window.URooms) return window.URooms.acquiring(providerId, conn, progress);
       const disconnectFn = isClick ? 'disconnectClick()' : 'disconnectPayme()';
       if (conn === null) {
         return `<div class="fc-empty-state"><div class="fc-spinner"></div><p>${tr('Yuklanmoqda...', 'Загрузка...')}</p></div>`;
@@ -9896,6 +9904,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const instagramUrl=commerce.guestSocialUrl(config.instagram || shopContact.instagram,'instagram');
       const telegram=guestCheckoutContactsDraft?.telegram ?? (telegramUrl ? new URL(telegramUrl).pathname.slice(1) : config.telegram || shopContact.telegram || '');
       const instagram=guestCheckoutContactsDraft?.instagram ?? (instagramUrl ? new URL(instagramUrl).pathname.split('/')[1] : config.instagram || shopContact.instagram || '');
+      if (window.URooms) return window.URooms.guestCard(enabled, phone, telegram, instagram);
       return `<section class="fc-settings-detail-card fc-guest-settings"><div class="fc-settings-toggle-row"><span class="fc-settings-menu-icon"><i data-lucide="user-round"></i></span><div class="fc-settings-menu-copy"><b>${tr('Ro‘yxatdan o‘tmasdan buyurtma','Заказы без регистрации')}</b><small>${tr('Mijoz akkaunt ochmasdan buyurtma berishi mumkin.','Клиент может оформить заказ без аккаунта.')}</small></div><label class="fc-toggle"><input id="guest-checkout-enabled" type="checkbox" aria-label="${tr('Mehmon buyurtmalariga ruxsat berish','Разрешить гостевые заказы')}" aria-controls="guest-checkout-fields" ${enabled?'checked':''} onchange="toggleGuestCheckoutFields(this)"><span class="fc-toggle-track"></span></label></div>
         <div id="guest-checkout-fields" class="fc-guest-settings-fields" ${enabled?'':'hidden'}><label for="guest-contact-phone">${tr('Do‘kon telefoni *','Телефон магазина *')}</label><input id="guest-contact-phone" oninput="rememberGuestCheckoutContacts()" type="tel" autocomplete="tel" value="${escapeHtml(phone)}" placeholder="+998 90 123 45 67"><label for="guest-contact-telegram">Telegram · ${tr('ixtiyoriy','необязательно')}</label><input id="guest-contact-telegram" oninput="rememberGuestCheckoutContacts()" value="${escapeHtml(telegram)}" placeholder="@username"><label for="guest-contact-instagram">Instagram · ${tr('ixtiyoriy','необязательно')}</label><input id="guest-contact-instagram" oninput="rememberGuestCheckoutContacts()" type="text" value="${escapeHtml(instagram)}" placeholder="@username"><p>${tr('Yoqish uchun do‘kon telefonini kiriting. Telegram va Instagram uchun username kifoya.','Для включения укажите телефон магазина. Для Telegram и Instagram достаточно имени пользователя.')}</p><button id="guest-settings-save" type="button" class="fc-btn fc-btn-primary" onclick="saveGuestCheckoutSettings(this)">${tr('Saqlash','Сохранить')}</button></div><p id="guest-settings-error" role="alert" class="fc-checkout-receipt-error"></p></section>`;
     }
@@ -12621,6 +12630,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
 
     function renderPaymentMethodSettings(method) {
+      if (window.URooms) return window.URooms.payMethod(method);
       const icon = method.id === 'CASH' ? ICON_CASH : method.id === 'CARD' ? ICON_CARD : method.id === 'QR' ? ICON_QR : ICON_BOLT;
       const label = method.name;
       return `<div class="fc-payment-settings-panel">
@@ -12636,6 +12646,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
 
     function renderFulfillmentDeliveryBody() {
+      if (window.URooms) return window.URooms.deliveryBody(fulfillmentDeliveryKind);
       const kind = fulfillmentDeliveryKind;
       if (kind === 'POST') {
         return `<div class="space-y-3">
@@ -13013,6 +13024,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     function openFeaturedCategoriesPage() {
       if (!(isUserAnAdmin && isAdminMode && hasPermission('marketing.manage'))) return;
+      window.URooms?.featuredFresh();
       openPage('FEATURED_CATEGORIES', 'nav-profile');
     }
 
@@ -13121,6 +13133,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       }).join('');
     }
     function renderFeaturedCategoriesPage(container) {
+      if (window.URooms) return window.URooms.renderFeatured(container);
       const flatCats = flattenCategoriesForPicker();
       const rows = flatCats.map(c => {
         const entry = findFeaturedEntry(c.id);
@@ -13566,6 +13579,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
 
     function renderAbandonedCartsPage(container) {
+      if (window.URooms) return window.URooms.renderCarts(container);
       const rows = abandonedCartsLoading && !abandonedCartsLoaded
         ? `<div class="fc-empty-state"><div class="fc-spinner"></div><p>${tr('Yuklanmoqda...', 'Загрузка...')}</p></div>`
         : abandonedCarts.length ? abandonedCarts.map(c => `
@@ -13653,8 +13667,9 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function auditActionLabel(action){const key=String(action||'');if(uiLang==='uz'&&AUDIT_ACTION_LABELS_UZ[key])return AUDIT_ACTION_LABELS_UZ[key];return key.replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase());}
     function auditEntityLabel(entity){const key=String(entity||'');if(uiLang==='uz'&&AUDIT_ENTITY_LABELS_UZ[key])return AUDIT_ENTITY_LABELS_UZ[key];return key.replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase());}
     function closeAuditDetail(){document.getElementById('fc-audit-detail-root')?.remove()}
-    function openAuditDetail(id){const row=auditLogEntries.find(x=>String(x.id)===String(id));if(!row)return;closeAuditDetail();const root=document.createElement('div');root.id='fc-audit-detail-root';root.innerHTML=`<div class="fc-sheet-overlay" onclick="if(event.target===this)closeAuditDetail()"><div class="fc-sheet fc-audit-detail"><div class="fc-sheet-handle"></div><div class="fc-sheet-header"><div class="fc-sheet-title">${tr('Amal tafsiloti','Детали действия')}</div><button type="button" onclick="closeAuditDetail()" class="fc-btn fc-btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button></div><div class="fc-sheet-body"><div class="fc-audit-detail-grid"><div><small>${tr('Amal','Действие')}</small><b>${escapeHtml(auditActionLabel(row.action))}</b></div><div><small>${tr('Xodim','Сотрудник')}</small><b>${escapeHtml(row.adminName||row.adminTgId)}</b><code>${escapeHtml(row.adminTgId)}</code></div><div><small>${tr('Vaqt','Время')}</small><b>${new Date(row.createdAt).toLocaleString()}</b></div><div><small>${tr('Obyekt','Объект')}</small><b>${escapeHtml(auditEntityLabel(row.entityType)||'—')} ${row.entityId?`#${escapeHtml(row.entityId)}`:''}</b></div></div>${row.details?`<pre>${escapeHtml(JSON.stringify(row.details,null,2))}</pre>`:''}</div></div></div>`;document.body.appendChild(root);safeCreateIcons();}
+    function openAuditDetail(id){const row=auditLogEntries.find(x=>String(x.id)===String(id));if(!row)return;if(window.URooms)return window.URooms.auditSheet(row);closeAuditDetail();const root=document.createElement('div');root.id='fc-audit-detail-root';root.innerHTML=`<div class="fc-sheet-overlay" onclick="if(event.target===this)closeAuditDetail()"><div class="fc-sheet fc-audit-detail"><div class="fc-sheet-handle"></div><div class="fc-sheet-header"><div class="fc-sheet-title">${tr('Amal tafsiloti','Детали действия')}</div><button type="button" onclick="closeAuditDetail()" class="fc-btn fc-btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button></div><div class="fc-sheet-body"><div class="fc-audit-detail-grid"><div><small>${tr('Amal','Действие')}</small><b>${escapeHtml(auditActionLabel(row.action))}</b></div><div><small>${tr('Xodim','Сотрудник')}</small><b>${escapeHtml(row.adminName||row.adminTgId)}</b><code>${escapeHtml(row.adminTgId)}</code></div><div><small>${tr('Vaqt','Время')}</small><b>${new Date(row.createdAt).toLocaleString()}</b></div><div><small>${tr('Obyekt','Объект')}</small><b>${escapeHtml(auditEntityLabel(row.entityType)||'—')} ${row.entityId?`#${escapeHtml(row.entityId)}`:''}</b></div></div>${row.details?`<pre>${escapeHtml(JSON.stringify(row.details,null,2))}</pre>`:''}</div></div></div>`;document.body.appendChild(root);safeCreateIcons();}
     function renderAuditLogPage(container){
+      if (window.URooms) return window.URooms.renderAudit(container);
       const actions=[...new Set(auditLogEntries.map(x=>x.action).filter(Boolean))],entities=[...new Set(auditLogEntries.map(x=>x.entityType).filter(Boolean))];
       const rows=auditLogLoading&&!auditLogLoaded?`<div class="fc-empty-state"><div class="fc-spinner"></div><p>${tr('Yuklanmoqda...','Загрузка...')}</p></div>`:auditLogEntries.length?auditLogEntries.map(row=>`<button type="button" onclick="openAuditDetail('${row.id}')" class="fc-audit-row"><span class="fc-audit-row-icon"><i data-lucide="activity" class="w-4 h-4"></i></span><span><b>${escapeHtml(auditActionLabel(row.action))}</b><small>${escapeHtml(row.adminName||row.adminTgId)} · ${new Date(row.createdAt).toLocaleString()}</small></span><em>${escapeHtml(auditEntityLabel(row.entityType)||'')}${row.entityId?` #${escapeHtml(row.entityId)}`:''}</em><i data-lucide="chevron-right" class="w-4 h-4"></i></button>`).join(''):`<div class="fc-empty-state"><i data-lucide="clipboard-list" class="w-7 h-7"></i><p>${tr('Amallar topilmadi','Действия не найдены')}</p></div>`;
       const body=`<div class="fc-audit-page"><div class="fc-audit-search"><i data-lucide="search" class="w-4 h-4"></i><input value="${escapeHtml(auditLogSearch)}" oninput="setAuditLogSearch(this.value)" placeholder="${tr('Amal yoki obyektni qidirish','Поиск действия или объекта')}"></div><div class="fc-audit-date-range"><label><span>${ICON_CALENDAR} ${tr('Boshlanish sanasi','Дата начала')}</span><input type="date" value="${escapeHtml(auditLogDateFrom)}" onchange="setAuditLogDateFrom(this.value)"></label><label><span>${ICON_CALENDAR} ${tr('Tugash sanasi','Дата окончания')}</span><input type="date" value="${escapeHtml(auditLogDateTo)}" onchange="setAuditLogDateTo(this.value)"></label>${auditLogDateFrom||auditLogDateTo?`<button type="button" onclick="clearAuditLogDates()" aria-label="${tr('Sanalarni tozalash','Очистить даты')}"><i data-lucide="x" class="w-4 h-4"></i></button>`:''}</div><div class="fc-audit-filters"><select onchange="setAuditLogAction(this.value)"><option value="">${tr('Barcha amallar','Все действия')}</option>${actions.map(v=>`<option value="${escapeHtml(v)}" ${auditLogAction===v?'selected':''}>${escapeHtml(auditActionLabel(v))}</option>`).join('')}</select><select onchange="setAuditLogEntity(this.value)"><option value="">${tr('Barcha obyektlar','Все объекты')}</option>${entities.map(v=>`<option value="${escapeHtml(v)}" ${auditLogEntity===v?'selected':''}>${escapeHtml(auditEntityLabel(v))}</option>`).join('')}</select></div><div class="fc-audit-count">${auditLogTotalCount} ${tr('ta yozuv','записей')}</div><div class="fc-audit-list">${rows}</div>${auditLogTotalPages>1?`<div class="fc-audit-pages"><button onclick="goToAuditLogPage(${auditLogPage-1})" ${auditLogPage<=1?'disabled':''}><i data-lucide="chevron-left" class="w-4 h-4"></i></button><span>${auditLogPage} / ${auditLogTotalPages}</span><button onclick="goToAuditLogPage(${auditLogPage+1})" ${auditLogPage>=auditLogTotalPages?'disabled':''}><i data-lucide="chevron-right" class="w-4 h-4"></i></button></div>`:''}</div>`;
@@ -15842,6 +15857,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         renderPageShell(container, tr('Xodimlar', 'Сотрудники'), `<div class="fc-empty-state"><i data-lucide="shield-alert" class="w-7 h-7"></i><p>${tr("Bu bo'limga kirish huquqingiz yo'q.", 'У вас нет доступа к этому разделу.')}</p></div>`);
         return;
       }
+      if (window.URooms) return window.URooms.renderStaff(container);
       const rows = (staffListLoading && !staffListLoaded)
         ? `<div class="fc-empty-state"><div class="fc-spinner"></div><p>${tr('Yuklanmoqda...', 'Загрузка...')}</p></div>`
         : staffList.map(m => `
@@ -15895,6 +15911,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
     function closeStaffDetail() {
       const root = document.getElementById('fc-staff-detail-root');
+      if (root?.closest('#gd-sheet')) window.UGoods.closeSheet();
       if (root) root.remove();
       window.__fcStaffDetailTgId = null;
     }
@@ -15904,7 +15921,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const m = staffList.find(x => x.tgId === targetTgId);
       if (!m) return;
       let root = document.getElementById('fc-staff-detail-root');
-      if (!root) { root = document.createElement('div'); root.id = 'fc-staff-detail-root'; document.body.appendChild(root); }
+      if (!root && !window.URooms) { root = document.createElement('div'); root.id = 'fc-staff-detail-root'; document.body.appendChild(root); }
       const isOwnerRow = m.role === 'OWNER';
       const isManagerRow = m.roles.some(r => r.key === 'MANAGER');
       const mayDelegate = staffRole === 'OWNER' || (canViewAuditLog && hasPermission('staff.permissions.manage'));
@@ -15912,6 +15929,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const editablePermissions = allPermissions.filter(p => p !== 'staff.manage' && p !== 'integrations.manage' &&
         (p !== 'staff.permissions.manage' || (staffRole === 'OWNER' && isManagerRow)) &&
         (staffRole === 'OWNER' || hasPermission(p)));
+      if (window.URooms) return window.URooms.staffSheet(m, editablePermissions, mayEditTarget);
       const currentRoleIds = new Set(m.roles.map(r => String(r.id)));
       root.innerHTML = `<div class="fc-sheet-overlay" onclick="if(event.target===this) closeStaffDetail();">
         <div class="fc-sheet">
@@ -16001,9 +16019,11 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
     function closeStaffInviteForm() {
       const root = document.getElementById('fc-staff-invite-root');
+      if (root?.closest('#gd-sheet')) window.UGoods.closeSheet();
       if (root) root.remove();
     }
     function renderStaffInviteSheet() {
+      if (window.URooms) return window.URooms.inviteSheet();
       let root = document.getElementById('fc-staff-invite-root');
       if (!root) { root = document.createElement('div'); root.id = 'fc-staff-invite-root'; document.body.appendChild(root); }
       root.innerHTML = `<div class="fc-sheet-overlay" onclick="if(event.target===this) closeStaffInviteForm();">
@@ -16067,6 +16087,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
 
     function openTransferOwnershipSheet() {
       if (staffRole !== 'OWNER') return;
+      if (window.URooms) return window.URooms.ownerSheet(staffList.filter(m => m.role === 'STAFF' && m.status === 'ACTIVE'));
       let root = document.getElementById('fc-transfer-ownership-root');
       if (!root) { root = document.createElement('div'); root.id = 'fc-transfer-ownership-root'; document.body.appendChild(root); }
       const staffOnly = staffList.filter(m => m.role === 'STAFF' && m.status === 'ACTIVE');
@@ -16090,6 +16111,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
     function closeTransferOwnershipSheet() {
       const root = document.getElementById('fc-transfer-ownership-root');
+      if (root?.closest('#gd-sheet')) window.UGoods.closeSheet();
       if (root) root.remove();
     }
     async function submitTransferOwnership() {
@@ -16147,6 +16169,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         renderPageShell(container, tr('Rollar', 'Роли'), `<div class="fc-empty-state"><i data-lucide="shield-alert" class="w-7 h-7"></i><p>${tr("Bu bo'limga kirish huquqingiz yo'q.", 'У вас нет доступа к этому разделу.')}</p></div>`);
         return;
       }
+      if (window.URooms) return window.URooms.renderRoles(container);
       const rows = (rolesLoading && !rolesLoaded)
         ? `<div class="fc-empty-state"><div class="fc-spinner"></div><p>${tr('Yuklanmoqda...', 'Загрузка...')}</p></div>`
         : roleList.map(r => `
@@ -16181,6 +16204,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
     function closeRoleForm() {
       const root = document.getElementById('fc-role-form-root');
+      if (root?.closest('#gd-sheet')) window.UGoods.closeSheet();
       if (root) root.remove();
       roleDraft = null;
     }
@@ -16190,6 +16214,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       if (idx >= 0) roleDraft.permissions.splice(idx, 1); else roleDraft.permissions.push(perm);
     }
     function renderRoleFormSheet() {
+      if (window.URooms && roleDraft) return window.URooms.roleSheet(roleDraft);
       let root = document.getElementById('fc-role-form-root');
       if (!root) { root = document.createElement('div'); root.id = 'fc-role-form-root'; document.body.appendChild(root); }
       const d = roleDraft;
@@ -18009,6 +18034,7 @@ async function processCroppedLogoFile(file, editingInsideShopInfo) {
       `;
     }
     function renderBillzPage(container) {
+      if (window.URooms) return window.URooms.renderBillz(container);
       const tabsBar = `
         <div class="fc-tabs fc-billz-tabs">
           <button onclick="setBillzSubTab('IMPORT')" class="fc-tab ${billzSubTab === 'IMPORT' ? 'fc-tab-active' : ''}">${tr('Import', 'Импорт')}</button>
