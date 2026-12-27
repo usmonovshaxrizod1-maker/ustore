@@ -6,61 +6,61 @@ window.UUI = (() => {
   // [id, uz, ru, asosiy, ustidagi yozuv, ikkinchi rang, fon, karta, matn, xira matn, chiziq]
   const P = (id, uz, ru, p, on, a, bg, card, text, mute, line) => ({ id, uz, ru, p, on, a, bg, card, text, mute, line });
   const list = [
-    { id: 'hozirgi', uz: 'Hozirgi', ru: 'Текущий', noteUz: 'Tanish, yengil', noteRu: 'Привычный, лёгкий', homes: ['klassik', 'vitrina', 'top', 'bloklar', 'tezkor', 'rasta'], palettes: [
+    { id: 'hozirgi', uz: 'Hozirgi', ru: 'Текущий', noteUz: 'Tanish, yengil', noteRu: 'Привычный, лёгкий', homes: ['klassik', 'oqim', 'yorliq', 'bolim', 'maqsad', 'kun', 'juft', 'ramka', 'top', 'bloklar', 'tezkor', 'sahna', 'kutish', 'rasta', 'yordamchi'], palettes: [
       P('p1', 'Moviy', 'Синий', '#2563eb', '#ffffff', '#0ea5e9', '#f6f8fb', '#ffffff', '#172033', '#5f6d82', '#e2e8f0'),
       P('p2', 'Zumrad', 'Изумруд', '#0c7d55', '#ffffff', '#34c38f', '#f3f9f6', '#ffffff', '#14291f', '#5a7065', '#dcebe3'),
       P('p3', 'Olcha', 'Вишня', '#c81e4a', '#ffffff', '#ff7a8a', '#fcf6f7', '#ffffff', '#2f141b', '#7c6068', '#f1dfe3'),
       P('p4', 'Binafsha', 'Фиолет', '#6d3fe0', '#ffffff', '#b08cff', '#f8f6fd', '#ffffff', '#231a3d', '#6d6486', '#e7e0f6'),
       P('p5', 'Grafit', 'Графит', '#1f2937', '#ffffff', '#f59e0b', '#f5f5f6', '#ffffff', '#16181d', '#666b75', '#e2e3e6')] },
-    { id: 'glass', uz: 'Shisha', ru: 'Стекло', noteUz: 'Shaffof, yorqin fon', noteRu: 'Прозрачный, яркий фон', homes: ['vitrina', 'bittalab', 'top', 'bloklar'], palettes: [
+    { id: 'glass', uz: 'Shisha', ru: 'Стекло', noteUz: 'Shaffof, yorqin fon', noteRu: 'Прозрачный, яркий фон', homes: ['sahna', 'top', 'klassik', 'bloklar', 'kun', 'ramka', 'oqim', 'yorliq', 'maqsad', 'juft', 'kutish', 'yordamchi'], palettes: [
       P('p1', 'Tong', 'Рассвет', '#3b5bfd', '#ffffff', '#ff8fb1', '#dfe6ff', '#f7f9ff', '#18204a', '#545d88', '#ffffff'),
       P('p2', 'Dengiz', 'Море', '#08708f', '#ffffff', '#4fd8c6', '#d3eef3', '#f3fcfd', '#0b2f3a', '#466873', '#ffffff'),
       P('p3', 'Lavanda', 'Лаванда', '#7345f0', '#ffffff', '#ffa6e2', '#e8dfff', '#fbf8ff', '#2a1a55', '#665a8c', '#ffffff'),
       P('p4', 'Shaftoli', 'Персик', '#cf3f67', '#ffffff', '#ffbc6b', '#ffe4db', '#fff9f6', '#451a26', '#84606a', '#ffffff'),
       P('p5', 'Tun', 'Ночь', '#8ea8ff', '#0c1230', '#c58bff', '#10162e', '#1b2446', '#f1f4ff', '#a9b3d8', '#3a4675')] },
-    { id: 'minimal', uz: 'Minimal', ru: 'Минимал', noteUz: 'Faqat tovar ko‘rinadi', noteRu: 'Только товар', homes: ['klassik', 'vitrina', 'bittalab', 'top', 'muqova', 'bloklar', 'tezkor', 'yordamchi', 'kutish', 'rasta'], palettes: [
+    { id: 'minimal', uz: 'Minimal', ru: 'Минимал', noteUz: 'Faqat tovar ko‘rinadi', noteRu: 'Только товар', homes: ['klassik', 'oqim', 'sahna', 'top', 'bloklar', 'tezkor', 'bolim', 'kun', 'yorliq', 'yordamchi', 'rasta'], palettes: [
       P('p1', 'Oq', 'Белый', '#111111', '#ffffff', '#111111', '#ffffff', '#f5f5f4', '#111111', '#6f6f6d', '#e7e7e5'),
       P('p2', 'Qum', 'Песок', '#3d352b', '#ffffff', '#a07f4e', '#fbf8f3', '#f1ece2', '#2b251d', '#6b6256', '#e5ddd0'),
       P('p3', 'Tutun', 'Дымка', '#24343f', '#ffffff', '#4d7c93', '#f8fafb', '#ebf0f2', '#1a262e', '#58656e', '#dbe3e7'),
       P('p4', 'Zaytun', 'Олива', '#3f4a2e', '#ffffff', '#8a9a5b', '#f9faf5', '#ecefe2', '#262c1b', '#5e654e', '#dde2cf'),
       P('p5', 'Gil', 'Глина', '#a04a2a', '#ffffff', '#a04a2a', '#fdf9f6', '#f5eae3', '#36211a', '#775b50', '#ecdcd2')] },
-    { id: 'tungi', uz: 'Tungi premium', ru: 'Ночной премиум', noteUz: 'Qora va oltin', noteRu: 'Чёрный и золото', homes: ['vitrina', 'bittalab', 'top', 'muqova', 'kutish'], palettes: [
+    { id: 'tungi', uz: 'Tungi premium', ru: 'Ночной премиум', noteUz: 'Qora va oltin', noteRu: 'Чёрный и золото', homes: ['sahna', 'top', 'kun', 'klassik', 'kutish', 'ramka', 'bloklar', 'juft'], palettes: [
       P('p1', 'Oltin', 'Золото', '#d8b46a', '#1a1408', '#f3dfa9', '#0c0c0f', '#17171c', '#f6f0e3', '#a79f8f', '#2e2c2b'),
       P('p2', 'Platina', 'Платина', '#d5dbe6', '#10141b', '#ffffff', '#0b0e13', '#151a21', '#f2f5fa', '#97a1b0', '#28303b'),
       P('p3', 'Zumrad', 'Изумруд', '#5fcaa0', '#04140d', '#d5b56d', '#07110e', '#0f1c17', '#ecf7f1', '#8fa89c', '#1f332b'),
       P('p4', 'Yoqut', 'Рубин', '#ea7688', '#1f060b', '#f1c58c', '#12080b', '#1e1014', '#fbeef0', '#b3949a', '#382027'),
       P('p5', 'Osmon', 'Сапфир', '#86b1ff', '#071127', '#d9c08a', '#080d1a', '#111a2d', '#eef4ff', '#93a4c6', '#22304d')] },
-    { id: 'jurnal', uz: 'Jurnal', ru: 'Журнал', noteUz: 'Katta sarlavha, hikoya', noteRu: 'Крупные заголовки', homes: ['muqova', 'bittalab', 'vitrina', 'klassik'], palettes: [
+    { id: 'jurnal', uz: 'Jurnal', ru: 'Журнал', noteUz: 'Katta sarlavha, hikoya', noteRu: 'Крупные заголовки', homes: ['kun', 'klassik', 'sahna', 'top', 'bolim', 'oqim', 'yorliq'], palettes: [
       P('p1', 'Qog‘oz', 'Бумага', '#1b1b1b', '#fffdf8', '#c0392b', '#f7f3eb', '#fffdf8', '#1b1b1b', '#6e675c', '#1b1b1b'),
       P('p2', 'Vino', 'Вино', '#74202f', '#fffaf6', '#bd7b58', '#faf4ef', '#fffcf9', '#33131a', '#7d6260', '#74202f'),
       P('p3', 'O‘rmon', 'Лес', '#20463a', '#fbfcf6', '#b1843a', '#f3f4ec', '#fdfdf8', '#15291f', '#5f6d62', '#20463a'),
       P('p4', 'Siyoh', 'Чернила', '#1d2f5a', '#ffffff', '#c95d2e', '#f3f4f7', '#ffffff', '#141f3b', '#5f6880', '#1d2f5a'),
       P('p5', 'Gulob', 'Роза', '#97294f', '#fffafb', '#97294f', '#fcf2f3', '#fffcfc', '#3b1423', '#846069', '#97294f')] },
-    { id: 'bento', uz: 'Bento', ru: 'Бенто', noteUz: 'Rangli plitkalar', noteRu: 'Цветные плитки', homes: ['bloklar', 'klassik', 'top', 'tezkor', 'yordamchi'], palettes: [
+    { id: 'bento', uz: 'Bento', ru: 'Бенто', noteUz: 'Rangli plitkalar', noteRu: 'Цветные плитки', homes: ['bloklar', 'maqsad', 'klassik', 'top', 'tezkor', 'yordamchi', 'kun', 'yorliq', 'ramka'], palettes: [
       P('p1', 'Bahor', 'Весна', '#4338ca', '#ffffff', '#ffb020', '#eceef3', '#ffffff', '#17162b', '#62637a', '#dfe1ea'),
       P('p2', 'Sitrus', 'Цитрус', '#c84a06', '#ffffff', '#ffd23f', '#f5f0e6', '#fffdf9', '#2e1b0d', '#77675a', '#e9dfcf'),
       P('p3', 'Okean', 'Океан', '#0b62bb', '#ffffff', '#5ee0c3', '#e7eff5', '#ffffff', '#0d2236', '#586c7f', '#d6e2eb'),
       P('p4', 'Malina', 'Малина', '#b8144f', '#ffffff', '#9a86ff', '#f6ebf1', '#ffffff', '#331021', '#7b5f6d', '#ecd9e2'),
       P('p5', 'Tungi', 'Ночь', '#8ab4ff', '#0b1220', '#ffcf5c', '#111316', '#1d2126', '#f3f5f8', '#9ea6b2', '#2f353d')] },
-    { id: 'market', uz: 'Market', ru: 'Маркет', noteUz: 'Zich, narx birinchi', noteRu: 'Плотно, цена первой', homes: ['tezkor', 'klassik', 'bloklar', 'rasta'], palettes: [
+    { id: 'market', uz: 'Market', ru: 'Маркет', noteUz: 'Zich, narx birinchi', noteRu: 'Плотно, цена первой', homes: ['oqim', 'tezkor', 'bolim', 'ramka', 'maqsad', 'yorliq', 'juft', 'klassik', 'bloklar', 'kun', 'rasta', 'kutish'], palettes: [
       P('p1', 'Olov', 'Огонь', '#d90429', '#ffffff', '#ffb800', '#f2f3f5', '#ffffff', '#1b1d22', '#6a6f79', '#e6e8ec'),
       P('p2', 'Apelsin', 'Апельсин', '#d14a00', '#ffffff', '#ffc93c', '#f5f3f1', '#ffffff', '#251a13', '#74675f', '#ebe5e0'),
       P('p3', 'Siren', 'Сирень', '#7a1be0', '#ffffff', '#ff3d8b', '#f4f2f8', '#ffffff', '#1f1430', '#6d647e', '#e8e2f1'),
       P('p4', 'Yashil', 'Зелёный', '#08803a', '#ffffff', '#ffcc00', '#f1f5f2', '#ffffff', '#11241a', '#5d6d63', '#dfe9e2'),
       P('p5', 'Ko‘k', 'Синий', '#0050e6', '#ffffff', '#ff6a00', '#f1f4f9', '#ffffff', '#0f1a30', '#5f6b82', '#dfe6f1')] },
-    { id: 'yumshoq', uz: 'Yumshoq', ru: 'Мягкий', noteUz: 'Mayin, dumaloq', noteRu: 'Нежный, округлый', homes: ['yordamchi', 'klassik', 'vitrina', 'bloklar', 'rasta'], palettes: [
+    { id: 'yumshoq', uz: 'Yumshoq', ru: 'Мягкий', noteUz: 'Mayin, dumaloq', noteRu: 'Нежный, округлый', homes: ['yordamchi', 'maqsad', 'klassik', 'sahna', 'bloklar', 'yorliq', 'juft', 'ramka', 'rasta'], palettes: [
       P('p1', 'Pushti', 'Розовый', '#c93b6b', '#ffffff', '#ffd3a1', '#fdeef3', '#ffffff', '#4a2333', '#8a6472', '#f7dae4'),
       P('p2', 'Yalpiz', 'Мята', '#14805f', '#ffffff', '#ffe08f', '#e6f6f0', '#ffffff', '#163a2e', '#54776a', '#cdebdf'),
       P('p3', 'Osmon', 'Небо', '#2a6fc4', '#ffffff', '#ffc6d6', '#e7f1fc', '#ffffff', '#182f4c', '#58708d', '#d0e2f5'),
       P('p4', 'Siren', 'Сирень', '#7a4bc4', '#ffffff', '#aeeed8', '#f1eafb', '#ffffff', '#30214c', '#725f8f', '#e1d4f4'),
       P('p5', 'Asal', 'Мёд', '#a85f00', '#ffffff', '#ffb39c', '#fdf3df', '#fffdf8', '#432b0c', '#846a47', '#f3e2bf')] },
-    { id: 'dadil', uz: 'Dadil', ru: 'Дерзкий', noteUz: 'Qalin chiziq, baland ovoz', noteRu: 'Жирные линии, громко', homes: ['kutish', 'top', 'muqova', 'bloklar', 'klassik'], palettes: [
+    { id: 'dadil', uz: 'Dadil', ru: 'Дерзкий', noteUz: 'Qalin chiziq, baland ovoz', noteRu: 'Жирные линии, громко', homes: ['kutish', 'top', 'juft', 'sahna', 'bloklar', 'klassik', 'ramka', 'maqsad'], palettes: [
       P('p1', 'Sariq', 'Жёлтый', '#ffe100', '#000000', '#ff4d2e', '#fffdf0', '#ffffff', '#000000', '#4a4a45', '#000000'),
       P('p2', 'Laym', 'Лайм', '#b6ff3b', '#000000', '#7a3cff', '#f6ffec', '#ffffff', '#000000', '#475040', '#000000'),
       P('p3', 'Qizil', 'Красный', '#ff5136', '#000000', '#ffe100', '#fff5ef', '#ffffff', '#000000', '#5a463f', '#000000'),
       P('p4', 'Ko‘k', 'Синий', '#2b4bff', '#ffffff', '#b6ff3b', '#f1f3ff', '#ffffff', '#000000', '#474c66', '#000000'),
       P('p5', 'Qora', 'Чёрный', '#ffe100', '#000000', '#ff4d2e', '#0d0d0d', '#1b1b1b', '#ffffff', '#b8b8b2', '#ffffff')] },
-    { id: 'milliy', uz: 'Milliy', ru: 'Национальный', noteUz: 'Atlas naqshi, ravoqlar', noteRu: 'Узоры атласа, арки', homes: ['rasta', 'klassik', 'vitrina', 'muqova', 'yordamchi'], palettes: [
+    { id: 'milliy', uz: 'Milliy', ru: 'Национальный', noteUz: 'Atlas naqshi, ravoqlar', noteRu: 'Узоры атласа, арки', homes: ['rasta', 'klassik', 'ramka', 'kun', 'sahna', 'bolim', 'yordamchi', 'top'], palettes: [
       P('p1', 'Anor', 'Гранат', '#9e1b32', '#fff8ea', '#d39a2f', '#fbf4e7', '#fffdf8', '#3a1016', '#7d5f55', '#ead9bd'),
       P('p2', 'Firuza', 'Бирюза', '#0b6d76', '#ffffff', '#d39a2f', '#eff7f3', '#fffffc', '#0b2f33', '#56706f', '#cfe3dc'),
       P('p3', 'Registon', 'Регистан', '#1f4e9c', '#ffffff', '#dba63f', '#f1f4f9', '#ffffff', '#12264a', '#5c6b87', '#d5deec'),
@@ -68,15 +68,20 @@ window.UUI = (() => {
       P('p5', 'Baxmal', 'Бархат', '#f0c266', '#2a0d14', '#e2607a', '#240b13', '#36131f', '#fbeed9', '#c3a39a', '#54283a')] },
   ];
   const homes = [
-    { id: 'klassik', uz: 'Klassik', ru: 'Классика', noteUz: 'Banner va kartalar', noteRu: 'Баннер и карточки' },
-    { id: 'vitrina', uz: 'Vitrina', ru: 'Витрина', noteUz: 'Bitta katta tovar', noteRu: 'Один крупный товар' },
-    { id: 'bittalab', uz: 'Bittalab', ru: 'По одному', noteUz: 'Har ekranda bitta tovar', noteRu: 'Один товар на экран' },
-    { id: 'top', uz: 'Top 5', ru: 'Топ 5', noteUz: 'Eng ko‘p olinganlar', noteRu: 'Самые покупаемые' },
-    { id: 'muqova', uz: 'Muqova', ru: 'Обложка', noteUz: 'Rasm ustida narxlar', noteRu: 'Цены прямо на фото' },
+    { id: 'klassik', uz: 'Klassik', ru: 'Классика', noteUz: 'Katta tovar va kartalar', noteRu: 'Крупный товар и карточки' },
+    { id: 'oqim', uz: 'Oqim', ru: 'Лента', noteUz: 'Banner, keyin tinmay tovar', noteRu: 'Баннер и бесконечная лента' },
+    { id: 'yorliq', uz: 'Yorliqlar', ru: 'Вкладки', noteUz: 'Katalog bosilsa joyida almashadi', noteRu: 'Товары меняются на месте' },
+    { id: 'sahna', uz: 'Sahna', ru: 'Сцена', noteUz: 'Ikki so‘z orasida tovar', noteRu: 'Товар между двух слов' },
+    { id: 'bolim', uz: 'Bo‘limlar', ru: 'Отделы', noteUz: 'Har katalogga bitta qator', noteRu: 'Ряд на каждый каталог' },
+    { id: 'maqsad', uz: 'Maqsad', ru: 'Подбор', noteUz: 'Maqsad va pulga qarab', noteRu: 'По цели и бюджету' },
+    { id: 'kun', uz: 'Kun tovari', ru: 'Товар дня', noteUz: 'Afishalar va kun tovari', noteRu: 'Афиши и товар дня' },
+    { id: 'juft', uz: 'Juftlik', ru: 'Вместе', noteUz: 'Birga olinadigan tovarlar', noteRu: 'Товары, которые берут вместе' },
+    { id: 'ramka', uz: 'Ramka', ru: 'Рамка', noteUz: 'Rangli ramkada tovarlar', noteRu: 'Товары в цветной рамке' },
+    { id: 'top', uz: 'Top 5', ru: 'Топ 5', noteUz: 'Shohsupada beshta tovar', noteRu: 'Пять товаров на подиуме' },
     { id: 'bloklar', uz: 'Bloklar', ru: 'Блоки', noteUz: 'Har xil plitkalar', noteRu: 'Плитки разных размеров' },
-    { id: 'tezkor', uz: 'Tezkor', ru: 'Быстрая', noteUz: 'Qidiruv va zich ro‘yxat', noteRu: 'Поиск и плотный список' },
+    { id: 'tezkor', uz: 'Tezkor', ru: 'Быстрая', noteUz: 'Zich ro‘yxat, tez tanlash', noteRu: 'Плотный список, быстрый выбор' },
     { id: 'yordamchi', uz: 'Yordamchi', ru: 'Помощник', noteUz: 'Savol berib topib beradi', noteRu: 'Подбирает по вопросам' },
-    { id: 'kutish', uz: 'Kutish', ru: 'Ожидание', noteUz: 'Aksiya soati, yangiliklar', noteRu: 'Таймер акции, новинки' },
+    { id: 'kutish', uz: 'Aksiya', ru: 'Акция', noteUz: 'Banneringiz va aksiya soati', noteRu: 'Ваш баннер и таймер акции' },
     { id: 'rasta', uz: 'Rasta', ru: 'Полки', noteUz: 'Har katalog bitta tokcha', noteRu: 'Полка на каждый каталог' },
   ];
 

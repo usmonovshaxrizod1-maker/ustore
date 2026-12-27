@@ -53,14 +53,14 @@
   // Do'konning o'z ranglari va shakli ma'lum bo'lishi bilan salomlashuv o'rniga
   // o'sha sahifaning konturi chiziladi: tovar kelganda hech narsa sakramaydi.
   const SHAPES = {
-    klassik: 'hero row two', vitrina: 'stage line row', bittalab: 'full line', top: 'title stage list', muqova: 'full', bloklar: 'hero tiles',
-    tezkor: 'row list list', yordamchi: 'line tiles two', kutish: 'stage line two', rasta: 'chips shelf shelf',
+    klassik: 'hero row two', top: 'title stage row', bloklar: 'hero tiles', tezkor: 'row list list', yordamchi: 'line tiles two', kutish: 'stage line two', rasta: 'chips shelf shelf',
+    oqim: 'chips hero row two', yorliq: 'hero row chips two', sahna: 'full', bolim: 'hero row two', maqsad: 'row chips hero two', kun: 'stage row two', juft: 'stage row two', ramka: 'hero row two',
   };
   const UI_IDS = ['hozirgi','glass','minimal','tungi','jurnal','bento','market','yumshoq','dadil','milliy'];
   function skeleton(section, look) {
     const host = section.querySelector('.uw-sk') || document.createElement('div');
     const css = (rgb) => `rgb(${rgb.join(',')})`;
-    const ui = UI_IDS.includes(look.ui) ? look.ui : 'hozirgi', home = SHAPES[look.home] ? look.home : ({ glass:'vitrina', tungi:'vitrina', jurnal:'muqova', bento:'bloklar', market:'tezkor', yumshoq:'yordamchi', dadil:'kutish', milliy:'rasta' })[ui] || 'klassik';
+    const ui = UI_IDS.includes(look.ui) ? look.ui : 'hozirgi', home = SHAPES[look.home] ? look.home : ({ glass:'sahna', tungi:'sahna', jurnal:'kun', bento:'bloklar', market:'oqim', yumshoq:'yordamchi', dadil:'kutish', milliy:'rasta' })[ui] || 'klassik';
     section.style.setProperty('--sk-bg', css(look.page));
     section.style.setProperty('--sk-card', css(look.card || (look.isDark ? look.page.map((n) => Math.min(255, n + 14)) : [255,255,255])));
     section.style.setProperty('--sk-text', css(look.text || (look.isDark ? [245,245,245] : [23,32,51])));

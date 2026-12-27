@@ -1,140 +1,363 @@
-/* UStorE: 10 ta bosh sahifa. Har biri istalgan mos ko'rinishda (ustore-ui.js) chiziladi. */
+/* UStorE: 15 ta bosh sahifa. Har biri istalgan mos ko'rinishda (ustore-ui.js) chiziladi.
+   Umumiy qismlar tepada: avtomatik banner, kun tovari, soat, almashinuvchi blok, uzluksiz tovarlar. */
 window.UHomes = (() => {
   'use strict';
   const B = () => window.UBuyer, doc = document, $ = (s, r = doc) => r.querySelector(s), $$ = (s, r = doc) => [...r.querySelectorAll(s)];
   const say = (uz, ru) => tr(uz, ru), esc = (v) => escapeHtml(v ?? '');
-  let timers = [], watchers = [];
-  const every = (ms, fn) => timers.push(setInterval(() => { if (!doc.hidden && !$('#u-product') && !$('#u-find')) fn(); }, ms));
-  function stop() { timers.forEach(clearInterval); watchers.forEach((w) => w.disconnect()); timers = []; watchers = []; }
+  let timers = [], watchers = [], offs = [];
+  const every = (ms, fn) => timers.push(setInterval(() => { if (!doc.hidden && !$('#u-product') && !$('#u-find') && !doc.documentElement.classList.contains('hl-open')) fn(); }, ms));
+  const on = (el, name, fn, opt) => { el.addEventListener(name, fn, opt); offs.push(() => el.removeEventListener(name, fn, opt)); };
+  function stop() { timers.forEach(clearInterval); watchers.forEach((w) => w.disconnect()); offs.forEach((f) => f()); timers = []; watchers = []; offs = []; }
 
+  /* ================= Umumiy bo'laklar ================= */
+
+  const info = (p) => B().info(p), pic = (src, size, eager) => B().pic(src, size, eager), ico = (n) => B().ico(n);
   const cta = (p, wide = true) => `<div class="u-buy${wide ? ' is-wide' : ''}" data-buy="${esc(p.id)}">${B().buyHtml(p, wide)}</div>`;
   const catName = (p) => { const c = categories.find((x) => x.id === p.categoryId); return c ? categoryName(c) : ''; };
   const open = (p) => `data-u="open" data-id="${esc(p.id)}"`;
-  const catsRow = (d, n = 10) => (d.cats.length > 1 ? `<section class="u-sec">${B().head(say('Kataloglar', 'Каталоги'), 'data-u="all"')}<div class="u-cat-row">${d.cats.slice(0, n).map(B().catTile).join('')}</div></section>` : '');
-  const saleRail = (d) => (d.sale.length > 2 ? `<section class="u-sec is-sale">${B().head(say('Chegirmada', 'Скидки'), 'data-u="sale"')}${B().rail(d.sale.slice(0, 10))}</section>` : '');
-  const bannerHtml = (b, eager) => `<button type="button" class="u-banner" data-u="banner" data-id="${esc(b.id)}"><img src="${esc(b.imageUrl)}" alt="${esc(b.title || '')}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer">${b.mode === 'TEMPLATE' && (b.title || b.subtitle) ? `<span>${b.title ? `<b>${esc(b.title)}</b>` : ''}${b.subtitle ? `<small>${esc(b.subtitle)}</small>` : ''}</span>` : ''}</button>`;
-  // Banner qo'yilmagan do'konda bosh joyni eng yaxshi tovar egallaydi.
-  const heroHtml = (p, i = 0) => { const d = B().info(p); return `<article class="u-hero"><button type="button" class="u-shot" ${open(p)}>${B().pic(d.full, 520, i === 0)}</button><div class="u-hero-text"><small>${esc(catName(p))}</small><h2 ${open(p)}>${esc(productName(p))}</h2>${B().priceHtml(d)}${cta(p)}</div>${d.off ? `<em class="u-burst">−${d.off}%</em>` : ''}</article>`; };
-  const slides = (items) => `<section class="u-slides" data-n="${items.length}"><div class="u-track">${items.join('')}</div>${items.length > 1 ? `<div class="u-pips">${items.map((_, i) => `<button type="button" class="${i ? '' : 'is-on'}" data-u="home" data-h="slide" data-i="${i}" aria-label="${i + 1}"></button>`).join('')}</div>` : ''}</section>`;
+  const goCat = (c) => `data-u="cat" data-id="${esc(c.id)}"`;
+  const act = (h, more = '') => `data-u="home" data-h="${h}" ${more}`;
+  const sec = (title, body, link = '', cls = '') => `<section class="u-sec ${cls}">${B().head(title, link)}${body}</section>`;
+  const rail = (list) => B().rail(list);
+  const shot = (src, size = 160, eager = false) => `<span class="u-shot">${pic(src, size, eager)}</span>`;
+  const burst = (x) => (x.off ? `<em class="u-burst">−${x.off}%</em>` : '');
+  const shots = (list, n = 3, size = 160) => list.filter((p) => info(p).img).slice(0, n).map((p) => shot(info(p).img, size)).join('');
+  const maxOff = (d) => (d.sale[0] ? info(d.sale[0]).off : 0);
+  const saleRail = (d) => (d.sale.length > 2 ? sec(say('Chegirmada', 'Скидки'), rail(d.sale.slice(0, 10)), 'data-u="sale"', 'is-sale') : '');
+  const freshRail = (d) => (d.fresh.length > 3 ? sec(say('Yangi kelganlar', 'Новинки'), rail(d.fresh.slice(0, 10)), 'data-u="new"') : '');
 
-  /* ---------- 1. Klassik ---------- */
+  // Kataloglar: har sahifada o'z shakli bor. Soni nechta bo'lsa ham qator to'ladi, ko'pi yonga suriladi.
+  const SHAPE = {
+    arch: (c) => `<button type="button" class="c-arch" ${goCat(c)}>${shot(c.img)}<b>${esc(c.name)}</b></button>`,
+    stack: (c) => `<button type="button" class="c-stack h-box" ${goCat(c)}><span class="c-heads">${shots(c.items, 3, 64) || shot(c.img, 64)}</span><b>${esc(c.name)}</b><small>${c.count}</small></button>`,
+    coupon: (c, i) => `<button type="button" class="c-coupon tn${i % 4 + 1}" ${goCat(c)}><b>${esc(c.name)}</b><small>${c.count} ${say('ta', 'шт')}</small>${shot(c.img, 96)}</button>`,
+    pill: (c) => `<button type="button" class="c-pill h-box" ${goCat(c)}>${shot(c.img, 72)}<b>${esc(c.name)}</b></button>`,
+    corner: (c) => `<button type="button" class="c-corner h-box" ${goCat(c)}><b>${esc(c.name)}</b>${shot(c.img, 120)}</button>`,
+    words: (c) => `<button type="button" class="c-word" ${goCat(c)}><b>${esc(c.name)}</b><small>${c.count}</small>${shot(c.img, 96)}</button>`,
+    count: (c) => `<button type="button" class="c-count h-box" ${goCat(c)}>${shot(c.img, 72)}<span><b>${esc(c.name)}</b><small>${c.count} ${say('ta', 'шт')}</small></span></button>`,
+    strip: (c) => `<button type="button" class="c-strip h-box" ${goCat(c)}><b>${esc(c.name)}</b>${shot(c.img, 110)}</button>`,
+    tab: (c, i) => `<button type="button" class="c-tab" ${goCat(c)}><i class="tn${i % 4 + 1}">${shot(c.img, 64)}</i><b>${esc(c.name)}</b></button>`,
+    ring: (c) => `<button type="button" class="c-ring" ${goCat(c)}><i>${shot(c.img, 120)}</i><b>${esc(c.name)}</b></button>`,
+  };
+  const cats = (d, shape, { n = 12, first = '', last = '' } = {}) => (d.cats.length > 1 || first || last ? `<div class="c-row is-${shape}">${first}${d.cats.slice(0, n).map(SHAPE[shape]).join('')}${last}</div>` : '');
+
+  // Egasi banner qo'ymagan bo'lsa, banner do'konning o'z tovarlaridan yig'iladi.
+  const bannerHtml = (b, eager) => `<button type="button" class="u-banner" data-u="banner" data-id="${esc(b.id)}"><img src="${esc(b.imageUrl)}" alt="${esc(b.title || '')}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" referrerpolicy="no-referrer">${b.mode === 'TEMPLATE' && (b.title || b.subtitle) ? `<span>${b.title ? `<b>${esc(b.title)}</b>` : ''}${b.subtitle ? `<small>${esc(b.subtitle)}</small>` : ''}</span>` : ''}</button>`;
+  function promos(d) {
+    const out = [], sold = d.top.filter((p) => p.soldCount);
+    if (d.sale.length > 2) out.push({ big: `−${maxOff(d)}%`, sub: say('gacha chegirma', 'скидки до'), go: 'data-u="sale"', list: d.sale });
+    if (d.fresh.length > 2) out.push({ big: say('Yangi', 'Новое'), sub: say('Hozir keldi', 'Только пришло'), go: 'data-u="new"', list: d.fresh });
+    for (const c of d.cats) { const l = c.items.filter((p) => p.stock > 0 && info(p).img); if (l.length > 2) out.push({ big: c.name, sub: `${c.count} ${say('ta tovar', 'товаров')}`, go: goCat(c), list: l }); }
+    if (sold.length > 2) out.splice(2, 0, { big: say('Ko‘p olinadi', 'Берут чаще'), sub: say('Mijozlar tanlovi', 'Выбор покупателей'), go: 'data-u="all"', list: sold });
+    return out;
+  }
+  const promoHtml = (x, i = 0, eager = false) => `<button type="button" class="h-promo tn${i % 4 + 1}" ${x.go}><span class="h-promo-t"><b>${esc(x.big)}</b><small>${esc(x.sub)}</small><i>${say('Ko‘rish', 'Смотреть')}${ico('next')}</i></span><span class="h-fan">${x.list.slice(0, 3).map((p) => shot(info(p).img, 220, eager)).join('')}</span></button>`;
+  const tops = (d, n = 5) => (d.banners.length ? d.banners.slice(0, n).map((b, i) => bannerHtml(b, i === 0)) : promos(d).slice(0, n).map((x, i) => promoHtml(x, i, i === 0)));
+  const slides = (items, cls = '') => (items.length ? `<section class="u-slides ${cls}" data-n="${items.length}"><div class="u-track">${items.join('')}</div>${items.length > 1 ? `<button type="button" class="u-arrow is-l" ${act('step', 'data-i="-1"')} aria-label="${say('Oldingi', 'Назад')}">${ico('next')}</button><button type="button" class="u-arrow is-r" ${act('step', 'data-i="1"')} aria-label="${say('Keyingi', 'Вперёд')}">${ico('next')}</button><div class="u-pips">${items.map((_, i) => `<button type="button" class="${i ? '' : 'is-on'}" ${act('slide', `data-i="${i}"`)} aria-label="${i + 1}"></button>`).join('')}</div>` : ''}</section>` : '');
+
+  /* Soat faqat haqiqiy tugash vaqtiga qo'yiladi. */
+  const cells = (iso) => { const s = Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)), two = (n) => String(n).padStart(2, '0'); return [[Math.floor(s / 86400), say('kun', 'дн')], [two(Math.floor(s % 86400 / 3600)), say('soat', 'ч')], [two(Math.floor(s % 3600 / 60)), say('daq', 'мин')], [two(s % 60), say('son', 'сек')]]; };
+  const clock = (iso, cls = '') => `<div class="h-clock ${cls}" data-end="${esc(iso)}">${cells(iso).map(([n, l]) => `<span><b>${n}</b><small>${l}</small></span>`).join('')}</div>`;
+  const dated = (d) => d.deals.filter((c) => c.endsAt).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt))[0];
+  const dealBtn = (c) => `data-u="deal" data-kind="${esc(c.kind)}" data-id="${esc(c.id)}"`;
+
+  // Kun tovari: har kuni yarim tunda o'zi almashadi, soat shu almashishni sanaydi.
+  const midnight = () => { const t = new Date(); t.setHours(24, 0, 0, 0); return t.toISOString(); };
+  function dayPick(d, k = 0) { const list = (d.sale.length > 2 ? d.sale : d.top.slice(0, 40)).slice().sort((a, b) => String(a.id).localeCompare(String(b.id))), t = new Date(), n = Math.floor((t.getTime() - t.getTimezoneOffset() * 60000) / 864e5); return list.length ? list[(n * 7 + k) % list.length] : null; }
+  function dayCard(d, cls = '') {
+    const p = dayPick(d); if (!p) return ''; const x = info(p);
+    return `<article class="h-day h-box ${cls}"><header><b>${say('Kun tovari', 'Товар дня')}</b>${clock(midnight(), 'is-small')}</header><button type="button" class="u-shot" ${open(p)}>${pic(x.full, 320, true)}</button><div class="h-day-t" ${open(p)}><b>${esc(productName(p))}</b>${B().priceHtml(x)}</div>${cta(p)}${burst(x)}</article>`;
+  }
+
+  // Almashinib turadigan blok: ichidagi article'lardan bittasi yoqilgan bo'ladi.
+  function turn(box, i) {
+    const all = $$(':scope article', box), n = all.length; if (!n) return; i = (i % n + n) % n; box.dataset.at = i;
+    all.forEach((a, k) => { let pos = k - i; if (pos > n / 2) pos -= n; if (pos < -n / 2) pos += n; a.dataset.pos = Math.max(-3, Math.min(3, pos)); a.classList.toggle('is-on', !pos); a.inert = !!pos && !box.classList.contains('is-side'); });
+    $$('[data-h="turn"]', box).forEach((b) => { if (b.dataset.i !== undefined && !b.closest('article')) b.classList.toggle('is-on', Number(b.dataset.i) === i); });
+  }
+  const posOf = (k, n) => { let p = k; if (p > n / 2) p -= n; return p; };
+  const spinAttrs = (k, n) => `class="${k ? '' : 'is-on'}" data-pos="${posOf(k, n)}" data-i="${k}"`;
+
+  // Do'kon haqidagi haqiqiy ma'lumotlar: sozlanmagan narsa chiqmaydi.
+  function facts() {
+    const c = shopContact || {}, f = typeof fulfillmentConfig === 'undefined' ? null : fulfillmentConfig?.delivery, out = [], open2 = (k) => !!f?.[k]?.enabled && (f[k].general?.enabled || Object.values(f[k].regions || {}).some((r) => r?.enabled));
+    const free = open2('free'), any = free || open2('fixed') || open2('taxi') || (f?.post?.enabled && (f.post.providers || []).some((p) => p.enabled)), min = free && f.free.minimumEnabled ? Number(f.free.minimumSubtotal) || 0 : 0;
+    if (any) out.push({ id: 'car', art: 'truck', uz: say('Yetkazish', 'Доставка'), t: free ? (min ? say(`${B().spaced(min)} so‘mdan bepul`, `Бесплатно от ${B().spaced(min)} сум`) : f.free.general?.enabled ? say('Bepul', 'Бесплатно') : say('Ayrim hududlarga bepul', 'В часть регионов бесплатно')) : say('Narxi buyurtmada ko‘rinadi', 'Цена видна при заказе') });
+    const address = uiLang === 'ru' ? c.addressRu || c.address : c.address;
+    if (address) out.push({ id: 'place', art: 'store', uz: say('Manzil', 'Адрес'), t: address });
+    if (c.workHours) out.push({ id: 'time', art: 'check', uz: say('Ish vaqti', 'Время работы'), t: c.workHours });
+    const phone = String(c.phone || '').replace(/[^\d+]/g, ''), tg = commerce.guestSocialUrl(c.telegram, 'telegram');
+    if (phone.length > 4 || tg) out.push({ id: 'talk', art: 'chat', uz: say('Aloqa', 'Связь'), t: c.phone || 'Telegram', href: phone.length > 4 ? `tel:${phone}` : tg });
+    return out;
+  }
+  const art = (n) => `<img src="./assets/art/${n}.webp" alt="" width="64" height="64" loading="lazy" decoding="async">`;
+
+  /* ================= Uzluksiz tovarlar ================= */
+
+  const STEP = 12, feedAt = { id: '', shown: STEP, list: [], breaks: [] };
+  const breakHtml = (i) => { const x = feedAt.breaks[i]; return x ? `<div class="h-break">${promoHtml(x, i + 1)}</div>` : ''; };
+  const feedPart = (from, to) => { let out = ''; for (let i = from; i < to && i < feedAt.list.length; i++) { out += B().card(feedAt.list[i]); if ((i + 1) % STEP === 0 && i + 1 < feedAt.list.length) out += breakHtml((i + 1) / STEP - 1); } return out; };
+  function feed(id, d, used = [], { title = say('Hamma tovarlar', 'Все товары'), list = null } = {}) {
+    const seen = new Set(used.map((p) => p.id)), all = list || d.pickList(1e5, d.featured, d.top, d.ready, d.all);
+    if (feedAt.id !== id || scrollY < 500) feedAt.shown = STEP;
+    Object.assign(feedAt, { id, list: all.filter((p) => !seen.has(p.id)), breaks: [...promos(d), ...d.cats.flatMap((c) => B().cats(c.id).slice()).map((c) => [c, c.items.filter((p) => p.stock > 0 && info(p).img)]).filter((x) => x[1].length > 2).map(([c, l]) => ({ big: c.name, sub: `${c.count} ${say('ta tovar', 'товаров')}`, go: goCat(c), list: l }))] });
+    const names = d.cats.slice(0, 14).map((c) => `<button type="button" ${goCat(c)}>${esc(c.name)}</button>`).join('');
+    return `${feedAt.list.length ? `<section class="u-sec h-feed">${title ? B().head(title, '') : ''}<div class="u-grid">${feedPart(0, feedAt.shown)}</div><div class="h-more" ${feedAt.shown < feedAt.list.length ? '' : 'hidden'}><i></i><i></i><i></i></div></section>` : ''}
+      <section class="h-finish">${names ? `<div class="h-finish-c">${names}</div>` : ''}<button type="button" class="u-btn" ${act('up')}>${ico('up')}${say('Tepaga', 'Наверх')}</button></section>`;
+  }
+  function growFeed(root) {
+    const more = $('.h-more', root), grid = $('.h-feed .u-grid', root); if (!more || !grid || more.hidden) return;
+    const eye = new IntersectionObserver((e) => {
+      if (!e[0].isIntersecting) return; const from = feedAt.shown; feedAt.shown += STEP;
+      const box = doc.createElement('template'); box.innerHTML = feedPart(from, feedAt.shown); const fresh = [...box.content.children]; grid.append(box.content);
+      fresh.forEach((el) => { const n = Number(totalCartQtyForProduct(el.dataset.id)) || 0; if (n) B().syncBuys(el); });
+      if (feedAt.shown >= feedAt.list.length) { more.hidden = true; eye.disconnect(); } else { eye.unobserve(more); eye.observe(more); }
+    }, { rootMargin: '900px' });
+    eye.observe(more); watchers.push(eye);
+  }
+
+  /* ================= Yangilangan sahifalar ================= */
+
+  /* 1. Klassik: katta sahna, narx yorlig'i rasm ustida. */
+  const heroHtml = (p, i) => { const x = info(p); return `<article class="h-hero tn${i % 4 + 1}"><span class="h-hero-w" aria-hidden="true">${esc(catName(p) || shopDisplayName())}</span><button type="button" class="u-shot" ${open(p)}>${pic(x.full, 560, i === 0)}</button><span class="h-ticket2" ${open(p)}>${B().priceHtml(x)}${x.off ? `<em>−${x.off}%</em>` : ''}</span><div class="h-hero-t"><small>${esc(catName(p))}</small><h2 ${open(p)}>${esc(productName(p))}</h2>${cta(p)}</div></article>`; };
   function klassik(d) {
-    const rows = d.deals.slice(0, 8);
-    const stories = rows.length >= 3 ? `<div class="u-stories">${rows.map((c) => `<button type="button" data-u="deal" data-kind="${esc(c.kind)}" data-id="${esc(c.id)}"><span class="u-shot">${c.coverImageUrl ? B().pic(c.coverImageUrl, 72) : `<b>${c.kind === 'BUNDLE' ? B().ico('gift') : c.discountType === 'PERCENT' ? `−${Number(c.discountValue)}%` : '%'}</b>`}</span><small>${esc(c.name || '')}</small></button>`).join('')}</div>` : '';
-    const top = d.banners.length ? d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0)) : d.best(4).map(heroHtml);
-    const best = d.best(12);
-    return `${stories}${slides(top)}${catsRow(d)}<section class="u-sec">${B().head(d.featured.length ? say('Tavsiya qilamiz', 'Рекомендуем') : say('Ommabop', 'Популярное'), 'data-u="all"')}${B().grid(best)}</section>${saleRail(d)}<section class="u-sec">${B().head(say('Yangi kelganlar', 'Новинки'), 'data-u="new"')}${B().rail(d.fresh.slice(0, 10))}</section>`;
+    const rows = d.deals.slice(0, 8), best = d.best(12), four = d.best(5);
+    const stories = rows.length >= 3 ? `<div class="u-stories">${rows.map((c) => `<button type="button" ${dealBtn(c)}><span class="u-shot">${c.coverImageUrl ? pic(c.coverImageUrl, 72) : `<b>${c.kind === 'BUNDLE' ? ico('gift') : c.discountType === 'PERCENT' ? `−${Number(c.discountValue)}%` : '%'}</b>`}</span><small>${esc(c.name || '')}</small></button>`).join('')}</div>` : '';
+    const top = d.banners.length ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : slides(four.map(heroHtml), 'is-hero').replace('</section>', `<div class="h-next">${four.map((p, i) => `<button type="button" class="${i ? '' : 'is-on'}" ${act('slide', `data-i="${i}"`)} aria-label="${esc(productName(p))}">${shot(info(p).img, 72)}</button>`).join('')}</div></section>`);
+    return `${stories}${top}<section class="u-sec">${B().head(say('Kataloglar', 'Каталоги'), 'data-u="all"')}${cats(d, 'arch')}</section>${sec(d.featured.length ? say('Tavsiya qilamiz', 'Рекомендуем') : say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}${saleRail(d)}${freshRail(d)}${feed('klassik', d, best)}`;
   }
-  /* ---------- 2. Vitrina ---------- */
-  function vitrina(d) {
-    const list = d.best(6);
-    return `<section class="h-stage" data-at="0">${list.map((p, i) => { const x = B().info(p); return `<article class="${i ? '' : 'is-on'}" data-i="${i}"><span class="h-glow" aria-hidden="true"></span><button type="button" class="u-shot" ${open(p)}>${B().pic(x.full, 620, i === 0)}</button><div class="h-stage-text"><small>${esc(catName(p))}</small><h2 ${open(p)}>${esc(productName(p))}</h2>${B().priceHtml(x)}${cta(p)}</div>${x.off ? `<em class="u-burst">−${x.off}%</em>` : ''}</article>`; }).join('')}
-      <div class="h-thumbs">${list.map((p, i) => `<button type="button" class="${i ? '' : 'is-on'}" data-u="home" data-h="stage" data-i="${i}" aria-label="${esc(productName(p))}">${B().pic(B().info(p).img, 72)}</button>`).join('')}</div></section>${catsRow(d)}<section class="u-sec">${B().head(say('Yana ko‘ring', 'Смотрите ещё'), 'data-u="all"')}${B().grid(d.pickList(12, d.top.filter((p) => !list.includes(p)), d.fresh.filter((p) => !list.includes(p))))}</section>${saleRail(d)}`;
-  }
-  /* ---------- 3. Bittalab ---------- */
-  function bittalab(d) {
-    const list = d.best(20);
-    return `<section class="h-one"><div class="h-one-track">${list.map((p, i) => { const x = B().info(p); return `<article data-i="${i}"><button type="button" class="u-shot" ${open(p)}>${B().pic(x.full, 720, i < 2)}</button><div class="h-one-side">${B().likeHtml(p)}<button type="button" class="u-round" data-u="share" data-id="${esc(p.id)}" aria-label="${say('Ulashish', 'Поделиться')}">${B().ico('share')}</button></div><div class="h-one-text"><small>${esc(catName(p))}</small><h2 ${open(p)}>${esc(productName(p))}</h2><div>${B().priceHtml(x)}${cta(p)}</div></div>${x.off ? `<em class="u-burst">−${x.off}%</em>` : ''}</article>`; }).join('')}<article class="is-last"><b>${say('Hammasini ko‘rasizmi?', 'Посмотреть всё?')}</b><button type="button" class="u-btn is-main" data-u="all">${say('Katalogga', 'В каталог')}</button></article></div><span class="h-one-count"><b>1</b>/${list.length}</span></section>`;
-  }
-  /* ---------- 4. Top 5 ---------- */
+
+  /* 2. Top 5: shohsupa karuseli. */
   function top(d) {
-    const five = d.pickList(5, d.top.filter((p) => p.soldCount), d.featured, d.top, d.fresh), next = d.pickList(12, d.fresh.filter((p) => !five.includes(p)), d.top.filter((p) => !five.includes(p)));
-    const real = five.some((p) => p.soldCount);
-    return `<section class="h-top"><header><h1>${say('Top', 'Топ')} <b>5</b></h1><p>${real ? say('Eng ko‘p olinganlar', 'Чаще всего покупают') : say('Biz tanlaganlar', 'Наш выбор')}</p></header><ol>${five.map((p, i) => { const x = B().info(p); return `<li class="is-${i + 1}"><span class="h-top-n">${i + 1}</span><button type="button" class="u-shot" ${open(p)}>${B().pic(i ? x.img : x.full, i ? 200 : 520, i < 2)}</button><div><h2 ${open(p)}>${esc(productName(p))}</h2>${B().priceHtml(x)}</div>${cta(p, i === 0)}</li>`; }).join('')}</ol></section>${catsRow(d)}<section class="u-sec">${B().head(say('Yangi kelganlar', 'Новинки'), 'data-u="new"')}${B().grid(next)}</section>${saleRail(d)}`;
+    const five = d.pickList(5, d.top.filter((p) => p.soldCount), d.featured, d.top, d.fresh), real = five.some((p) => p.soldCount), n = five.length;
+    const podium = `<section class="h-podium is-side" data-spin="4800" data-at="0"><header><h1>${say('Top', 'Топ')} <b>${n}</b></h1><p>${real ? say('Eng ko‘p olinganlar', 'Чаще всего покупают') : say('Biz tanlaganlar', 'Наш выбор')}</p></header><div class="h-podium-s">${five.map((p, i) => { const x = info(p); return `<article ${spinAttrs(i, n)}><span class="h-podium-n" aria-hidden="true">${i + 1}</span><button type="button" class="u-shot" ${open(p)}>${pic(x.full, 480, i === 0)}</button><div class="h-podium-t"><h2 ${open(p)}>${esc(productName(p))}</h2>${B().priceHtml(x)}${cta(p)}</div>${burst(x)}</article>`; }).join('')}</div><div class="h-nums">${five.map((p, i) => `<button type="button" class="${i ? '' : 'is-on'}" ${act('turn', `data-i="${i}"`)} aria-label="${esc(productName(p))}">${i + 1}</button>`).join('')}</div></section>`;
+    return `${podium}<section class="u-sec">${B().head(say('Kataloglar', 'Каталоги'), 'data-u="all"')}${cats(d, 'stack')}</section>${freshRail(d)}${saleRail(d)}${feed('top', d, five)}`;
   }
-  /* ---------- 5. Muqova ---------- */
-  function muqova(d) {
-    const three = d.best(3), b = d.banners[0], shop = shopDisplayName(), about = String(shopContact?.about || '').trim();
-    const spots = three.map((p, i) => `<button type="button" class="h-spot is-${i + 1}" ${open(p)}><i>${B().ico('plus')}</i><span><b>${esc(productName(p))}</b>${B().spaced(B().info(p).price)} ${say('so‘m', 'сум')}</span></button>`).join('');
-    const cover = `<section class="h-cover${b ? ' has-photo' : ''}">${b ? `<img class="h-cover-photo" src="${esc(b.imageUrl)}" alt="" fetchpriority="high" decoding="async" referrerpolicy="no-referrer">` : `<div class="h-cover-goods">${three.map((p, i) => `<span class="u-shot is-${i + 1}">${B().pic(B().info(p).full, 460, true)}</span>`).join('')}</div>`}<div class="h-cover-text"><small>${say(['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'][new Date().getMonth()], ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][new Date().getMonth()])} ${new Date().getFullYear()}</small><h1>${esc(b?.title || shop)}</h1>${b?.subtitle || about ? `<p>${esc((b?.subtitle || about).slice(0, 110))}</p>` : ''}<button type="button" class="u-btn is-main" data-u="all">${say('Ko‘rish', 'Смотреть')}</button></div>${spots}</section>`;
-    const lead = d.pickList(7, d.featured, d.fresh, d.top).filter((p) => !three.includes(p));
-    const story = lead[0] ? `<section class="h-story"><button type="button" class="u-shot" ${open(lead[0])}>${B().pic(B().info(lead[0]).full, 520)}</button><div><small>${esc(catName(lead[0]))}</small><h2 ${open(lead[0])}>${esc(productName(lead[0]))}</h2>${productDesc(lead[0]) ? `<p>${esc(productDesc(lead[0]).slice(0, 170))}${productDesc(lead[0]).length > 170 ? '…' : ''}</p>` : ''}${B().priceHtml(B().info(lead[0]))}${cta(lead[0])}</div></section>` : '';
-    return `${cover}<section class="u-sec">${B().head(say('Tanlanganlar', 'Избранное'), 'data-u="all"')}${B().grid(lead.slice(1, 7))}</section>${story}${catsRow(d)}${saleRail(d)}<section class="u-sec">${B().head(say('Yangi kelganlar', 'Новинки'), 'data-u="new"')}${B().rail(d.fresh.slice(0, 10))}</section>`;
-  }
-  /* ---------- 6. Bloklar ---------- */
+
+  /* 3. Bloklar: katta blok ichida tovarlar almashib turadi. */
   function bloklar(d) {
-    const list = d.best(9), c = d.cats, tiles = [];
-    const goods = (p, cls) => { const x = B().info(p); return `<article class="h-tile is-goods ${cls}"><button type="button" class="u-shot" ${open(p)}>${B().pic(cls.includes('is-xl') ? x.full : x.img, cls.includes('is-xl') ? 520 : 260, cls.includes('is-xl'))}</button><div ${open(p)}><b>${esc(productName(p))}</b>${B().priceHtml(x)}</div>${cta(p, false)}${x.off ? `<em class="u-tag is-off">−${x.off}%</em>` : ''}</article>`; };
-    const cat = (x, cls) => `<button type="button" class="h-tile is-cat ${cls}" data-u="cat" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><small>${x.count} ${say('ta', 'шт')}</small><span class="u-shot">${B().pic(x.img, 200)}</span></button>`;
-    const word = (cls, act, big, sub) => `<button type="button" class="h-tile is-word ${cls}" ${act}><b>${big}</b><small>${sub}</small>${B().ico('next')}</button>`;
-    if (d.banners[0]) tiles.push(`<div class="h-tile is-xl is-banner">${bannerHtml(d.banners[0], true)}</div>`); else if (list[0]) tiles.push(goods(list[0], 'is-xl'));
-    if (c[0]) tiles.push(cat(c[0], 't1'));
-    tiles.push(d.sale.length ? word('t2', 'data-u="sale"', `−${B().info(d.sale[0]).off}%`, say('gacha chegirma', 'макс. скидка')) : word('t2', 'data-u="new"', say('Yangi', 'Новое'), say('kelganlar', 'поступления')));
-    if (list[1]) tiles.push(goods(list[1], 'is-tall')); if (c[1]) tiles.push(cat(c[1], 't3')); if (c[2]) tiles.push(cat(c[2], 't4'));
-    if (list[2]) tiles.push(goods(list[2], 'is-wide')); if (c[3]) tiles.push(cat(c[3], 't1'));
-    tiles.push(word('t5', 'data-u="all"', String(d.all.length), say('ta tovar', 'товаров')));
-    if (list[3]) tiles.push(goods(list[3], '')); if (list[4]) tiles.push(goods(list[4], ''));
-    return `<section class="h-mosaic">${tiles.join('')}</section>${saleRail(d)}<section class="u-sec">${B().head(say('Ommabop', 'Популярное'), 'data-u="all"')}${B().grid(d.pickList(12, d.top, d.fresh).filter((p) => !list.slice(0, 5).includes(p)))}</section>`;
+    const list = d.best(10), c = d.cats, tiles = [], live = list.slice(0, 4), rest = list.slice(4), sum = facts()[0];
+    const goods = (p, cls) => { const x = info(p); return `<article class="h-tile is-goods ${cls}"><button type="button" class="u-shot" ${open(p)}>${pic(x.img, 260)}</button><div ${open(p)}><b>${esc(productName(p))}</b>${B().priceHtml(x)}</div>${cta(p, false)}${x.off ? `<em class="u-tag is-off">−${x.off}%</em>` : ''}</article>`; };
+    const cat = (x, cls) => `<button type="button" class="h-tile is-cat ${cls}" ${goCat(x)}><b>${esc(x.name)}</b><small>${x.count} ${say('ta', 'шт')}</small>${shot(x.img, 200)}</button>`;
+    const word = (cls, a, big, sub) => `<button type="button" class="h-tile is-word ${cls}" ${a}><b>${big}</b><small>${sub}</small>${ico('next')}</button>`;
+    tiles.push(d.banners.length ? `<div class="h-tile is-xl is-banner">${slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0)))}</div>` : `<div class="h-tile is-xl h-live" data-spin="4200" data-at="0">${live.map((p, i) => { const x = info(p); return `<article ${spinAttrs(i, live.length)}><i class="h-live-bg tn${i + 1}"></i><button type="button" class="u-shot" ${open(p)}>${pic(x.full, 520, i === 0)}</button><div class="h-live-t"><small>${esc(catName(p))}</small><h2 ${open(p)}>${esc(productName(p))}</h2>${B().priceHtml(x)}${cta(p)}</div>${burst(x)}</article>`; }).join('')}<div class="h-bars">${live.map((_, i) => `<button type="button" class="${i ? '' : 'is-on'}" ${act('turn', `data-i="${i}"`)} aria-label="${i + 1}"></button>`).join('')}</div></div>`);
+    // Kataklar soni oldindan hisoblangan: telefonda ham, kompyuterda ham oxirgi qator to'la chiqadi.
+    const tab = (k) => `data-u="tab" data-tab="${k}"`, tone = ['t1', 't3', 't4', 't5'], small = rest.length < 4;
+    const ones = [...c.slice(0, 8).map((x) => (cls) => cat(x, cls)), ...(sum ? [(cls) => `<div class="h-tile is-word is-fact ${cls}">${art(sum.art)}<small>${esc(sum.uz)}</small><strong>${esc(sum.t)}</strong></div>`] : []), (cls) => word(cls, 'data-u="all"', String(d.all.length), say('ta tovar', 'товаров')), (cls) => word(cls, 'data-u="likes"', say('Yoqqanlar', 'Избранное'), say('saqlab qo‘yganingiz', 'сохранённое')), (cls) => word(cls, tab('orders'), say('Buyurtma', 'Заказы'), say('holatini ko‘ring', 'смотрите статус')), (cls) => word(cls, 'data-u="find"', say('Qidirish', 'Поиск'), say('nomini yozing', 'введите название')), (cls) => word(cls, tab('cart'), say('Savat', 'Корзина'), say('tanlaganlaringiz', 'выбранное')), (cls) => word(cls, tab('profile'), say('Profil', 'Профиль'), say('sizning hisobingiz', 'ваш аккаунт')), (cls) => word(cls, 'data-u="new"', say('Yangi', 'Новое'), say('kelganlar', 'поступления')), (cls) => word(cls, tab('categories'), say('Katalog', 'Каталог'), say('hammasi shu yerda', 'всё здесь'))];
+    // Katta katakdan keyin kataloglar, oxirgi qatorga do'kon ma'lumoti va kerakli tugmalar.
+    let made = 0; const one = (i) => ones.splice(Math.min(i, ones.length - 1), 1)[0](tone[made++ % 4]), hot = d.sale.length ? word('t2', 'data-u="sale"', `−${maxOff(d)}%`, say('gacha chegirma', 'макс. скидка')) : word('t2', 'data-u="new"', say('Yangi', 'Новое'), say('kelganlar', 'поступления'));
+    if (small) { tiles.push(one(0), hot); for (let i = 0; i < (d.banners.length ? 2 : 6); i++) tiles.push(one(0)); }
+    else { tiles.push(one(0), hot, goods(rest[0], 'is-tall'), one(0), one(0), goods(rest[1], 'is-wide'), one(0), goods(rest[2], ''), goods(rest[3], '')); const next = Math.max(0, Math.min(8, c.length) - 4); for (let i = 0; i < 4; i++) tiles.push(one(next > 0 && i < 2 ? 0 : next > 2 ? next - 2 : 0)); }
+    return `<section class="h-mosaic">${tiles.join('')}</section>${saleRail(d)}${freshRail(d)}${feed('bloklar', d, d.banners.length ? rest.slice(0, small ? 0 : 4) : list.slice(0, small ? 4 : 8))}`;
   }
-  /* ---------- 7. Tezkor ---------- */
+
+  /* 4. Tezkor: katalogni bosish shu joyning o'zida ro'yxatni almashtiradi. */
+  let quick = 'best';
+  const quickList = (d) => (quick === 'sale' ? d.sale : quick === 'fresh' ? d.fresh : quick === 'best' ? null : (() => { const c = d.cats.find((x) => String(x.id) === quick); return c ? d.pickList(1e5, c.items.filter((p) => p.isFeatured && p.stock > 0), c.items.filter((p) => p.stock > 0 && info(p).img), c.items.filter((p) => p.stock > 0), c.items) : null; })());
   function tezkor(d) {
-    const first = d.best(24);
-    return `<section class="h-fast"><button type="button" class="h-fast-find" data-u="find">${B().ico('search')}<span>${say('Nima kerak?', 'Что нужно?')}</span></button><div class="u-cat-row">${d.cats.slice(0, 14).map(B().catTile).join('')}</div></section>${d.banners.length ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : ''}<div class="h-tabs" role="tablist">${[['best', say('Ommabop', 'Популярное')], ['sale', say('Chegirma', 'Скидки')], ['fresh', say('Yangi', 'Новое')]].filter(([k]) => k !== 'sale' || d.sale.length).map(([k, l], i) => `<button type="button" role="tab" aria-selected="${!i}" class="${i ? '' : 'is-on'}" data-u="home" data-h="tab" data-v="${k}">${l}</button>`).join('')}</div><div class="h-dense">${B().grid(first, { eager: true })}</div><button type="button" class="u-btn is-wide" data-u="all">${say(`Hammasi: ${d.all.length}`, `Все: ${d.all.length}`)}</button>`;
+    if (quick !== 'best' && !quickList(d)?.length) quick = 'best';
+    const own = [['best', say('Ommabop', 'Популярное'), info(d.best(1)[0] || {}).img, d.all.length], ...(d.sale.length ? [['sale', say('Chegirma', 'Скидки'), info(d.sale[0]).img, d.sale.length]] : []), ['fresh', say('Yangi', 'Новое'), d.fresh[0] ? info(d.fresh[0]).img : '', d.fresh.length], ...d.cats.slice(0, 16).map((c) => [String(c.id), c.name, c.img, c.count])];
+    return `<section class="h-fast"><button type="button" class="h-fast-find" data-u="find">${ico('search')}<span>${say('Nima kerak?', 'Что нужно?')}</span></button>${d.banners.length ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : ''}<div class="c-row is-quick" role="tablist">${own.map(([id, name, img, n], i) => `<button type="button" role="tab" aria-selected="${id === quick}" class="c-quick h-box tn${i % 4 + 1}${id === quick ? ' is-on' : ''}" ${act('quick', `data-v="${esc(id)}"`)}><b>${esc(name)}</b><small>${n}</small>${shot(img, 120, i < 4)}</button>`).join('')}</div></section><div class="h-dense">${feed(`tezkor-${quick}`, d, [], { title: '', list: quickList(d) })}</div>`;
   }
-  /* ---------- 8. Yordamchi ---------- */
+
+  /* 5. Yordamchi: jonli yuz, kunning vaqtiga qarab salom, pufakchalar. */
   const ask = { step: 0, cat: null, sub: null, range: null };
   function ranges(list) { const s = list.map((p) => B().info(p).price).filter(Boolean).sort((a, b) => a - b); if (s.length < 4) return []; const nice = (v) => { const k = 10 ** Math.max(3, String(Math.round(v)).length - 2); return Math.round(v / k) * k; }; const a = nice(s[Math.floor(s.length / 3)]), b = nice(s[Math.floor(s.length * 2 / 3)]); return a === b ? [] : [[0, a, say(`${B().spaced(a)} gacha`, `до ${B().spaced(a)}`)], [a, b, `${B().spaced(a)} – ${B().spaced(b)}`], [b, Infinity, say(`${B().spaced(b)} dan`, `от ${B().spaced(b)}`)], [0, Infinity, say('Farqi yo‘q', 'Не важно')]]; }
   const asked = () => { const ids = ask.sub || ask.cat ? B().subtree(ask.sub || ask.cat) : null; return B().data().ready.filter((p) => !ids || ids.has(String(p.categoryId))); };
+  const hello = () => { const h = new Date().getHours(); return h < 5 ? say('Tun xayrli bo‘lsin!', 'Доброй ночи!') : h < 11 ? say('Xayrli tong!', 'Доброе утро!') : h < 18 ? say('Assalomu alaykum!', 'Добрый день!') : say('Xayrli kech!', 'Добрый вечер!'); };
   function askHtml(d) {
-    const bubble = (t) => `<div class="h-say"><span class="h-face" aria-hidden="true"><i></i><i></i></span><p>${t}</p></div>`, mine = (t, s) => `<button type="button" class="h-mine" data-u="home" data-h="ask-back" data-v="${s}">${esc(t)}</button>`;
-    const pick = (list) => `<div class="h-picks">${list.map(([v, l, img]) => `<button type="button" data-u="home" data-h="ask" data-v="${esc(v)}">${img !== undefined ? `<span class="u-shot">${B().pic(img, 64)}</span>` : ''}<b>${esc(l)}</b></button>`).join('')}</div>`;
+    const bubble = (t) => `<div class="h-say"><p>${t}</p></div>`, mine = (t, s) => `<button type="button" class="h-mine" ${act('ask-back', `data-v="${s}"`)}>${esc(t)}${ico('x')}</button>`;
+    const pick = (list, big) => { const most = Math.max(1, ...list.map((x) => x[3] || 0)); return `<div class="h-bubs${big ? ' is-big' : ''}">${list.map(([v, l, img, n], i) => `<button type="button" class="tn${i % 4 + 1}" style="--s:${big ? (0.82 + 0.36 * Math.sqrt((n || 0) / most)).toFixed(2) : 1};--d:${(i % 5) * -0.9}s" ${act('ask', `data-v="${esc(v)}"`)}>${img !== undefined ? shot(img, 110) : ''}<b>${esc(l)}</b></button>`).join('')}</div>`; };
     const name = (id) => categoryName(categories.find((c) => String(c.id) === String(id)));
-    let out = bubble(say('Salom! Nima kerak, topib beraman.', 'Здравствуйте! Что подобрать?'));
-    if (!ask.cat) return out + pick(d.cats.slice(0, 8).map((c) => [c.id, c.name, c.img]));
+    const steps = [ask.cat, ask.cat && (ask.sub !== null || B().cats(ask.cat).length < 2), ask.range !== null], bot = `<header class="h-bot"><span class="h-face" aria-hidden="true"><i></i><i></i><u></u></span><div><h1>${hello()}</h1><p>${say('Uch savol, uchta mos tovar.', 'Три вопроса, три товара.')}</p><span class="h-steps" aria-hidden="true">${steps.map((s) => `<i class="${s ? 'is-on' : ''}"></i>`).join('')}</span></div></header>`;
+    let out = bot;
+    if (!ask.cat) return `${out}${bubble(say('Nima kerak?', 'Что подобрать?'))}${pick(d.cats.slice(0, 9).map((c) => [c.id, c.name, c.img, c.count]), true)}`;
     out += mine(name(ask.cat), 'cat'); const subs = B().cats(ask.cat).slice();
-    if (subs.length > 1 && ask.sub === null) return out + bubble(say('Qaysi turi?', 'Какой вид?')) + pick([...subs.slice(0, 8).map((c) => [c.id, c.name, c.img]), ['', say('Farqi yo‘q', 'Не важно')]]);
+    if (subs.length > 1 && ask.sub === null) return `${out}${bubble(say('Qaysi turi?', 'Какой вид?'))}${pick([...subs.slice(0, 8).map((c) => [c.id, c.name, c.img, c.count]), ['', say('Farqi yo‘q', 'Не важно')]])}`;
     if (ask.sub) out += mine(name(ask.sub), 'sub');
     const list = asked(), r = ranges(list);
-    if (r.length && ask.range === null) return out + bubble(say('Qancha atrofida bo‘lsin?', 'На какую сумму?')) + pick(r.map((x, i) => [i, x[2]]));
+    if (r.length && ask.range === null) return `${out}${bubble(say('Qancha atrofida bo‘lsin?', 'На какую сумму?'))}${pick(r.map((x, i) => [i, x[2]]))}`;
     if (r.length) out += mine(r[ask.range][2], 'range');
-    const [lo, hi] = r.length ? r[ask.range] : [0, Infinity], hit = list.filter((p) => { const v = B().info(p).price; return v >= lo && v <= hi; }).sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || (b.soldCount || 0) - (a.soldCount || 0) || (B().info(b).img ? 1 : 0) - (B().info(a).img ? 1 : 0));
-    return `${out}${bubble(hit.length ? say(`Mana, eng mosi ${Math.min(3, hit.length)} ta:`, `Вот лучшие варианты: ${Math.min(3, hit.length)}`) : say('Bu narxda yo‘q ekan. Boshqasini tanlang.', 'За эту цену нет. Выберите другую.'))}${hit.length ? `<div class="h-found">${hit.slice(0, 3).map((p, i) => B().card(p, { n: i + 1 })).join('')}</div>` : ''}<div class="u-two"><button type="button" class="u-btn" data-u="home" data-h="ask-back" data-v="cat">${say('Qaytadan', 'Заново')}</button>${hit.length > 3 ? `<button type="button" class="u-btn is-main" data-u="cat" data-id="${esc(ask.sub || ask.cat)}">${say(`Hammasi: ${hit.length}`, `Все: ${hit.length}`)}</button>` : ''}</div>`;
+    const [lo, hi] = r.length ? r[ask.range] : [0, Infinity], hit = list.filter((p) => { const v = info(p).price; return v >= lo && v <= hi; }).sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || (b.soldCount || 0) - (a.soldCount || 0) || (info(b).img ? 1 : 0) - (info(a).img ? 1 : 0));
+    return `${out}${bubble(hit.length ? say(`Mana, eng mosi ${Math.min(3, hit.length)} ta:`, `Вот лучшие варианты: ${Math.min(3, hit.length)}`) : say('Bu narxda yo‘q ekan. Boshqasini tanlang.', 'За эту цену нет. Выберите другую.'))}${hit.length ? `<div class="h-found">${hit.slice(0, 3).map((p, i) => B().card(p, { n: i + 1 })).join('')}</div>` : ''}<div class="u-two"><button type="button" class="u-btn" ${act('ask-back', 'data-v="cat"')}>${say('Qaytadan', 'Заново')}</button>${hit.length > 3 ? `<button type="button" class="u-btn is-main" ${goCat({ id: ask.sub || ask.cat })}>${say(`Hammasi: ${hit.length}`, `Все: ${hit.length}`)}</button>` : ''}</div>`;
   }
-  function yordamchi(d) { return `<section class="h-ask">${askHtml(d)}</section><section class="u-sec">${B().head(say('Ommabop', 'Популярное'), 'data-u="all"')}${B().grid(d.best(8))}</section>${saleRail(d)}`; }
-  /* ---------- 9. Kutish ---------- */
-  const cells = (iso) => { const s = Math.max(0, Math.floor((Date.parse(iso) - Date.now()) / 1000)), two = (n) => String(n).padStart(2, '0'); return [[Math.floor(s / 86400), say('kun', 'дн')], [two(Math.floor(s % 86400 / 3600)), say('soat', 'ч')], [two(Math.floor(s % 3600 / 60)), say('daq', 'мин')], [two(s % 60), say('son', 'сек')]]; };
+  function yordamchi(d) { const best = d.best(12); return `<section class="h-ask">${askHtml(d)}</section>${sec(say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}${saleRail(d)}${feed('yordamchi', d, best)}`; }
+
+  /* 6. Aksiya: egasining bannerlari, ustida haqiqiy aksiya soati. */
   function kutish(d) {
-    // Soat faqat haqiqiy tugash vaqti bor aksiyaga qo'yiladi.
-    const deal = d.deals.filter((c) => c.endsAt).sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt))[0], hot = d.sale.length ? d.sale : d.fresh, words = hot.slice(0, 8).map((p) => `<span>${esc(productName(p))} <b>${B().info(p).off ? `−${B().info(p).off}%` : say('yangi', 'новинка')}</b></span>`).join('');
-    const lead = hot[0];
-    return `<section class="h-wait${deal ? ' has-clock' : ''}"><div class="h-wait-text"><small>${deal ? esc(deal.discountLabel || say('Aksiya', 'Акция')) : say('Yangi keldi', 'Новое поступление')}</small><h1>${esc(deal ? deal.name || say('Aksiya', 'Акция') : lead ? productName(lead) : shopDisplayName())}</h1>${deal ? `<div class="h-clock" data-end="${esc(deal.endsAt)}">${cells(deal.endsAt).map(([n, l]) => `<span><b>${n}</b><small>${l}</small></span>`).join('')}</div><button type="button" class="u-btn is-main" data-u="deal" data-kind="${esc(deal.kind)}" data-id="${esc(deal.id)}">${say('Ko‘rish', 'Смотреть')}</button>` : lead ? `${B().priceHtml(B().info(lead))}${cta(lead)}` : ''}</div>${lead ? `<button type="button" class="u-shot" ${open(lead)}>${B().pic(B().info(lead).full, 520, true)}</button>` : ''}</section>${words ? `<div class="h-tape" aria-hidden="true"><div>${words}${words}</div></div>` : ''}<section class="u-sec">${B().head(d.sale.length ? say('Chegirmada', 'Скидки') : say('Yangi kelganlar', 'Новинки'), d.sale.length ? 'data-u="sale"' : 'data-u="new"')}${B().grid(hot.slice(deal ? 0 : 1, 9))}</section>${catsRow(d)}<section class="u-sec">${B().head(say('Ommabop', 'Популярное'), 'data-u="all"')}${B().rail(d.top.slice(0, 10))}</section>`;
+    const deal = dated(d), hot = d.sale.length ? d.sale : d.fresh, lead = hot[0], words = hot.slice(0, 8).map((p) => `<span>${esc(productName(p))} <b>${info(p).off ? `−${info(p).off}%` : say('yangi', 'новинка')}</b></span>`).join('');
+    const over = deal ? `<div class="h-over h-ink"><div><small>${esc(deal.discountLabel || say('Aksiya', 'Акция'))}</small><b>${esc(deal.name || say('Aksiya', 'Акция'))}</b></div>${clock(deal.endsAt)}<button type="button" class="u-btn is-main" ${dealBtn(deal)}>${say('Ko‘rish', 'Смотреть')}</button></div>` : '';
+    const auto = `<section class="h-wait${deal ? ' has-clock' : ''}"><div class="h-wait-text"><small>${deal ? esc(deal.discountLabel || say('Aksiya', 'Акция')) : lead && info(lead).off ? say('Eng katta chegirma', 'Самая большая скидка') : say('Yangi keldi', 'Новое поступление')}</small><h1>${esc(deal ? deal.name || say('Aksiya', 'Акция') : lead ? productName(lead) : shopDisplayName())}</h1>${deal ? `${clock(deal.endsAt)}<button type="button" class="u-btn is-main" ${dealBtn(deal)}>${say('Ko‘rish', 'Смотреть')}</button>` : lead ? `${B().priceHtml(info(lead))}${cta(lead)}` : ''}</div>${lead ? `<button type="button" class="u-shot" ${open(lead)}>${pic(info(lead).full, 520, true)}</button>` : ''}</section>`;
+    const some = hot.slice(d.banners.length || deal ? 0 : 1, 13), grid = some.slice(0, some.length > 6 ? some.length - some.length % 6 : some.length).slice(0, 12);
+    return `${d.banners.length ? `${slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0)), over ? 'has-over' : '')}${over}` : auto}${words ? `<div class="h-tape" aria-hidden="true"><div>${words}${words}</div></div>` : ''}${sec(d.sale.length ? say('Chegirmada', 'Скидки') : say('Yangi kelganlar', 'Новинки'), B().grid(grid), d.sale.length ? 'data-u="sale"' : 'data-u="new"')}<section class="u-sec">${B().head(say('Kataloglar', 'Каталоги'), 'data-u="all"')}${cats(d, 'coupon')}</section>${feed('kutish', d, grid)}`;
   }
-  /* ---------- 10. Rasta ---------- */
+
+  /* 7. Rasta */
   function rasta(d) {
     const shelf = (x) => { const list = x.items.filter((p) => p.stock > 0).sort((a, b) => (B().info(b).img ? 1 : 0) - (B().info(a).img ? 1 : 0) || (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0)).slice(0, 12); return list.length ? `<section class="h-shelf">${B().head(esc(x.name), `data-u="cat" data-id="${esc(x.id)}"`, String(x.count))}<div class="h-board">${list.map((p) => { const i = B().info(p); return `<article data-id="${esc(p.id)}"><button type="button" class="u-shot" ${open(p)} aria-label="${esc(productName(p))}">${B().pic(i.img, 180)}</button><div class="h-ticket" ${open(p)}>${B().priceHtml(i)}<b>${esc(productName(p))}</b></div>${cta(p, false)}${i.off ? `<em class="u-tag is-off">−${i.off}%</em>` : ''}</article>`; }).join('')}</div></section>` : ''; };
     const first = d.sale.length > 2 ? shelf({ name: say('Chegirmada', 'Скидки'), id: '', count: d.sale.length, items: d.sale }).replace('data-u="cat" data-id=""', 'data-u="sale"') : '';
-    return `${d.banners.length ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : ''}<div class="h-signs">${d.cats.slice(0, 12).map((x) => `<button type="button" data-u="cat" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>${first}${d.cats.slice(0, 12).map(shelf).join('')}`;
+    return `${d.banners.length ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : ''}<div class="h-signs">${d.cats.slice(0, 12).map((x) => `<button type="button" data-u="cat" data-id="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>${first}${d.cats.slice(0, 12).map(shelf).join('')}${feed('rasta', d)}`;
   }
 
-  const make = { klassik, vitrina, bittalab, top, muqova, bloklar, tezkor, yordamchi, kutish, rasta };
+  /* ================= Yangi sahifalar ================= */
+
+  /* 8. Oqim: keng banner, mavzular, pastga tushgani sari tovar ko'payadi. */
+  function oqim(d) {
+    const cheap = d.pic.map((p) => info(p).price).sort((a, b) => a - b), k = cheap[Math.floor(cheap.length / 4)] || 0, step = 10 ** Math.max(3, String(Math.round(k)).length - 1), edge = Math.max(step, Math.round(k / step) * step);
+    const links = [d.sale.length ? ['data-u="sale"', '%', say(`−${maxOff(d)}% gacha`, `до −${maxOff(d)}%`)] : null, ['data-u="new"', '✦', say('Yangi kelgan', 'Новинки')], cheap.length > 11 ? [act('cheap', `data-v="${edge}"`), '↓', say(`${B().spaced(edge)} so‘mgacha`, `до ${B().spaced(edge)} сум`)] : null, ...d.deals.slice(0, 3).map((c) => [dealBtn(c), '★', c.name || say('Aksiya', 'Акция')])].filter(Boolean);
+    return `<div class="h-links">${links.map(([a, i, t]) => `<button type="button" ${a}><i>${i}</i>${esc(t)}</button>`).join('')}</div>${slides(tops(d))}${cats(d, 'pill', { n: 10 })}${feed('oqim', d, [], { title: say('Ommabop', 'Популярное') })}`;
+  }
+
+  /* 9. Yorliqlar: banner yonidan keyingisi mo'ralaydi, tovarlar yorliq bilan almashadi. */
+  let shelf = '';
+  const shelfOf = (d) => d.cats.find((c) => String(c.id) === shelf) || d.cats[0];
+  const shelfList = (c) => c.items.filter((p) => p.stock > 0).sort((a, b) => (info(b).img ? 1 : 0) - (info(a).img ? 1 : 0) || (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0) || (b.soldCount || 0) - (a.soldCount || 0)).slice(0, 12);
+  function sets(d) {
+    const by = d.pic.slice().sort((a, b) => info(a).price - info(b).price), few = d.pic.filter((p) => p.stock <= 3);
+    return [...d.deals.filter((c) => c.kind === 'BUNDLE').slice(0, 2).map((c) => [dealBtn(c), c.name || say('To‘plam', 'Набор'), c.discountLabel || '', c.coverImageUrl ? [c.coverImageUrl] : []]),
+      [act('cheap', 'data-v="0"'), say('Eng arzonlari', 'Самые доступные'), by[0] ? say(`${B().spaced(info(by[0]).price)} so‘mdan`, `от ${B().spaced(info(by[0]).price)} сум`) : '', by.slice(0, 4).map((p) => info(p).img)],
+      d.sale.length > 2 ? ['data-u="sale"', say('Chegirmada', 'Скидки'), say(`${d.sale.length} ta tovar`, `${d.sale.length} товаров`), d.sale.slice(0, 4).map((p) => info(p).img)] : null,
+      few.length > 3 ? [act('few'), say('Oxirgi donalar', 'Последние штуки'), say(`${few.length} ta tovar`, `${few.length} товаров`), few.slice(0, 4).map((p) => info(p).img)] : null,
+      d.fresh.length > 3 ? ['data-u="new"', say('Yangi kelgan', 'Новинки'), say('Hozir keldi', 'Только пришло'), d.fresh.slice(0, 4).map((p) => info(p).img)] : null].filter((x) => x && x[3].length).slice(0, 4);
+  }
+  const setsHtml = (d) => { const l = sets(d); return l.length > 1 ? sec(say('To‘plamlar', 'Подборки'), `<div class="h-sets">${l.map(([a, t, s, im], i) => `<button type="button" class="h-set tn${i % 4 + 1}" ${a}><span class="h-set-p is-${im.length}">${im.map((x) => shot(x, 120)).join('')}</span><b>${esc(t)}</b><small>${esc(s)}</small></button>`).join('')}</div>`) : ''; };
+  function yorliq(d) {
+    const at = shelfOf(d), first = d.sale.length ? `<button type="button" class="c-corner h-ink" data-u="sale"><b>${say('Chegirmalar', 'Скидки')}</b><em>−${maxOff(d)}%</em></button>` : '';
+    const tabs = at ? `<section class="u-sec h-tabbed">${B().head(say('Mashhur', 'Популярное'), 'data-u="all"')}<div class="h-chips" role="tablist">${d.cats.slice(0, 14).map((c) => `<button type="button" role="tab" aria-selected="${c === at}" class="${c === at ? 'is-on' : ''}" ${act('shelf', `data-v="${esc(c.id)}"`)}>${esc(c.name)}</button>`).join('')}</div><div class="h-tabbed-r">${rail(shelfList(at))}</div></section>` : '';
+    return `${slides(tops(d), 'is-peek')}${cats(d, 'corner', { first })}${tabs}${freshRail(d)}${setsHtml(d)}${feed('yorliq', d)}`;
+  }
+
+  /* 10. Sahna: ikki so'z orasida katalog va tovar almashadi. */
+  function sahna(d) {
+    const list = d.cats.map((c) => [c, c.items.find((p) => p.stock > 0 && p.isFeatured && info(p).img) || c.items.find((p) => p.stock > 0 && info(p).img)]).filter((x) => x[1]).slice(0, 7), f = facts(), n = list.length;
+    const stage = `<section class="h-show h-ink" data-spin="2900" data-at="0"><span class="h-rays" aria-hidden="true"></span><b class="h-show-w is-l">${say('Sizga', 'Вам')}</b><div class="h-show-b">${list.map(([c, p], i) => `<article ${spinAttrs(i, n)}><button type="button" class="u-shot" ${open(p)}>${pic(info(p).full, 480, i === 0)}</button><button type="button" class="h-show-c" ${goCat(c)}>${esc(c.name)}</button></article>`).join('')}<span class="h-show-n">${say(`${d.all.length} ta tovar`, `Товаров: ${d.all.length}`)}</span></div><b class="h-show-w is-r">${say('yoqadi', 'понравится')}</b><button type="button" class="u-btn is-main" data-u="all">${say('Tanlash', 'Выбрать')}</button></section>`;
+    const why = f.length > 1 ? `<section class="h-why">${f.map((x) => (x.href ? `<a class="h-box" href="${esc(x.href)}" ${/^http/.test(x.href) ? 'target="_blank" rel="noopener"' : ''}>` : '<div class="h-box">') + `${art(x.art)}<small>${esc(x.uz)}</small><b>${esc(x.t)}</b>` + (x.href ? '</a>' : '</div>')).join('')}</section>` : '';
+    const steps = sec(say('Qanday olinadi', 'Как купить'), `<ol class="h-how">${[['search', say('Tanlang', 'Выберите'), say('Kerakli tovarni toping', 'Найдите нужное')], ['bag', say('Savatga soling', 'В корзину'), say('Manzil va telefon yozing', 'Укажите адрес и телефон')], ['box', say('Qabul qiling', 'Получите'), say('Holatini «Buyurtma»da ko‘ring', 'Статус виден в «Заказах»')]].map(([i, t, s], k) => `<li class="tn${k + 1}"><i>${k + 1}</i>${ico(i)}<b>${t}</b><small>${s}</small></li>`).join('')}</ol>`);
+    const car = f.find((x) => x.id === 'car'), place = f.find((x) => x.id === 'place'), time = f.find((x) => x.id === 'time');
+    const qa = [[say('Ro‘yxatdan o‘tmasdan olsa bo‘ladimi?', 'Можно без регистрации?'), fulfillmentConfig?.checkout?.enabled ? say('Ha. Savatga soling va telefon raqamingizni qoldiring.', 'Да. Добавьте в корзину и оставьте телефон.') : ''], [say('Yetkazib berasizmi?', 'Есть доставка?'), car ? `${say('Ha.', 'Да.')} ${car.t}.` : ''], [say('Tovar tugagan bo‘lsa-chi?', 'А если товара нет?'), say('Qo‘ng‘iroqchani bosing: kelishi bilan xabar beramiz.', 'Нажмите на колокольчик: сообщим, когда появится.')], [say('Do‘kon qayerda?', 'Где магазин?'), place ? place.t : ''], [say('Qachon ishlaysiz?', 'Когда работаете?'), time ? time.t : '']].filter((x) => x[1]);
+    const best = d.best(12);
+    return `${stage}${why}${sec(say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}<section class="u-sec">${cats(d, 'words')}</section>${steps}${saleRail(d)}${sec(say('Savollar', 'Вопросы'), `<div class="h-qa">${qa.map(([q, a]) => `<details class="h-box"><summary>${esc(q)}${ico('plus')}</summary><p>${esc(a)}</p></details>`).join('')}</div>`)}${feed('sahna', d, best)}`;
+  }
+
+  /* 11. Bo'limlar: banner yonida taklif, har katalogga alohida qator. */
+  function bolim(d) {
+    const best = d.best(12), offers = (d.sale.length > 2 ? d.sale : d.fresh).slice(0, 4), n = offers.length;
+    const offer = n ? `<aside class="h-offer h-box" data-spin="5200" data-at="0"><header><b>${d.sale.length > 2 ? say('Bugungi taklif', 'Предложение') : say('Yangi keldi', 'Новинка')}</b></header><div class="h-offer-s">${offers.map((p, i) => { const x = info(p); return `<article ${spinAttrs(i, n)}><button type="button" class="u-shot" ${open(p)}>${pic(x.full, 300, i === 0)}</button><b ${open(p)}>${esc(productName(p))}</b>${B().priceHtml(x)}${cta(p)}${burst(x)}</article>`; }).join('')}</div><div class="h-bars">${offers.map((_, i) => `<button type="button" class="${i ? '' : 'is-on'}" ${act('turn', `data-i="${i}"`)} aria-label="${i + 1}"></button>`).join('')}</div></aside>` : '';
+    const last = d.sale.length ? `<button type="button" class="c-count is-hot" data-u="sale"><i>%</i><span><b>${say('Super narx', 'Супер цена')}</b><small>−${maxOff(d)}% ${say('gacha', 'макс.')}</small></span></button>` : '';
+    const rails = d.cats.map((c) => [c, shelfList(c)]).filter((x) => x[1].length > 2).slice(0, 10).map(([c, l]) => sec(esc(c.name), rail(l), goCat(c), 'is-lazy')).join('');
+    return `<div class="h-split${offer ? '' : ' is-one'}">${slides(tops(d))}${offer}</div>${cats(d, 'count', { n: 10, last })}${sec(say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}${rails}${feed('bolim', d, best)}`;
+  }
+
+  /* 12. Maqsad: xizmatlar, maqsad kartalari va pulga qarab tanlash. */
+  const purse = { v: 0 };
+  function purseEdges(d) { const s = d.pic.map((p) => info(p).price).filter(Boolean).sort((a, b) => a - b); if (s.length < 6) return null; const k = 10 ** Math.max(3, String(Math.round(s[Math.floor(s.length / 2)])).length - 2), lo = Math.ceil(s[Math.min(2, s.length - 1)] / k) * k, most = s[s.length - 1], wide = s[Math.floor(s.length * 0.95)], hi = Math.ceil((most < wide * 2 ? most : wide) / k) * k; return hi > lo ? { lo, hi, k } : null; }
+  const purseList = (d) => { const l = d.pic.filter((p) => info(p).price <= purse.v).sort((a, b) => info(b).price - info(a).price); return { n: l.length, list: d.pickList(8, l.filter((p) => p.isFeatured || p.soldCount || info(p).off).slice(0, 4), l) }; };
+  function purseHtml(d) {
+    const e = purseEdges(d); if (!e) return ''; if (!purse.v || purse.v < e.lo || purse.v > e.hi) purse.v = Math.round((e.lo + (e.hi - e.lo) * 0.35) / e.k) * e.k; const r = purseList(d);
+    return `<section class="u-sec h-purse"><div class="h-purse-b h-box"><div><h2>${say('Qancha pulingiz bor?', 'Какой у вас бюджет?')}</h2><p><b class="h-purse-v">${B().spaced(purse.v)}</b> ${say('so‘mgacha', 'сум')} · <span class="h-purse-n">${r.n}</span> ${say('ta tovar', 'товаров')}</p></div><input type="range" name="h-purse" min="${e.lo}" max="${e.hi}" step="${e.k}" value="${purse.v}" style="--f:${((purse.v - e.lo) / (e.hi - e.lo) * 100).toFixed(1)}%" aria-label="${say('Pul miqdori', 'Бюджет')}"></div><div class="h-purse-r">${rail(r.list)}</div></section>`;
+  }
+  function maqsad(d) {
+    const f = facts(), deal = dated(d), by = d.pic.slice().sort((a, b) => info(a).price - info(b).price), sold = d.top.filter((p) => p.soldCount), best = d.best(12), side = d.sale.slice(0, 4), n = side.length;
+    const round = [...f.map((x) => [act('fact', `data-v="${x.id}"`), art(x.art), x.uz]), ['data-u="new"', art('gift'), say('Yangi', 'Новинки')], ...(d.deals.length ? [[dealBtn(d.deals[0]), art('crown'), say('Aksiya', 'Акция')]] : []), ['data-u="likes"', art('heart'), say('Yoqqanlar', 'Избранное')]].slice(0, 6);
+    const hot = n ? `<aside class="h-hot tn2" data-spin="5000" data-at="0">${side.map((p, i) => { const x = info(p); return `<article ${spinAttrs(i, n)}><button type="button" class="u-shot" ${open(p)}>${pic(x.full, 320, i === 0)}</button><div><small>${say('Qaynoq chegirma', 'Горячая скидка')} · −${x.off}%</small><b ${open(p)}>${esc(productName(p))}</b>${B().priceHtml(x)}${cta(p)}</div></article>`; }).join('')}<div class="h-bars">${side.map((_, i) => `<button type="button" class="${i ? '' : 'is-on'}" ${act('turn', `data-i="${i}"`)} aria-label="${i + 1}"></button>`).join('')}</div></aside>` : '';
+    const aims = [[act('cheap', 'data-v="0"'), say('Arzon bo‘lsin', 'Подешевле'), by[0]], ['data-u="all"', sold.length > 2 ? say('Ko‘pchilik olgan', 'Берут чаще') : say('Tavsiya etilgan', 'Рекомендуем'), sold[0] || best[0]], ['data-u="new"', say('Yangisi kerak', 'Что-то новое'), d.fresh[0]], [act('dear'), say('Eng zo‘ri', 'Самое лучшее'), by[by.length - 1]]].filter((x) => x[2]);
+    const sale = d.sale.length > 2 ? `<section class="u-sec"><div class="h-saleb"><header class="h-ink"><b>${esc(deal?.name || say('Chegirmalar', 'Скидки'))}</b>${deal ? clock(deal.endsAt, 'is-small') : `<em>−${maxOff(d)}% ${say('gacha', 'макс.')}</em>`}</header>${rail(d.sale.slice(0, 12))}</div></section>` : '';
+    return `<div class="h-round">${round.map(([a, i, t]) => `<button type="button" ${a}><i class="h-box">${i}</i><b>${esc(t)}</b></button>`).join('')}</div><div class="h-chips">${d.cats.slice(0, 12).map((c) => `<button type="button" ${goCat(c)}>${esc(c.name)}</button>`).join('')}</div><div class="h-split${hot ? '' : ' is-one'}">${slides(tops(d))}${hot}</div>${sale}${sec(say('Maqsadingiz nima?', 'Что вам нужно?'), `<div class="h-aims">${aims.map(([a, t, p], i) => `<button type="button" class="tn${i + 1}" ${a}><b>${esc(t)}</b><i>${ico('next')}</i>${shot(info(p).img, 200)}</button>`).join('')}</div>`)}${sec(say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}${purseHtml(d)}${feed('maqsad', d, best)}`;
+  }
+
+  /* 13. Kun tovari: baland afishalar va har kuni yangilanadigan tovar. */
+  function kun(d) {
+    const list = promos(d).slice(0, 7), day = dayPick(d), hits = d.pickList(12, d.top.filter((p) => p.soldCount), d.featured, d.top).filter((p) => p !== day);
+    const posters = `<div class="h-posters">${list.map((x, i) => `<button type="button" class="tn${i % 4 + 1}" ${x.go}><b>${esc(x.big)}</b><small>${esc(x.sub)}</small><span class="h-pile">${x.list.slice(0, 2).map((p) => shot(info(p).img, 220, i < 2)).join('')}</span></button>`).join('')}</div>`;
+    const words = [...new Set([...d.cats.map((c) => c.name), ...d.top.slice(0, 30).map((p) => productName(p).split(/\s+/).slice(0, 2).join(' '))])].filter((w) => w.length > 3 && w.length < 24).slice(0, 14);
+    const rails = d.cats.map((c) => [c, shelfList(c)]).filter((x) => x[1].length > 3).slice(0, 4).map(([c, l]) => sec(esc(c.name), rail(l), goCat(c), 'is-lazy')).join('');
+    const deals = d.deals.length ? sec(say('Aksiyalar', 'Акции'), `<div class="h-deals">${d.deals.slice(0, 6).map((c, i) => `<button type="button" class="tn${i % 4 + 1}" ${dealBtn(c)}>${c.coverImageUrl ? shot(c.coverImageUrl, 200) : ''}<b>${esc(c.name || say('Aksiya', 'Акция'))}</b><small>${esc(c.discountLabel || '')}</small></button>`).join('')}</div>`) : '';
+    return `${d.banners.length ? slides(d.banners.slice(0, 5).map((b, i) => bannerHtml(b, i === 0))) : ''}<div class="h-duo">${posters}${dayCard(d)}</div>${cats(d, 'strip')}${sec(say('Ommabop', 'Популярное'), rail(hits), 'data-u="all"')}${sec(say('Ko‘p qidiriladi', 'Часто ищут'), `<div class="h-hash">${words.map((w) => `<button type="button" ${act('find', `data-v="${esc(w)}"`)}>${ico('search')}${esc(w)}</button>`).join('')}</div>`)}${rails}${deals}${feed('kun', d)}`;
+  }
+
+  /* 14. Juftlik: birga olinadigan tovarlar, jami narx shu yerda hisoblanadi. */
+  const pair = { n: 0, off: new Set() };
+  function pairOf(d) {
+    const plain = d.best(60).filter((p) => p.stock > 0 && info(p).img && !productVariants(p).length); if (plain.length < 3) return [];
+    const mains = plain.slice(0, 24).sort((a, b) => info(b).price - info(a).price).slice(0, 8), main = mains[(pair.n % mains.length + mains.length) % mains.length], out = [main], seen = new Set([String(main.categoryId)]);
+    const rest = plain.filter((p) => p !== main).sort((a, b) => (info(a).price < info(main).price ? 0 : 1) - (info(b).price < info(main).price ? 0 : 1));
+    for (const p of [...rest.slice(pair.n % 3), ...rest]) if (out.length < 3 && !seen.has(String(p.categoryId))) { seen.add(String(p.categoryId)); out.push(p); }
+    for (const p of rest) if (out.length < 3 && !out.includes(p)) out.push(p);
+    return out;
+  }
+  function pairHtml(d) {
+    const l = pairOf(d); if (l.length < 3) return ''; const on2 = l.filter((p) => !pair.off.has(String(p.id))), sum = on2.reduce((n, p) => n + info(p).price, 0), old = on2.reduce((n, p) => n + (info(p).old || info(p).price), 0);
+    return `<header><h2>${say('Birga oling', 'Берите вместе')}</h2><button type="button" class="h-pair-n" ${act('pair-next')}>${ico('next')}${say('Boshqasi', 'Другой набор')}</button></header><div class="h-pair-l">${l.map((p, i) => { const x = info(p), is = !pair.off.has(String(p.id)); return `${i ? '<i class="h-plus" aria-hidden="true">+</i>' : ''}<article class="${is ? 'is-in' : ''}"><button type="button" class="u-shot" ${open(p)}>${pic(x.full, i ? 220 : 420, true)}</button><b ${open(p)}>${esc(productName(p))}</b>${B().priceHtml(x)}<button type="button" class="h-tick" ${act('pair', `data-v="${esc(p.id)}"`)} aria-pressed="${is}" aria-label="${say('Tanlash', 'Выбрать')}">${ico('check')}</button></article>`; }).join('')}</div><footer><span class="u-price"><b>${B().cash(sum)}</b>${old > sum ? `<s>${B().spaced(old)}</s>` : ''}</span><button type="button" class="u-btn is-main" ${act('pair-add')} ${on2.length ? '' : 'disabled'}>${ico('bag')}${say(`${on2.length} tasini savatga`, `В корзину: ${on2.length}`)}</button></footer>`;
+  }
+  function juft(d) {
+    const p = pairHtml(d), few = d.pic.filter((x) => x.stock <= 3).slice(0, 12), hits = d.pickList(12, d.top.filter((x) => x.soldCount), d.featured, d.top), bundles = d.deals.filter((c) => c.kind === 'BUNDLE').slice(0, 6);
+    const left = few.length > 2 ? sec(say('Tugayapti', 'Заканчивается'), `<div class="u-rail h-few">${few.map((x) => `<div class="h-few-i"><span>${say(`Oxirgi ${x.stock} ta`, `Осталось ${x.stock}`)}</span>${B().card(x)}</div>`).join('')}</div>`) : '';
+    const bun = bundles.length ? sec(say('Tayyor to‘plamlar', 'Готовые наборы'), `<div class="h-deals">${bundles.map((c, i) => `<button type="button" class="tn${i % 4 + 1}" ${dealBtn(c)}>${c.coverImageUrl ? shot(c.coverImageUrl, 200) : ''}<b>${esc(c.name || '')}</b><small>${esc(c.discountLabel || '')}</small></button>`).join('')}</div>`) : '';
+    return `${d.banners.length || !p ? slides(tops(d)) : ''}${p ? `<section class="h-pair h-box">${p}</section>` : ''}${cats(d, 'tab', { n: 12 })}${d.sale.length > 2 ? `<section class="h-glow2 h-ink"><header><h2>${say('Aksiya va chegirmalar', 'Акции и скидки')}</h2><button type="button" data-u="sale">${say('Hammasi', 'Все')}${ico('next')}</button></header>${rail(d.sale.slice(0, 12))}</section>` : ''}${bun}${sec(say('Eng ko‘p olinadi', 'Берут чаще'), rail(hits), 'data-u="all"')}${left}${feed('juft', d, [], { title: say('Tavsiya etamiz', 'Рекомендуем') })}`;
+  }
+
+  /* 15. Ramka: dumaloq kataloglar, rangli ramka ichida bitta keng va uchta oddiy tovar. */
+  const frame = (title, list, link, i = 0) => (list.length > 3 ? `<section class="h-frame"><header class="h-ink"><h2>${title}</h2><button type="button" ${link}>${say('Hammasi', 'Все')}${ico('next')}</button></header><div class="h-frame-b is-${i % 2 ? 'r' : 'l'}">${list.slice(0, 4).map((p, k) => { const x = info(p); return k ? B().card(p) : `<article class="h-lead h-box"><button type="button" class="u-shot" ${open(p)}>${pic(x.full, 360)}</button><div><b ${open(p)}>${esc(productName(p))}</b>${B().priceHtml(x)}${cta(p)}</div>${burst(x)}</article>`; }).join('')}</div></section>` : '');
+  function ramka(d) {
+    const day = dayCard(d), best = d.best(12), big = d.cats.map((c) => [c, shelfList(c).filter((p) => info(p).img)]).filter((x) => x[1].length > 3).sort((a, b) => b[1].length - a[1].length).slice(0, 3), used = [...best, ...big.flatMap((x) => x[1].slice(0, 4))];
+    return `<div class="h-split${day ? '' : ' is-one'}">${slides(tops(d))}${day}</div>${cats(d, 'ring')}${d.sale.length > 3 ? frame(say(`Hamyonbop: −${maxOff(d)}% gacha`, `Выгодно: до −${maxOff(d)}%`), d.sale, 'data-u="sale"') : ''}${sec(say('Ommabop', 'Популярное'), B().grid(best), 'data-u="all"')}${big.map(([c, l], i) => frame(esc(c.name), l, goCat(c), i + 1)).join('')}${feed('ramka', d, used)}`;
+  }
+
+  const make = { klassik, top, bloklar, tezkor, yordamchi, kutish, rasta, oqim, yorliq, sahna, bolim, maqsad, kun, juft, ramka };
   const html = (id, d) => (make[id] || klassik)(d);
 
-  /* ---------- Harakat ---------- */
-  function slideTo(box, i) { const track = $('.u-track', box), n = track.children.length; i = (i + n) % n; track.scrollTo({ left: track.children[i].offsetLeft - track.offsetLeft, behavior: 'smooth' }); }
-  function stageTo(stage, i) { const all = $$('article', stage); i = (i + all.length) % all.length; stage.dataset.at = i; all.forEach((a, n) => { a.classList.toggle('is-on', n === i); a.classList.toggle('is-past', n < i); }); const thumbs = $$('.h-thumbs button', stage); thumbs.forEach((b, n) => b.classList.toggle('is-on', n === i)); const t = thumbs[i], row = t?.parentElement; if (row) row.scrollTo({ left: t.offsetLeft - row.clientWidth / 2 + t.clientWidth / 2, behavior: 'smooth' }); }
-  function mount(id, root) {
-    for (const box of $$('.u-slides', root)) {
-      const track = $('.u-track', box), pips = $$('.u-pips button', box); let at = 0, held = 0;
-      track.addEventListener('scroll', () => { const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth)); if (i !== at) { at = i; pips.forEach((b, n) => b.classList.toggle('is-on', n === i)); } }, { passive: true });
-      track.addEventListener('pointerdown', () => { held = Date.now(); }, { passive: true });
-      if (pips.length > 1 && !UUI.lite) every(5200, () => { if (Date.now() - held < 9000 || box.getBoundingClientRect().bottom < 60) return; slideTo(box, at + 1); });
-    }
-    const stage = $('.h-stage', root);
-    if (stage) { let x = null, held = 0; stage.addEventListener('pointerdown', (e) => { x = e.clientX; held = Date.now(); }, { passive: true }); stage.addEventListener('pointerup', (e) => { if (x !== null && Math.abs(e.clientX - x) > 42) { stageTo(stage, Number(stage.dataset.at) + (e.clientX < x ? 1 : -1)); stage.dataset.swiped = '1'; setTimeout(() => delete stage.dataset.swiped, 60); } x = null; }); stage.addEventListener('click', (e) => { if (stage.dataset.swiped) { e.stopPropagation(); e.preventDefault(); } }, true); if (!UUI.lite) every(5600, () => { if (Date.now() - held < 9000 || stage.getBoundingClientRect().bottom < 80) return; stageTo(stage, Number(stage.dataset.at) + 1); }); }
-    const one = $('.h-one', root);
-    if (one) { const n = $('.h-one-count b', one), total = $$('article[data-i]', one).length; const w = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) n.textContent = Math.min(total, Number(e.target.dataset.i || total - 1) + 1); }, { root: $('.h-one-track', one), threshold: 0.6 }); $$('article', one).forEach((a) => w.observe(a)); watchers.push(w); }
-    const clock = $('.h-clock', root); if (clock) every(1000, () => { const c = cells(clock.dataset.end); $$('b', clock).forEach((b, i) => { if (b.textContent !== String(c[i][0])) b.textContent = c[i][0]; }); if (c.every((x) => !Number(x[0]))) render(); });
-    const tape = $('.h-tape', root); if (tape) { const w = new IntersectionObserver((e) => tape.classList.toggle('is-still', !e[0].isIntersecting)); w.observe(tape); watchers.push(w); }
+  /* ================= Harakat ================= */
+
+  const seen = (el) => { const r = el.getBoundingClientRect(); return r.bottom > 80 && r.top < innerHeight - 40; };
+  function slideTo(box, i, now) { const track = $('.u-track', box), n = track.children.length, el = track.children[(i % n + n) % n]; track.scrollTo({ left: el.offsetLeft - track.offsetLeft - (track.clientWidth - el.offsetWidth) / 2, behavior: now ? 'auto' : 'smooth' }); }
+  function runSlides(box) {
+    const track = $('.u-track', box), marks = [$$('.u-pips button', box), $$('.h-next button', box)]; let held = 0, wait = 0; box.dataset.at = 0;
+    const read = () => { wait = 0; const mid = track.scrollLeft + track.clientWidth / 2; let at = 0, best = 1e9; [...track.children].forEach((el, i) => { const gap = Math.abs(el.offsetLeft - track.offsetLeft + el.offsetWidth / 2 - mid); if (gap < best) { best = gap; at = i; } }); if (at !== Number(box.dataset.at)) { box.dataset.at = at; marks.forEach((m) => m.forEach((b, n) => b.classList.toggle('is-on', n === at))); } };
+    track.addEventListener('scroll', () => { if (!wait) wait = requestAnimationFrame(read); }, { passive: true }); box.addEventListener('pointerdown', () => { held = Date.now(); }, { passive: true });
+    if (track.children.length > 1 && !UUI.lite) every(5200, () => { if (Date.now() - held > 9000 && seen(box)) slideTo(box, Number(box.dataset.at) + 1); });
   }
-  function act(b) {
-    const h = b.dataset.h, i = Number(b.dataset.i);
-    if (h === 'slide') slideTo(b.closest('.u-slides'), i); else if (h === 'stage') stageTo(b.closest('.h-stage'), i);
-    else if (h === 'tab') { const d = B().data(); $$('.h-tabs button').forEach((x) => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-selected', x === b); }); $('.h-dense').innerHTML = B().grid(b.dataset.v === 'sale' ? d.sale.slice(0, 24) : b.dataset.v === 'fresh' ? d.fresh.slice(0, 24) : d.best(24)); }
+  function runSpin(box) {
+    const n = $$('article', box).length; if (n < 2) return; let x = null, held = 0; turn(box, 0);
+    box.addEventListener('pointerdown', (e) => { x = e.clientX; held = Date.now(); }, { passive: true });
+    box.addEventListener('pointerup', (e) => { if (x !== null && Math.abs(e.clientX - x) > 40) { turn(box, Number(box.dataset.at) + (e.clientX < x ? 1 : -1)); box.dataset.swiped = '1'; setTimeout(() => delete box.dataset.swiped, 60); } x = null; });
+    box.addEventListener('click', (e) => { const a = e.target.closest('article'); if (box.dataset.swiped) { e.stopPropagation(); e.preventDefault(); } else if (a && a.dataset.pos !== '0') { e.stopPropagation(); e.preventDefault(); turn(box, Number(a.dataset.i)); } }, true);
+    if (!UUI.lite) every(Number(box.dataset.spin) || 5000, () => { if (Date.now() - held > 8000 && seen(box) && !box.matches(':hover')) turn(box, Number(box.dataset.at) + 1); });
+  }
+  // Yordamchining ko'zi barmoq yoki sichqonchaga qaraydi.
+  function runEyes(root) {
+    let wait = 0, x = 0, y = 0;
+    const look = () => { wait = 0; const f = $('.h-face', root); if (!f || !seen(f)) return; const r = f.getBoundingClientRect(), dx = x - r.left - r.width / 2, dy = y - r.top - r.height / 2, k = Math.max(90, Math.hypot(dx, dy)); f.style.setProperty('--ex', `${(dx / k * 9).toFixed(1)}px`); f.style.setProperty('--ey', `${(dy / k * 7).toFixed(1)}px`); };
+    const move = (e) => { x = e.clientX; y = e.clientY; if (!wait) wait = requestAnimationFrame(look); };
+    on(doc, 'pointermove', move, { passive: true }); on(doc, 'pointerdown', move, { passive: true });
+  }
+  function mount(id, root) {
+    $$('.u-slides', root).forEach(runSlides); $$('[data-spin]', root).forEach(runSpin); growFeed(root);
+    if ($('.h-face', root) && !UUI.lite) runEyes(root);
+    const clocks = $$('.h-clock', root); if (clocks.length) every(1000, () => { let end = false; for (const el of clocks) { const c = cells(el.dataset.end); $$('b', el).forEach((b, i) => { if (b.textContent !== String(c[i][0])) b.textContent = c[i][0]; }); if (c.every((v) => !Number(v[0]))) end = true; } if (end) { root.dataset.sig = ''; render(); } });
+    const tape = $('.h-tape', root); if (tape) { const w = new IntersectionObserver((e) => tape.classList.toggle('is-still', !e[0].isIntersecting)); w.observe(tape); watchers.push(w); }
+    const range = $('input[name="h-purse"]', root); if (range) { let t; range.addEventListener('input', () => { purse.v = Number(range.value); range.style.setProperty('--f', `${((range.value - range.min) / (range.max - range.min) * 100).toFixed(1)}%`); $('.h-purse-v', root).textContent = B().spaced(purse.v); clearTimeout(t); t = setTimeout(() => { const r = purseList(B().data()); $('.h-purse-n', root).textContent = r.n; const box = $('.h-purse-r', root); box.innerHTML = rail(r.list); B().syncBuys(box); }, 110); }); }
+  }
+  const tabOn = (b) => { const row = b.parentElement; [...row.children].forEach((x) => { x.classList.toggle('is-on', x === b); if (x.getAttribute('role') === 'tab') x.setAttribute('aria-selected', x === b); }); row.scrollTo({ left: b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); };
+  function repair() { const box = $('.h-pair'); if (box) box.innerHTML = pairHtml(B().data()); }
+  function act2(b) {
+    const h = b.dataset.h, i = Number(b.dataset.i), v = b.dataset.v;
+    if (h === 'slide') slideTo(b.closest('.u-slides'), i); else if (h === 'step') { const box = b.closest('.u-slides'); slideTo(box, Number(box.dataset.at || 0) + i); }
+    else if (h === 'turn') turn(b.closest('[data-spin]'), i);
+    else if (h === 'up') { if (scrollY > 2400) scrollTo(0, 1200); scrollTo({ top: 0, behavior: 'smooth' }); }
+    else if (h === 'cheap') B().go({ id: null, sort: 'low', max: Number(v) || 0 }); else if (h === 'dear') B().go({ id: null, sort: 'high' });
+    else if (h === 'find') B().openFind(v);
+    else if (h === 'few') { const d = B().data(); B().sheet(say('Oxirgi donalar', 'Последние штуки'), `<div class="u-lines">${d.pic.filter((p) => p.stock <= 3).slice(0, 30).map(B().line).join('')}</div>`); }
+    else if (h === 'fact') { const x = facts().find((f) => f.id === v); if (x) B().sheet(x.uz, `<div class="h-fact">${art(x.art)}<b>${esc(x.t)}</b>${x.href ? `<a class="u-btn is-main" href="${esc(x.href)}" ${/^http/.test(x.href) ? 'target="_blank" rel="noopener"' : ''}>${x.href.startsWith('tel') ? say('Qo‘ng‘iroq', 'Позвонить') : 'Telegram'}</a>` : ''}</div>`); }
+    else if (h === 'quick') { quick = v; tabOn(b); const d = B().data(), box = $('.h-dense'); feedAt.id = ''; box.innerHTML = feed(`tezkor-${quick}`, d, [], { title: '', list: quickList(d) }); watchers.forEach((w) => w.disconnect()); watchers = []; growFeed(box); B().syncBuys(box); }
+    else if (h === 'shelf') { shelf = v; tabOn(b); const box = $('.h-tabbed-r'); box.innerHTML = rail(shelfList(shelfOf(B().data()))); B().syncBuys(box); }
+    else if (h === 'pair-next') { pair.n++; pair.off.clear(); repair(); }
+    else if (h === 'pair') { if (pair.off.has(v)) pair.off.delete(v); else pair.off.add(v); repair(); }
+    else if (h === 'pair-add') { let n = 0; for (const p of pairOf(B().data())) if (!pair.off.has(String(p.id)) && B().setQty(p, null, null, (Number(cart[cartKey(p.id, null, null)]?.qty) || 0) + 1)) n++; if (n) B().note(say(`${n} ta tovar savatda`, `Добавлено: ${n}`), `<button type="button" data-u="tab" data-tab="cart">${say('Savat', 'Корзина')}</button>`); }
     else if (h === 'ask' || h === 'ask-back') {
-      const v = b.dataset.v; if (h === 'ask-back') { if (v === 'cat') Object.assign(ask, { cat: null, sub: null, range: null }); else if (v === 'sub') Object.assign(ask, { sub: null, range: null }); else ask.range = null; }
+      if (h === 'ask-back') { if (v === 'cat') Object.assign(ask, { cat: null, sub: null, range: null }); else if (v === 'sub') Object.assign(ask, { sub: null, range: null }); else ask.range = null; }
       else if (!ask.cat) ask.cat = v; else if (ask.sub === null && B().cats(ask.cat).length > 1) ask.sub = v; else ask.range = Number(v);
       const box = $('.h-ask'); box.innerHTML = askHtml(B().data()); B().syncBuys(box); if (ask.cat) box.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
-  return { html, mount, stop, act };
+  return { html, mount, stop, act: act2 };
 })();

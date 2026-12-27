@@ -108,8 +108,18 @@ window.UHall = (() => {
     root.querySelector('select').addEventListener('change', (e) => { const [i, ...n] = e.target.value.split('|'), name = n.join('|'); e.target.value = ''; e.target.blur(); unpick(); if (+i === at) engine?.goSection(name); else enter(+i, name); });
     addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('popstate', onBack);
   }
-  // Bosh sahifadagi eshik.
-  const gateHtml = () => (available() ? `<button type="button" class="hl-gate" data-hall-open><span class="hl-gate-pic" aria-hidden="true"><i></i><i></i><i></i></span><span><b>${say('Do‘konga kiring', 'Зайдите в магазин')}</b><small>${say('3D zal: yurib tanlang', '3D зал: ходите и выбирайте')}</small></span>${svg('go')}</button>` : '');
+  // Zal eshigi: bosh sahifada pastda qalqib turadigan kichik tugma. Pastga surilganda yig'iladi, × bosilsa shu tashrifda chiqmaydi.
+  let gate = null, lastY = 0;
+  const shut = () => { try { return sessionStorage.getItem('ustore:hall-off') === '1'; } catch (_) { return false; } };
+  const onScroll = () => { const y = scrollY; if (gate && Math.abs(y - lastY) > 12) { gate.classList.toggle('is-min', y > lastY && y > 120); lastY = y; } };
+  function float(show) {
+    if (!show || !available() || shut()) { if (gate) { gate.remove(); gate = null; removeEventListener('scroll', onScroll); } return; }
+    if (gate?.isConnected && gate.lang === uiLang) return; gate?.remove(); removeEventListener('scroll', onScroll);
+    gate = doc.createElement('div'); gate.className = 'hl-float'; gate.lang = uiLang; lastY = scrollY;
+    gate.innerHTML = `<button type="button" class="hl-float-go" data-hall-open aria-label="${say('3D zalga kirish', 'Войти в 3D зал')}"><span class="hl-gate-pic" aria-hidden="true"><i></i><i></i><i></i></span><b>${say('3D zal', '3D зал')}</b></button><button type="button" class="hl-float-x" aria-label="${say('Yopish', 'Закрыть')}">×</button>`;
+    gate.querySelector('.hl-float-x').addEventListener('click', () => { try { sessionStorage.setItem('ustore:hall-off', '1'); } catch (_) { /* yopiq rejim */ } float(false); });
+    doc.body.append(gate); addEventListener('scroll', onScroll, { passive: true });
+  }
   doc.addEventListener('click', (e) => { if (e.target.closest?.('[data-hall-open]')) open(); });
-  return { setAccess, sale: () => sale, isPaid, enough, available, open, close, gateHtml, plan, isOpen: () => !!root, engine: () => engine, until: () => until };
+  return { setAccess, sale: () => sale, isPaid, enough, available, open, close, float, plan, isOpen: () => !!root, engine: () => engine, until: () => until };
 })();

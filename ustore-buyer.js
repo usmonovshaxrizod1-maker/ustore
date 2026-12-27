@@ -6,11 +6,11 @@ window.UBuyer = (() => {
   const doc = document, $ = (s, r = doc) => r.querySelector(s), $$ = (s, r = doc) => [...r.querySelectorAll(s)];
   const say = (uz, ru) => tr(uz, ru), esc = (v) => escapeHtml(v ?? '');
   const PATHS = {
-    home: 'M3 10.6 12 3l9 7.6V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z', grid: 'M4 4h6.4v6.4H4zM13.6 4H20v6.4h-6.4zM4 13.6h6.4V20H4zM13.6 13.6H20V20h-6.4z', bag: 'M5.2 8h13.6l1 12a1 1 0 0 1-1 1H5.2a1 1 0 0 1-1-1zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5', box: 'M12 3 4 7.2v9.6L12 21l8-4.2V7.2zM4 7.2l8 4.2 8-4.2M12 11.4V21', user: 'M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4M4 20.6a8 8 0 0 1 16 0', search: 'M11 18.2a7.2 7.2 0 1 0 0-14.4 7.2 7.2 0 0 0 0 14.4M20.5 20.5l-4.3-4.3', heart: 'M12 20.6 4.2 13a5.1 5.1 0 0 1 7.1-7.3l.7.7.7-.7A5.1 5.1 0 0 1 19.8 13z', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6 6 18', back: 'M19 12H5M11.5 5.5 5 12l6.5 6.5', next: 'M9 5l7 7-7 7', share: 'M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5', bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4', check: 'M5 12.5l4.5 4.5L19 7.5', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4M9 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7.5V12l3 2', star: 'm12 3.4 2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.9l-5.3 2.9 1.1-6L3.4 9.7l6-.8z', gift: 'M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18V11H3zM12 7.5V21M12 7.5S11 3 8.2 3a2.2 2.2 0 0 0 0 4.5zM12 7.5S13 3 15.8 3a2.2 2.2 0 0 1 0 4.5z', trash: 'M4 7h16M9 7V4h6v3M6.5 7l1 14h9l1-14', phone: 'M5 3.5h4l1.6 4.6-2.3 1.7a12 12 0 0 0 5.9 5.9l1.7-2.3 4.6 1.6v4a1.5 1.5 0 0 1-1.6 1.5A17 17 0 0 1 3.5 5 1.5 1.5 0 0 1 5 3.5', swipe: 'M8 9 5 12l3 3M16 9l3 3-3 3M5 12h14', repeat: 'M4 11a7 7 0 0 1 12-4.5L19 9M19 4v5h-5M20 13a7 7 0 0 1-12 4.5L5 15M5 20v-5h5' };
+    up: 'M12 19V5M5.5 11.5 12 5l6.5 6.5', home: 'M3 10.6 12 3l9 7.6V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z', grid: 'M4 4h6.4v6.4H4zM13.6 4H20v6.4h-6.4zM4 13.6h6.4V20H4zM13.6 13.6H20V20h-6.4z', bag: 'M5.2 8h13.6l1 12a1 1 0 0 1-1 1H5.2a1 1 0 0 1-1-1zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5', box: 'M12 3 4 7.2v9.6L12 21l8-4.2V7.2zM4 7.2l8 4.2 8-4.2M12 11.4V21', user: 'M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4M4 20.6a8 8 0 0 1 16 0', search: 'M11 18.2a7.2 7.2 0 1 0 0-14.4 7.2 7.2 0 0 0 0 14.4M20.5 20.5l-4.3-4.3', heart: 'M12 20.6 4.2 13a5.1 5.1 0 0 1 7.1-7.3l.7.7.7-.7A5.1 5.1 0 0 1 19.8 13z', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6 6 18', back: 'M19 12H5M11.5 5.5 5 12l6.5 6.5', next: 'M9 5l7 7-7 7', share: 'M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5', bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4', check: 'M5 12.5l4.5 4.5L19 7.5', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4M9 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7.5V12l3 2', star: 'm12 3.4 2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.9l-5.3 2.9 1.1-6L3.4 9.7l6-.8z', gift: 'M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18V11H3zM12 7.5V21M12 7.5S11 3 8.2 3a2.2 2.2 0 0 0 0 4.5zM12 7.5S13 3 15.8 3a2.2 2.2 0 0 1 0 4.5z', trash: 'M4 7h16M9 7V4h6v3M6.5 7l1 14h9l1-14', phone: 'M5 3.5h4l1.6 4.6-2.3 1.7a12 12 0 0 0 5.9 5.9l1.7-2.3 4.6 1.6v4a1.5 1.5 0 0 1-1.6 1.5A17 17 0 0 1 3.5 5 1.5 1.5 0 0 1 5 3.5', swipe: 'M8 9 5 12l3 3M16 9l3 3-3 3M5 12h14', repeat: 'M4 11a7 7 0 0 1 12-4.5L19 9M19 4v5h-5M20 13a7 7 0 0 1-12 4.5L5 15M5 20v-5h5' };
   const ico = (n, cls = '') => `<svg class="u-i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n] || PATHS.box}"/></svg>`;
   const admin = () => isAdminMode && isUserAnAdmin;
   const isOn = () => !admin() && typeof UUI !== 'undefined';
-  const style = () => { const s = shopStyle || {}; return { ...s, ui: s.ui || 'hozirgi', home: s.home || (shopHomeView?.layout === 'classic' ? 'klassik' : 'vitrina') }; };
+  const style = () => { const s = shopStyle || {}; return { ...s, ui: s.ui || 'hozirgi', home: s.home || 'klassik' }; };
   // Eski do'kon hali ko'rinish tanlamagan bo'lsa, o'zining hozirgi ranglari saqlanadi.
   const ownColors = () => { if (shopStyle?.palette) return null; const c = designColorsWithDefaults(designSettings.colors, designSettings.themeId); return { id: 'saved', p: c.primary, on: c.buttonText || UUI.onColor(c.primary), a: c.accent, bg: c.pageBg, card: c.cardBg, text: c.text, mute: c.mutedText && UUI.ratio(c.mutedText, c.cardBg) >= 4 ? c.mutedText : c.secondaryText, line: c.border }; };
 
@@ -101,7 +101,7 @@ window.UBuyer = (() => {
   }
   function shell() {
     const on = isOn(); doc.body.classList.toggle('u-on', on);
-    if (!on) { if (typeof UUI !== 'undefined') UUI.clear(); $('#u-top')?.remove(); $('#u-nav')?.remove(); $('#u-product')?.remove(); return; }
+    if (!on) { if (typeof UUI !== 'undefined') UUI.clear(); $('#u-top')?.remove(); $('#u-nav')?.remove(); $('#u-product')?.remove(); window.UHall?.float?.(false); return; }
     UUI.apply(style(), ownColors());
     const sig = [uiLang, shopLogoUrl, shopDisplayName(), isUserAnAdmin].join('|');
     let top = $('#u-top');
@@ -116,7 +116,7 @@ window.UBuyer = (() => {
     const at = TABS().findIndex((t) => t[0] === currentTab);
     $$('#u-nav [data-tab], #u-top .u-links [data-tab], #u-top .u-top-cart').forEach((b) => { const is = b.dataset.tab === currentTab; b.classList.toggle('is-on', is); if (is) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     nav.style.setProperty('--at', at < 0 ? 0 : at);
-    count();
+    count(); window.UHall?.float?.(currentTab === 'home' && !activePage && products.length > 0);
     if (authReady && window.UReviews) (window.requestIdleCallback || setTimeout)(() => window.UReviews.load());
   }
   let lastCount = 0;
@@ -300,7 +300,8 @@ window.UBuyer = (() => {
     watch?.disconnect(); const end = $('.u-end', container);
     if (end && list.length > cata.shown) { watch = new IntersectionObserver((e) => { if (!e[0].isIntersecting) return; const more = list.slice(cata.shown, cata.shown + STEP); cata.shown += STEP; $('.u-grid', container)?.insertAdjacentHTML('beforeend', more.map((p) => card(p)).join('')); if (cata.shown >= list.length) watch.disconnect(); }, { rootMargin: '700px' }); watch.observe(end); }
   }
-  const go = (change2) => { Object.assign(cata, { q: '', likes: false, shown: STEP }, change2); closeSheet(true); closeFind(); closeProduct(true); if (currentTab !== 'categories' || activePage) switchTab('categories'); else render(); scrollTo(0, 0); };
+  // Bosh sahifadan kelganda eski filtr qolib ketmaydi.
+  const go = (change2) => { if (currentTab !== 'categories') Object.assign(cata, { min: 0, max: 0, have: false, sale: false, sort: 'best' }); Object.assign(cata, { q: '', likes: false, shown: STEP }, change2); closeSheet(true); closeFind(); closeProduct(true); if (currentTab !== 'categories' || activePage) switchTab('categories'); else render(); scrollTo(0, 0); };
   function filterSheet() {
     const prices = visible().map((p) => info(p).price).filter(Boolean), lo = Math.min(...prices), hi = Math.max(...prices), nice = (v) => { const k = 10 ** Math.max(3, String(Math.round(v)).length - 2); return Math.round(v / k) * k; }, s = prices.slice().sort((a, b) => a - b), mid = [nice(s[Math.floor(s.length / 3)] || 0), nice(s[Math.floor(s.length * 2 / 3)] || 0)];
     const el = sheet(say('Filtr', 'Фильтр'), `<div class="u-filter"><small>${say('Narx', 'Цена')}</small><div class="u-chips">${[[0, mid[0]], [mid[0], mid[1]], [mid[1], 0]].map(([a, b]) => `<button type="button" data-u="range" data-a="${a}" data-b="${b}">${a ? (b ? `${spaced(a)} – ${spaced(b)}` : say(`${spaced(a)} dan`, `от ${spaced(a)}`)) : say(`${spaced(b)} gacha`, `до ${spaced(b)}`)}</button>`).join('')}</div><div class="u-two"><input inputmode="numeric" name="u-min" placeholder="${spaced(lo)}" value="${cata.min ? spaced(cata.min) : ''}" aria-label="${say('Dan', 'От')}"><input inputmode="numeric" name="u-max" placeholder="${spaced(hi)}" value="${cata.max ? spaced(cata.max) : ''}" aria-label="${say('Gacha', 'До')}"></div><label class="u-tick"><input type="checkbox" name="u-sale" ${cata.sale ? 'checked' : ''}>${say('Faqat chegirmada', 'Только со скидкой')}</label><label class="u-tick"><input type="checkbox" name="u-have" ${cata.have ? 'checked' : ''}>${say('Faqat borlari', 'Только в наличии')}</label><div class="u-two"><button type="button" class="u-btn" data-u="filter-clear">${say('Tozalash', 'Сбросить')}</button><button type="button" class="u-btn is-main" data-u="filter-go">${say('Ko‘rsatish', 'Показать')}</button></div></div>`);
@@ -315,7 +316,7 @@ window.UBuyer = (() => {
     window.UHomes.stop();
     if (!products.length) { container.innerHTML = `<div class="u-page" data-sig="${esc(sig)}">${catalogLoading && !catalogLoadError ? wait() : `<div class="u-empty">${ico('box')}<b>${say('Tez kunda ochiladi', 'Скоро откроемся')}</b></div>`}</div>`; return; }
     container.innerHTML = `<div class="u-page u-home is-${id}" data-sig="${esc(sig)}">${window.UHomes.html(id, data())}<div class="u-foot">${storefrontFooterHtml()}</div></div>`;
-    window.UHomes.mount(id, container.firstElementChild); (container.querySelector('.u-hero,.u-slides,.u-stories')?.closest('.u-home > *') || container.firstElementChild.firstElementChild)?.insertAdjacentHTML('afterend', window.UHall?.gateHtml() || ''); syncBuys(container); safeCreateIcons();
+    window.UHomes.mount(id, container.firstElementChild); syncBuys(container); safeCreateIcons();
   }
   const wait = () => `<div class="u-wait" role="status" aria-busy="true"><i class="is-hero"></i><i></i><i></i><i></i><i></i></div>`;
 
