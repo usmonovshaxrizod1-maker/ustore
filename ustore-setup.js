@@ -183,9 +183,15 @@ window.USetup = (() => {
       <footer><button type="button" class="st-back" data-st="back"${at ? '' : ' hidden'}>${icon('arrow-left')}<span>${say('Orqaga', 'Назад')}</span></button><button type="button" class="gd-save" data-st="next"></button></footer></div>`;
     body(); bar(); container.scrollTo?.(0, 0); scrollTo(0, 0);
   }
+  // Namuna do'konda dizayn yasab kelgan bo'lsa (ustore-try.js cookie'si), yangi do'kon shundan boshlanadi. Bir marta ishlatiladi.
+  function tryLook(live) {
+    const v = (doc.cookie.match(/(?:^|; )ustore_look=([^;]*)/) || [])[1]; if (!v || live.home || live.palette || live.tint) return null;
+    const [ui, home, palette, tint] = v.split('.'), u = UUI.list.find((x) => x.id === ui), wide = /(^|\.)ustr\.uz$/.test(location.hostname) ? '; domain=.ustr.uz' : ''; doc.cookie = `ustore_look=; path=/; max-age=0${wide}`; if (!u) return null;
+    return { ui, home: u.homes.includes(home) ? home : u.homes[0], palette: u.palettes.some((p) => p.id === palette) ? palette : 'p1', tint: /^[0-9a-f]{6}$/i.test(tint || '') ? `#${tint.toLowerCase()}` : '' };
+  }
   function body() {
     const el = doc.getElementById('st-body'), k = key(); if (!el) return;
-    const live = window.UAdmin.designState().style || {}, style = { ...live, home: live.home || window.UBuyer.style().home };
+    const live = window.UAdmin.designState().style || {}, tried = tryLook(live), style = { ...live, ...tried, home: tried?.home || live.home || window.UBuyer.style().home }; if (tried) saveStyle(style);
     if (['ui', 'palette', 'home'].includes(k)) { ULook.picker(el, { style, start: k, onChange: saveStyle }); return; }
     el.innerHTML = PAGE[k](); safeCreateIcons();
     if (k === 'open') { const show = doc.getElementById('st-show'); if (show) ULook.show(show, style); }
