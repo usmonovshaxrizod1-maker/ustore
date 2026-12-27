@@ -87,7 +87,7 @@ body.u-lock{overflow:hidden}
 .u-add .u-i{width:20px;height:20px;stroke-width:2.3}
 .u-add{transition:transform .14s}
 .u-add:active,.u-btn:active{transform:scale(.96)}
-.u-add-word{display:none}
+.u-add-word,.h-dense .u-card .u-add .u-add-word{display:none}
 .u-add.is-wait{color:var(--u-mute)}
 .u-page .u-step,#u-product .u-step,#u-find .u-step,#u-sheet .u-step{background:var(--u-p);color:var(--u-on)}
 .u-step{justify-content:space-between;animation:u-in .2s ease-out}

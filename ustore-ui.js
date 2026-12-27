@@ -131,6 +131,8 @@ window.UUI = (() => {
     return ui;
   }
   function clear() { if (!applied) return; applied = ''; delete root.dataset.ui; delete root.dataset.tone; }
+  // Har bir ko'rinishda hamma bosh sahifa bor; ro'yxat boshida unga eng yarashganlari turadi.
+  for (const u of list) for (const h of homes) if (!u.homes.includes(h.id)) u.homes.push(h.id);
   const homeFor = (style) => { const ui = get(style?.ui); return ui.homes.includes(style?.home) ? style.home : ui.homes[0]; };
   return { scope, fontUrl, list, homes, get, palette, colors, apply, clear, homeFor, lum, mix, ratio, isHex, onColor, lite };
 })();

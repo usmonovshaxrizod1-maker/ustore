@@ -209,3 +209,6 @@
 :is([data-ui=glass],[data-ui=yumshoq],[data-ui=bento]) .h-ink .u-btn.is-main{background:#fff!important;color:color-mix(in srgb,var(--u-p) 80%,#000)!important;box-shadow:none}
 [data-ui=dadil] :is(.h-promo-t,.h-posters button) b{font-size:19px;letter-spacing:-.07em}[data-ui=dadil] .h-show-w{font-size:34px}
 @media(min-width:760px){[data-ui=dadil] .h-promo-t b{font-size:34px}[data-ui=dadil] .h-posters button b{font-size:21px}[data-ui=dadil] .h-show-w{font-size:46px}}
+[data-ui] .h-dense .u-card .u-add-word{display:none!important}[data-ui] .h-dense .u-card .u-add{justify-content:center}[data-ui=market] .h-dense .u-card .u-add .u-i,[data-ui] .h-dense .u-card .u-add .u-i{display:block!important}
+[data-ui=minimal] .h-dense{padding-top:0;margin-top:0}
+[data-ui=dadil] .h-ticket .u-price{flex-wrap:wrap;white-space:normal}[data-ui=dadil] .h-ticket .u-price *{white-space:nowrap}
