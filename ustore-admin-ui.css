@@ -87,3 +87,5 @@ html[data-aui=milliy] body.uc-admin .uc-hero{padding-bottom:30px;background:radi
 html[data-aui=milliy] body.uc-admin .uc-hero::after{inset:auto 0 0;height:14px;background:var(--u-a);-webkit-mask:var(--atlas) repeat-x center/34px 14px;mask:var(--atlas) repeat-x center/34px 14px;mix-blend-mode:normal;opacity:1}
 @media (min-width:1024px){html[data-aui]:not([data-aui=hozirgi]) body.uc-admin #uc-admin-nav{border-width:0 1px 0 0;border-radius:0}html[data-aui=dadil] body.uc-admin #uc-admin-nav{border-right-width:2.5px}}
 html[data-aui=kubik] body.uc-admin .uc-hero{border:var(--abd);background:var(--noise) 0 0/40px,var(--u-p);box-shadow:var(--ash)}html[data-aui=kubik] body.uc-admin .uc-hero::after{display:none}html[data-aui=kubik] body.uc-admin #uc-admin-nav{border-radius:0}html[data-aui=kubik] body.uc-admin #uc-admin-nav button.is-on>span{border-radius:0;background:var(--u-p);box-shadow:var(--ash)}
+/* Piksel shriftda 2 va 8 adashadi: raqamlar oddiy shriftda */
+html[data-aui=kubik] body.uc-admin :is(.ud-big,.rp-big){font-family:var(--af)!important;font-weight:850!important}
