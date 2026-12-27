@@ -25,7 +25,7 @@ window.UTry = (() => {
     if (change.tint === '') change = { ...change, tintA: '', tintB: '' };
     shopStyle = { ...shopStyle, palette: shopStyle.palette || 'p1', ...change }; const ui = UUI.get(shopStyle.ui); if (!ui.homes.includes(shopStyle.home)) shopStyle.home = ui.homes[0];
     const c = UUI.colors(shopStyle); designSettings = { themeId: 'custom', colors: c }; applyDesignColors(c, 'custom'); keep(shopStyle);
-    if (!quiet || change.home || change.ui) { render(); if (change.home || change.ui) scrollTo({ top: 0, behavior: 'instant' }); } else UUI.apply(now());
+    if (!quiet || change.home || change.ui) { render(); if (change.home || change.ui) scrollTo({ top: 0, behavior: 'instant' }); } else UUI[isAdminMode && isUserAnAdmin ? 'admin' : 'apply'](now());
     if (quiet) paintColor(); else draw();
   }
   function rename(name) { real ||= { contact: shopContact, logo: shopLogoUrl }; name = name.trim(); shopContact = name ? { ...real.contact, name } : real.contact; shopLogoUrl = name ? null : real.logo; render(); }

@@ -157,6 +157,7 @@ function escapeHtml(str) {
     }
     function friendlyOperationError(message) {
       const value = String(message || '').toLowerCase();
+      if (/demo_/.test(value)) return tr('Bu namuna do‘kon: bu amal o‘z do‘koningizda ishlaydi.', 'Это пример магазина: действие работает в вашем магазине.');
       if (/permission|forbidden|denied|not allowed|403/.test(value)) return tr('Bu amal uchun huquqingiz yo‘q.', 'У вас нет прав для этого действия.');
       if (/jwt|session|unauthorized|401|auth/.test(value)) return tr('Sessiya tugadi. Qayta kiring.', 'Сессия истекла. Войдите снова.');
       if (/duplicate|unique|already exists/.test(value)) return tr('Bu nom allaqachon band. Boshqasini tanlang.', 'Это имя уже занято. Выберите другое.');
@@ -3227,6 +3228,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
 
     function toggleAdminRole() {
+      if (window.UDemo?.on) return void UDemo.role(isAdminMode && isUserAnAdmin ? 'user' : 'admin');
       if (!isUserAnAdmin) {
         showAppNotice(tr("Sizda Admin huquqi yo'q!", "У вас нет прав администратора!"));
         isAdminMode = false;
@@ -22022,6 +22024,7 @@ if (activePopupModal === 'LOGO_CROP') {
         const fingerprint = JSON.stringify({ products, categories });
         if (fingerprint === lastCatalogCacheFingerprint) return;
         lastCatalogCacheFingerprint = fingerprint;
+        if (window.UDemo?.own) return; // namunada o'zgartirilgan tovar keyingi kirishga o'tmaydi
         localStorage.setItem(CATALOG_CACHE_KEY, fingerprint);
       } catch {}
     }
@@ -22180,7 +22183,7 @@ if (activePopupModal === 'LOGO_CROP') {
       try {
         // boot endi faqat auth + foydalanuvchi holati + shop settings. Orders/users/admins bu yerda yuklanmaydi.
         const bootData = await callApi('boot', {});
-        if (bootData.demo && !bootData.isAdmin) { await ensureScript('./ustore-demo.js?v=1'); UDemo.start(bootData); }
+        if (bootData.demo && !bootData.isAdmin) { await ensureScript('./ustore-demo.js?v=1'); await UDemo.start(bootData); }
         currentTgId = bootData.tgId;
         isSuperAdmin = bootData.isSuperAdmin;
         staffRole = bootData.staffRole || null;

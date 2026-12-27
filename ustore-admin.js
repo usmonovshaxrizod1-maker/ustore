@@ -104,7 +104,7 @@ window.UAdmin = (() => {
         <div><small>${hello}</small><h2>${esc(shopDisplayName())}</h2></div>
         <button type="button" data-admin-nav="view"><i data-lucide="eye"></i>${say('Do‘konni ko‘rish', 'Открыть магазин')}</button>
       </section>
-      ${window.USetup?.cardHtml() || draftBarHtml()}
+      ${window.UDemo?.on ? UDemo.adminNote() : ''}${window.USetup?.cardHtml() || draftBarHtml()}
       <div id="fc-admin-command-center-root" class="uc-dash-inline"></div>
     </div>`;
     renderAdminCommandCenterOverlay();
@@ -242,7 +242,7 @@ window.UAdmin = (() => {
   // Egasi mijoz ko'rinishini ko'rayotganda pastda turadigan kichik panel.
   function syncPreviewBar() {
     let bar = doc.getElementById('uc-preview-bar');
-    const show = typeof isUserAnAdmin !== 'undefined' && isUserAnAdmin && !isAdminMode;
+    const show = typeof isUserAnAdmin !== 'undefined' && isUserAnAdmin && !isAdminMode && (!window.UDemo?.on || !!preview);
     if (!show) { bar?.remove(); return; }
     if (!bar) {
       bar = doc.createElement('div');

@@ -1,0 +1,15 @@
+<!doctype html><meta charset="utf-8"><title>Admin ko'rinishlari varag'i</title>
+<!-- Mahalliy tekshiruv: bitta admin sahifasi hamma ko'rinishda yonma-yon.
+     Bitta ko'rinishda har xil sahifa: list=glass:p1:SETTINGS,glass:p1:BANNERS
+     /tests/local/admin-varaq.html?list=glass:p1,tungi:p1&page=home&w=390&h=844&cols=5 -->
+<style>body{margin:0;background:#777;display:grid;gap:6px;padding:6px;font:700 14px system-ui}figure{margin:0;position:relative;overflow:hidden}iframe{border:0;transform-origin:0 0;background:#fff}figcaption{position:absolute;top:0;right:0;z-index:2;padding:2px 6px;background:#000;color:#fff}</style>
+<script>
+const q = new URLSearchParams(location.search), list = (q.get('list') || 'hozirgi:p1,glass:p1,minimal:p1,tungi:p1,jurnal:p1,bento:p1,market:p1,yumshoq:p1,dadil:p1,milliy:p1').split(','), W = +q.get('w') || 390, H = +q.get('h') || 844, C = +q.get('cols') || 5;
+document.body ||= document.documentElement.appendChild(document.createElement('body')); document.body.style.gridTemplateColumns = `repeat(${C},1fr)`;
+const z = (ms) => new Promise((r) => setTimeout(r, ms)), frames = [];
+async function go(all) { document.title = '…'; await Promise.all(frames.map(async ({ f, ui, palette, own }) => { const page = own || all; const w = f.contentWindow; for (let i = 0; i < 90 && !(w.UTry && w.document.getElementById('ud-role') && w.eval('authReady&&products.length')); i++) await z(200); await w.UDemo.role('admin'); w.UTry.set({ ui, palette, tint: '' });
+  if (page === 'REPORTS') w.eval('openReportsPage()'); else if (/^[A-Z_]+$/.test(page)) w.eval(`openPage('${page}')`); else { w.eval(`switchTab('${page}')`); } await z(1500); const st = w.document.createElement('style'); st.textContent = '#ustore-try,#ud-role{display:none!important}*{animation-duration:0s!important}'; w.document.head.append(st); w.scrollTo(0, +q.get('y') || 0); })); document.title = 'tayyor'; }
+window.go = go;
+for (const item of list) { const [ui, palette, own] = item.split(':'), fig = document.createElement('figure'), f = document.createElement('iframe'); f.width = W; f.height = H; f.src = '/?role=user&bot_id=1'; fig.innerHTML = `<figcaption>${item}</figcaption>`; fig.append(f); document.body.append(fig); const k = (innerWidth / C - 8) / W; f.style.transform = `scale(${k})`; fig.style.height = `${H * k}px`; frames.push({ f, ui, palette: palette || 'p1', own }); }
+go(q.get('page') || 'home');
+</script>

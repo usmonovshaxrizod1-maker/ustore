@@ -98,7 +98,7 @@ window.UBuyer = (() => {
   }
   function shell() {
     const on = isOn(); doc.body.classList.toggle('u-on', on);
-    if (!on) { if (typeof UUI !== 'undefined') UUI.clear(); $('#u-top')?.remove(); $('#u-nav')?.remove(); $('#u-product')?.remove(); window.UHall?.float?.(false); return; }
+    if (!on) { if (typeof UUI !== 'undefined') { if (admin()) UUI.admin(style(), ownColors()); else UUI.clear(); } $('#u-top')?.remove(); $('#u-nav')?.remove(); $('#u-product')?.remove(); window.UHall?.float?.(false); return; }
     UUI.apply(style(), ownColors());
     const skin = UUI.get(style()?.ui).id, sig = [skin, uiLang, shopLogoUrl, shopDisplayName(), isUserAnAdmin, window.UHead.sign()].join('|');
     let top = $('#u-top');

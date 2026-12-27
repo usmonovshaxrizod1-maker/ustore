@@ -135,15 +135,23 @@ window.UUI = (() => {
   function apply(style, own) {
     const ui = get(style.ui), c = own ? { ...palette(style), ...own } : palette(style), key = JSON.stringify([ui.id, c, style.home]);
     if (key === applied) return ui; applied = key;
-    root.dataset.ui = ui.id; root.dataset.tone = lum(c.bg) < 0.2 ? 'dark' : 'light'; root.classList.toggle('u-lite', lite);
+    delete root.dataset.aui; delete root.dataset.atone; root.dataset.ui = ui.id; root.dataset.tone = lum(c.bg) < 0.2 ? 'dark' : 'light'; root.classList.toggle('u-lite', lite);
     for (const [k, v] of Object.entries(vars(c))) root.style.setProperty(k, v);
     font(ui.id);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c.bg);
     return ui;
   }
-  function clear() { if (!applied) return; applied = ''; delete root.dataset.ui; delete root.dataset.tone; }
+  // Boshqaruv sahifalari ham shu ko'rinishda chiqadi: shakl va shrift ustore-admin-ui.css'da.
+  function admin(style, own) {
+    const ui = get(style.ui), c = own ? { ...palette(style), ...own } : palette(style), key = `admin${JSON.stringify([ui.id, c])}`;
+    if (key === applied) return; applied = key; delete root.dataset.ui; delete root.dataset.tone;
+    root.dataset.aui = ui.id; root.dataset.atone = lum(c.bg) < 0.2 ? 'dark' : 'light';
+    for (const [k, v] of Object.entries(vars(c))) root.style.setProperty(k, v);
+    font(ui.id);
+  }
+  function clear() { if (!applied) return; applied = ''; delete root.dataset.ui; delete root.dataset.tone; delete root.dataset.aui; delete root.dataset.atone; }
   // Har bir ko'rinishda hamma bosh sahifa bor; ro'yxat boshida unga eng yarashganlari turadi.
   for (const u of list) for (const h of homes) if (!u.homes.includes(h.id)) u.homes.push(h.id);
   const homeFor = (style) => { const ui = get(style?.ui); return ui.homes.includes(style?.home) ? style.home : ui.homes[0]; };
-  return { scope, fontUrl, list, homes, get, palette, colors, apply, clear, homeFor, lum, mix, ratio, isHex, onColor, lite };
+  return { scope, fontUrl, list, homes, get, palette, colors, apply, admin, clear, homeFor, lum, mix, ratio, isHex, onColor, lite };
 })();
