@@ -61,9 +61,9 @@ test('every marketing subpage back action returns to Marketing', () => {
 });
 
 test('banner save captures every DOM field before saving render and refreshes storefront state without reload', () => {
-  const block = app.slice(app.indexOf('async function saveBannerForm'), app.indexOf('async function toggleBannerActive'));
-  assert.ok(block.indexOf("const title = document.getElementById('banner-f-title')") < block.indexOf('bannerSaving = true'));
-  assert.ok(block.indexOf("const startsAt = document.getElementById('banner-f-starts')") < block.indexOf('bannerSaving = true'));
+  const maker = fs.readFileSync(path.join(__dirname, '..', 'ustore-banner.js'), 'utf8');
+  assert.match(maker, /if \(t\.dataset\.f\) \{ d\[t\.dataset\.f\] = t\.value;/, 'har harf darrov saqlanadi');
+  assert.match(maker, /await loadBannerListLazy\(true\)/);
   assert.match(app, /function syncActiveBannersFromList/);
   assert.match(app, /bannerList = data\.banners \|\| \[\];\s*syncActiveBannersFromList\(\)/);
 });

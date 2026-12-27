@@ -2368,7 +2368,7 @@ test('image upload UX: product and marketing still accept URL while category ima
   const app = fs.readFileSync(path.join(__dirname, '..', 'ustore-shop-app.js'), 'utf8');
   assert.doesNotMatch(app, /id="(?:m-cat-image-url|ec-image-url)"/);
   assert.match(app, /id="m-prod-image-url" type="url"/, 'product add/edit must support URL images');
-  assert.match(app, /id="banner-image-url"[^>]*type="url"|type="url"[^>]*id="banner-image-url"/, 'banner must support URL images');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'ustore-banner.js'), 'utf8'), /type="url" id="banner-image-url"/, 'banner must support URL images');
   assert.match(app, /id="bundle-image-url"[^>]*type="url"|type="url"[^>]*id="bundle-image-url"/, 'bundle must support URL images');
   assert.match(app, /id="vc-\$\{ci\}-image-url"[^>]*type="url"|type="url"[^>]*id="vc-\$\{ci\}-image-url"/, 'color image must support URL images');
   assert.doesNotMatch(app, /SHOP_LOGO_URL|saveShopLogoFromUrl|shop-logo-url-input/, 'shop logo must not expose or retain a URL-entry flow');

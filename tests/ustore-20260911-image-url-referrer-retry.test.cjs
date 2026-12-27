@@ -33,7 +33,6 @@ test('every dynamically-sourced <img> tag (product/category/banner/bundle/order/
     '<img referrerpolicy="no-referrer" loading="${idx < 6 ? \'eager\' : \'lazy\'}" fetchpriority="${idx < 6 ? \'high\' : \'auto\'}" decoding="async" src="${escapeHtml(cardImg',
     '<img referrerpolicy="no-referrer" src="${escapeHtml(item.img',
     '<img referrerpolicy="no-referrer" src="${escapeHtml(i.img)}" onerror="this.style.display',
-    '<img referrerpolicy="no-referrer" id="banner-image-prev"',
     '<img referrerpolicy="no-referrer" id="bundle-image-prev"',
     '<img referrerpolicy="no-referrer" id="m-prod-prev"',
     '<img referrerpolicy="no-referrer" id="miq-img-prev"',

@@ -1384,8 +1384,6 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     let adminActionCenterLoading = false;
     let bannerList = [];
     let bannerListLoaded = false, bannerListLoading = false;
-    let bannerDraft = null;
-    let bannerSaving = false;
     // Shop takomillashtirish (qo'shimcha): Aksiya (bundle) / Bosqichli
     // chegirma (tier) / Avtomatik sovg'a qoidasi (reward) / VIP mijoz
     // chegirmasi — hammasi bannerlar bilan bir xil CRUD naqshida.
@@ -1838,17 +1836,6 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     let logoCropPinchStartDist = 0;
     let logoCropPinchStartScale = 1;
     let logoCropDragStart = null; // {x,y,offsetX,offsetY}
-    const BANNER_CROP_CANVAS_W = 1000, BANNER_CROP_CANVAS_H = 400; // 2.5:1
-    let bannerCropFile = null;
-    let bannerCropBitmap = null;
-    let bannerCropScale = 1;
-    let bannerCropMinScale = 1;
-    let bannerCropOffsetX = 0;
-    let bannerCropOffsetY = 0;
-    let bannerCropPointers = new Map();
-    let bannerCropPinchStartDist = 0;
-    let bannerCropPinchStartScale = 1;
-    let bannerCropDragStart = null;
 
     let editingFieldData = null;
     // Variativ tovar — Rang+O'lcham modeli (Add + Edit bir xil komponent).
@@ -13433,29 +13420,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       safeCreateIcons();
     }
 
-    function openBannerForm(id) {
-      const existing = id ? bannerList.find(b => String(b.id) === String(id)) : null;
-      clearTempImageSelection();
-      bannerDraft = existing ? {
-        id: existing.id, mode: 'IMAGE', title: existing.title || '', subtitle: existing.subtitle || '',
-        ctaText: existing.ctaText || '', imageUrl: existing.imageUrl,
-        targetType: existing.targetType, targetProductId: existing.targetProductId || '', targetCategoryId: existing.targetCategoryId || '',
-        targetUrl: existing.targetUrl || '', targetBundleId: existing.targetBundleId || '', targetPromotionId: existing.targetPromotionId || '',
-        startsAt: existing.startsAt ? existing.startsAt.slice(0, 10) : '',
-        endsAt: existing.endsAt ? existing.endsAt.slice(0, 10) : '', isActive: existing.isActive,
-      } : { mode: 'IMAGE', title: '', subtitle: '', ctaText: '', imageUrl: '', targetType: 'NONE', targetProductId: '', targetCategoryId: '', targetUrl: '', targetBundleId: '', targetPromotionId: '', startsAt: '', endsAt: '', isActive: true };
-      renderBannerFormSheet();
-      Promise.all([loadBundleListLazy(), loadPromoListLazy()]).then(() => {
-        if (document.getElementById('fc-banner-form-root')) { syncBannerDraftFromDom(); rerenderSheetPreserveUiState('fc-banner-form-root', renderBannerFormSheet); }
-      });
-    }
-
-    function closeBannerForm() {
-      const root = document.getElementById('fc-banner-form-root');
-      if (root) root.remove();
-      bannerDraft = null;
-      clearTempImageSelection();
-    }
+    // Banner yasash oynasi: ustore-banner.js
+    function openBannerForm(id) { window.UBanner?.open(id); }
 
     // Local form state changes must never throw a sheet back to the top.
     // This helper preserves the sheet body's vertical position plus the
@@ -13485,125 +13451,6 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
           if (start !== null && typeof nextActive.setSelectionRange === 'function') { try { nextActive.setSelectionRange(start, end ?? start); } catch (_) {} }
         }
       });
-    }
-
-    function syncBannerDraftFromDom() {
-      if(!bannerDraft)return;
-      const val=id=>document.getElementById(id)?.value;
-      if(document.getElementById('banner-f-title'))bannerDraft.title=val('banner-f-title')||'';
-      if(document.getElementById('banner-f-subtitle'))bannerDraft.subtitle=val('banner-f-subtitle')||'';
-      if(document.getElementById('banner-f-target-url'))bannerDraft.targetUrl=val('banner-f-target-url')||'';
-      if(document.getElementById('banner-f-target-bundle'))bannerDraft.targetBundleId=val('banner-f-target-bundle')||'';
-      if(document.getElementById('banner-f-target-promotion'))bannerDraft.targetPromotionId=val('banner-f-target-promotion')||'';
-      if(document.getElementById('banner-f-starts'))bannerDraft.startsAt=val('banner-f-starts')||'';
-      if(document.getElementById('banner-f-ends'))bannerDraft.endsAt=val('banner-f-ends')||'';
-      if(document.getElementById('banner-f-active'))bannerDraft.isActive=!!document.getElementById('banner-f-active').checked;
-    }
-    function setBannerDraftTarget(type) { syncBannerDraftFromDom(); bannerDraft.targetType = type; rerenderSheetPreserveUiState('fc-banner-form-root', renderBannerFormSheet); }
-
-    function renderBannerFormSheet() {
-      let root = document.getElementById('fc-banner-form-root');
-      if (!root) {
-        root = document.createElement('div');
-        root.id = 'fc-banner-form-root';
-        document.body.appendChild(root);
-      }
-      const d = bannerDraft;
-      const isEdit = !!d.id;
-      const previewSrc = tempImagePreviewUrl || tempImageUrl || d.imageUrl || '';
-      root.innerHTML = `<div class="fc-sheet-overlay" onclick="if(event.target===this) closeBannerForm();">
-        <div class="fc-sheet fc-mkt-pro-sheet fc-mkt-pro-form fc-mkt-pro-banner-form">
-          <div class="fc-sheet-handle"></div>
-          <div class="fc-sheet-header"><div class="fc-sheet-title">${isEdit ? tr("Bannerni tahrirlash", "Изменить баннер") : tr("Yangi banner", "Новый баннер")}</div><button type="button" onclick="closeBannerForm()" class="fc-btn fc-btn-icon"><i data-lucide="x" class="w-4 h-4"></i></button></div>
-          <div class="fc-sheet-body space-y-3">
-            <div class="fc-form-section-title">${tr('Asosiy ma’lumotlar', 'Основная информация')}</div>
-            <label class="fc-mini-field"><span>${tr('Banner nomi', 'Название баннера')}</span><input type="text" id="banner-f-title" value="${escapeHtml(d.title || '')}" maxlength="120" placeholder="${tr('Masalan: Kuzgi aksiya', 'Например: Осенняя акция')}"></label>
-            <label class="fc-mini-field"><span>${tr('Qisqa matn (ixtiyoriy)', 'Короткий текст (необязательно)')}</span><input type="text" id="banner-f-subtitle" value="${escapeHtml(d.subtitle || '')}" maxlength="180"></label>
-
-            <div class="fc-form-section-title">${tr('Banner rasmi', 'Изображение баннера')}</div>
-            <div>
-              <p class="text-[10px] text-gray-400">${tr('Tavsiya etilgan o\'lcham: 1000 × 400 px (2.5:1)', 'Рекомендуемый размер: 1000 × 400 px (2.5:1)')}</p>
-              <input id="banner-image-input" type="file" accept="image/*" onchange="onBannerImagePicked(event)" class="hidden">
-              <input id="banner-image-input-files" type="file" accept="image/*" onchange="onBannerImagePicked(event)" class="hidden">
-              <div class="fc-image-source-row mt-1"><button id="banner-image-button" type="button" onclick="openImagePickerSheet('banner-image-input','banner-image-input-files')" class="fc-image-icon-action" aria-label="${previewSrc ? tr("Rasmni almashtirish", "Заменить фото") : tr("Rasm tanlash", "Выбрать фото")}" title="${previewSrc ? tr("Rasmni almashtirish", "Заменить фото") : tr("Rasm tanlash", "Выбрать фото")}"><i data-lucide="image-plus" class="w-4 h-4"></i></button><div class="fc-image-url-field"><input id="banner-image-url" type="url" value="${escapeHtml(tempImageUrl || d.imageUrl || '')}" placeholder="https://..." oninput="onImageUrlInput(this.value,'banner-image-prev','banner-image-url-error','banner-image-button')"><p id="banner-image-url-error" class="hidden"></p></div></div>
-              <img referrerpolicy="no-referrer" id="banner-image-prev" src="${escapeHtml(previewSrc)}" style="aspect-ratio:5/2" class="w-full object-cover rounded-xl mt-2 ${previewSrc ? '' : 'hidden'} border">
-            </div>
-
-            <div class="fc-form-section-title">${tr('Bog‘lanish / maqsad', 'Связь / назначение')}</div>
-            <div class="fc-mini-field"><span>${tr('Bosilganda nima ochiladi', 'Что открывается при нажатии')}</span><div class="fc-tabs">
-              ${['NONE','PRODUCT','CATEGORY','URL','BUNDLE','PROMOTION'].map(t => `<button type="button" onclick="setBannerDraftTarget('${t}')" class="fc-tab ${d.targetType === t ? 'fc-tab-active' : ''}">${{NONE:tr("Hech narsa","Ничего"),PRODUCT:tr('Mahsulot','Товар'),CATEGORY:tr('Katalog','Каталог'),URL:tr('Havola','Ссылка'),BUNDLE:tr('Aksiya','Акция'),PROMOTION:tr('Promo-kod','Промокод')}[t]}</button>`).join('')}
-            </div></div>
-            ${d.targetType === 'PRODUCT' ? `<button type="button" onclick="openMarketingCatalogPicker('BANNER_PRODUCT')" class="fc-selection-launch"><span><i data-lucide="boxes" class="w-4 h-4"></i><b>${tr('Mahsulotni katalogdan tanlash','Выбрать товар из каталога')}</b><small>${escapeHtml(productName(products.find(p=>String(p.id)===String(d.targetProductId)))||tr('Tanlanmagan','Не выбрано'))}</small></span><i data-lucide="chevron-right" class="w-4 h-4"></i></button>` : ''}
-            ${d.targetType === 'CATEGORY' ? `<button type="button" onclick="openMarketingCatalogPicker('BANNER_CATEGORY')" class="fc-selection-launch"><span><i data-lucide="folder-tree" class="w-4 h-4"></i><b>${tr('Katalogni tanlash','Выбрать каталог')}</b><small>${escapeHtml(categoryName(categories.find(c=>String(c.id)===String(d.targetCategoryId)))||tr('Tanlanmagan','Не выбрано'))}</small></span><i data-lucide="chevron-right" class="w-4 h-4"></i></button>` : ''}
-            ${d.targetType === 'URL' ? `<input type="url" id="banner-f-target-url" value="${escapeHtml(d.targetUrl)}" placeholder="https://..." class="w-full p-2 border rounded-xl text-xs">` : ''}
-            ${d.targetType === 'BUNDLE' ? (bundleList.length ? `<select id="banner-f-target-bundle" class="w-full p-2 border rounded-xl text-xs">${bundleList.map(b => `<option value="${escapeHtml(b.id)}" ${d.targetBundleId === b.id ? 'selected' : ''}>${escapeHtml(b.name)}</option>`).join('')}</select>` : `<p class="text-[10px] text-gray-400">${tr("Avval Aksiya yarating.", 'Сначала создайте акцию.')}</p>`) : ''}
-            ${d.targetType === 'PROMOTION' ? (promoList.length ? `<select id="banner-f-target-promotion" class="w-full p-2 border rounded-xl text-xs">${promoList.map(p => `<option value="${escapeHtml(p.id)}" ${d.targetPromotionId === p.id ? 'selected' : ''}>${escapeHtml(p.name)} (${escapeHtml(p.code)})</option>`).join('')}</select>` : `<p class="text-[10px] text-gray-400">${tr("Avval promo-kod yarating.", 'Сначала создайте промокод.')}</p>`) : ''}
-
-            <div class="fc-form-section-title">${tr('Qo‘shimcha sozlamalar', 'Дополнительные настройки')}</div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <label class="fc-mini-field"><span>${tr('Boshlanish sanasi', 'Дата начала')}</span><input type="date" id="banner-f-starts" value="${escapeHtml(d.startsAt)}"></label>
-              <label class="fc-mini-field"><span>${tr('Tugash sanasi', 'Дата окончания')}</span><input type="date" id="banner-f-ends" value="${escapeHtml(d.endsAt)}"></label>
-            </div>
-            <label class="fc-settings-toggle-row"><span><b>${tr('Faol', 'Активен')}</b><small>${tr("O‘chirilsa, bu sozlama umuman ishlamaydi","Если выключено, эта настройка не работает вовсе")}</small></span><span class="fc-toggle"><input type="checkbox" id="banner-f-active" ${d.isActive ? 'checked' : ''}><span class="fc-toggle-track"></span></span></label>
-          </div>
-          <div class="fc-sheet-footer">
-            <button type="button" onclick="saveBannerForm()" class="fc-action-icon-btn is-save" ${bannerSaving ? 'disabled' : ''} aria-label="${tr('Saqlash','Сохранить')}" title="${tr('Saqlash','Сохранить')}"><i data-lucide="check" class="w-5 h-5"></i></button>
-          </div>
-        </div>
-      </div>`;
-      safeCreateIcons();
-    }
-
-    async function saveBannerForm() {
-      if (bannerSaving) return;
-      const d = bannerDraft;
-      const targetType = d.targetType;
-      const targetProductId = targetType === 'PRODUCT' ? d.targetProductId : null;
-      const targetCategoryId = targetType === 'CATEGORY' ? d.targetCategoryId : null;
-      const targetUrl = targetType === 'URL' ? document.getElementById('banner-f-target-url')?.value.trim() : null;
-      const targetBundleId = targetType === 'BUNDLE' ? document.getElementById('banner-f-target-bundle')?.value : null;
-      const targetPromotionId = targetType === 'PROMOTION' ? document.getElementById('banner-f-target-promotion')?.value : null;
-      const title = document.getElementById('banner-f-title')?.value.trim();
-      const subtitle = document.getElementById('banner-f-subtitle')?.value.trim() || null;
-      const startsAt = document.getElementById('banner-f-starts')?.value || null;
-      const endsAt = document.getElementById('banner-f-ends')?.value || null;
-      const isActive = !!document.getElementById('banner-f-active')?.checked;
-      if (!title) return showAppNotice(tr('Banner nomini kiriting.', 'Введите название баннера.'));
-      if (targetType === 'PRODUCT' && !targetProductId) return showAppNotice(tr('Mahsulotni tanlang.', 'Выберите товар.'));
-      if (targetType === 'CATEGORY' && !targetCategoryId) return showAppNotice(tr('Katalogni tanlang.', 'Выберите каталог.'));
-      if (targetType === 'URL' && !targetUrl) return showAppNotice(tr("Havolani kiriting.", "Введите ссылку."));
-      if (targetType === 'BUNDLE' && !targetBundleId) return showAppNotice(tr("Aksiyani tanlang.", "Выберите акцию."));
-      if (targetType === 'PROMOTION' && !targetPromotionId) return showAppNotice(tr("Promo-kodni tanlang.", "Выберите промокод."));
-
-      const imageSnap = takeTempImageSnapshot();
-      bannerSaving = true;
-      renderBannerFormSheet();
-      try {
-        const localImageWasSelected = !!(imageSnap?.file || imageSnap?.preparing);
-        let imageUrl = d.imageUrl || null;
-        if (localImageWasSelected) {
-          const result = await productImagePayloadFromSnapshot(imageSnap, true);
-          imageUrl = result.img;
-        }
-        if (!imageUrl) { bannerSaving = false; renderBannerFormSheet(); return showAppNotice(tr("Rasm tanlang.", "Выберите изображение.")); }
-
-        const payload = {
-          mode: d.mode, imageUrl,
-          title, subtitle, ctaText: null,
-          targetType, targetProductId, targetCategoryId, targetUrl, targetBundleId, targetPromotionId,
-          startsAt, endsAt, isActive,
-        };
-        if (d.id) await callApi('banner_update', { id: d.id, ...payload });
-        else await callApi('banner_create', payload);
-        closeBannerForm();
-        showActionToast(tr('Saqlandi', 'Сохранено'), 'success', 1500);
-        await loadBannerListLazy(true);
-      } catch (e) {
-        showAppNotice(tr("Saqlab bo'lmadi. Qaytadan urinib ko'ring.", "Не удалось сохранить. Попробуйте ещё раз."));
-      } finally {
-        bannerSaving = false;
-      }
     }
 
     async function deleteBannerAt(id) {
@@ -13948,14 +13795,12 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       if (context.startsWith('TIER_')) syncTierDraftFromDom();
       if (context.startsWith('REWARD_')) syncRewardRuleDraftFromDom();
       if (context === 'BUNDLE_PRODUCTS') syncBundleDraftFromDom();
-      if (context.startsWith('BANNER_')) syncBannerDraftFromDom();
       const categoryMode = context.endsWith('CATEGORY');
       const multi = ['PROMO_CATEGORY','PROMO_PRODUCT','TIER_CATEGORY','TIER_PRODUCT','BUNDLE_PRODUCTS','REWARD_PRODUCTS'].includes(context);
       let initial=[];
       if(context==='PROMO_CATEGORY')initial=promoDraft.categoryIds||[];if(context==='PROMO_PRODUCT')initial=promoDraft.productIds||[];
       if(context==='TIER_CATEGORY')initial=tierDraft.categoryIds||[];if(context==='TIER_PRODUCT')initial=tierDraft.productIds||[];
       if(context==='BUNDLE_PRODUCTS')initial=bundleDraft.items.map(i=>i.productId);
-      if(context==='BANNER_CATEGORY')initial=[bannerDraft.targetCategoryId].filter(Boolean);if(context==='BANNER_PRODUCT')initial=[bannerDraft.targetProductId].filter(Boolean);
       if(context==='REWARD_CATEGORY')initial=[rewardRuleDraft.targetCategoryId].filter(Boolean);if(context==='REWARD_PRODUCT')initial=[rewardRuleDraft.targetProductId].filter(Boolean);if(context==='REWARD_GIFT')initial=[rewardRuleDraft.giftProductId].filter(Boolean);
       if(context==='REWARD_PRODUCTS')initial=rewardRuleDraft.targetProductIds||[];
       marketingPicker={context,kind:categoryMode?'CATEGORY':'PRODUCT',multi,parentId:null,selected:new Set(initial.map(String))};renderMarketingCatalogPicker();
@@ -13969,11 +13814,10 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       if(ctx==='PROMO_CATEGORY')promoDraft.categoryIds=ids;if(ctx==='PROMO_PRODUCT')promoDraft.productIds=ids;
       if(ctx==='TIER_CATEGORY')tierDraft.categoryIds=ids;if(ctx==='TIER_PRODUCT')tierDraft.productIds=ids;
       if(ctx==='BUNDLE_PRODUCTS'){const old=new Map(bundleDraft.items.map(i=>[String(i.productId),i]));bundleDraft.items=ids.map(id=>old.get(id)||{productId:id,qty:1});}
-      if(ctx==='BANNER_CATEGORY')bannerDraft.targetCategoryId=ids[0]||'';if(ctx==='BANNER_PRODUCT')bannerDraft.targetProductId=ids[0]||'';
       if(ctx==='REWARD_CATEGORY')rewardRuleDraft.targetCategoryId=ids[0]||'';if(ctx==='REWARD_PRODUCT')rewardRuleDraft.targetProductId=ids[0]||'';if(ctx==='REWARD_GIFT')rewardRuleDraft.giftProductId=ids[0]||'';
       if(ctx==='REWARD_PRODUCTS')rewardRuleDraft.targetProductIds=ids;
       closeMarketingCatalogPicker();
-      if(ctx.startsWith('PROMO_'))rerenderSheetPreserveUiState('fc-promo-form-root',renderPromoFormSheet);else if(ctx.startsWith('TIER_'))rerenderSheetPreserveUiState('fc-tier-form-root',renderTierFormSheet);else if(ctx.startsWith('REWARD_'))rerenderSheetPreserveUiState('fc-reward-form-root',renderRewardRuleFormSheet);else if(ctx==='BUNDLE_PRODUCTS')rerenderSheetPreserveUiState('fc-bundle-form-root',renderBundleFormSheet);else if(ctx.startsWith('BANNER_'))rerenderSheetPreserveUiState('fc-banner-form-root',renderBannerFormSheet);
+      if(ctx.startsWith('PROMO_'))rerenderSheetPreserveUiState('fc-promo-form-root',renderPromoFormSheet);else if(ctx.startsWith('TIER_'))rerenderSheetPreserveUiState('fc-tier-form-root',renderTierFormSheet);else if(ctx.startsWith('REWARD_'))rerenderSheetPreserveUiState('fc-reward-form-root',renderRewardRuleFormSheet);else if(ctx==='BUNDLE_PRODUCTS')rerenderSheetPreserveUiState('fc-bundle-form-root',renderBundleFormSheet);
     }
     function renderMarketingCatalogPicker(){
       let root=document.getElementById('fc-marketing-picker-root');if(!root){root=document.createElement('div');root.id='fc-marketing-picker-root';document.body.appendChild(root);}
@@ -16895,181 +16739,6 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
 
     
-    // ============ BANNER 2.5:1 CROP ============
-    async function openBannerCropStep(file) {
-      bannerCropFile = file;
-      activePopupModal = 'BANNER_CROP';
-      render();
-      document.querySelectorAll('.fc-sheet-overlay, [id$="-root"]').forEach(el => {
-        if (el.id === 'fc-banner-form-root' || el.classList.contains('fc-sheet-overlay')) {
-          el.style.display = 'none';
-        }
-      });
-      try {
-        bannerCropBitmap = await createImageBitmap(file);
-      } catch (e) {
-        try {
-          const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(reader.result);
-            reader.onerror = () => reject(new Error('read_failed'));
-            reader.readAsDataURL(file);
-          });
-          const img = new Image();
-          await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = () => reject(new Error('decode_failed')); img.src = dataUrl; });
-          bannerCropBitmap = img;
-        } catch (e2) {
-          console.error('[banner-crop:DECODE_FAILED]', e2);
-          activePopupModal = null;
-          bannerCropFile = null;
-          renderBannerFormSheet();
-          return showAppNotice(tr("Rasmni o'qib bo'lmadi. Boshqa rasm tanlab ko'ring.", "Не удалось прочитать изображение. Попробуйте выбрать другое."));
-        }
-      }
-      resetBannerCropTransform();
-      drawBannerCropCanvas();
-    }
-    function bannerCropImageSize() {
-      const bm = bannerCropBitmap;
-      return { w: bm?.width || bm?.naturalWidth || 1, h: bm?.height || bm?.naturalHeight || 1 };
-    }
-    function resetBannerCropTransform() {
-      const { w, h } = bannerCropImageSize();
-      if (!w || !h) return;
-      const cover = Math.max(BANNER_CROP_CANVAS_W / w, BANNER_CROP_CANVAS_H / h);
-      bannerCropMinScale = cover;
-      bannerCropScale = cover;
-      bannerCropOffsetX = (BANNER_CROP_CANVAS_W - w * cover) / 2;
-      bannerCropOffsetY = (BANNER_CROP_CANVAS_H - h * cover) / 2;
-    }
-    function clampBannerCropOffset() {
-      const { w, h } = bannerCropImageSize();
-      const scaledW = w * bannerCropScale, scaledH = h * bannerCropScale;
-      const minX = BANNER_CROP_CANVAS_W - scaledW, maxX = 0;
-      const minY = BANNER_CROP_CANVAS_H - scaledH, maxY = 0;
-      bannerCropOffsetX = Math.min(maxX, Math.max(minX, bannerCropOffsetX));
-      bannerCropOffsetY = Math.min(maxY, Math.max(minY, bannerCropOffsetY));
-    }
-    function drawBannerCropCanvas() {
-      const canvas = document.getElementById('banner-crop-canvas');
-      if (!canvas || !bannerCropBitmap) return;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, BANNER_CROP_CANVAS_W, BANNER_CROP_CANVAS_H);
-      const { w, h } = bannerCropImageSize();
-      ctx.drawImage(bannerCropBitmap, bannerCropOffsetX, bannerCropOffsetY, w * bannerCropScale, h * bannerCropScale);
-    }
-    function onBannerCropPointerDown(event) {
-      const canvas = document.getElementById('banner-crop-canvas');
-      canvas.setPointerCapture(event.pointerId);
-      bannerCropPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (bannerCropPointers.size === 1) {
-        bannerCropDragStart = { x: event.clientX, y: event.clientY, offsetX: bannerCropOffsetX, offsetY: bannerCropOffsetY };
-      } else if (bannerCropPointers.size === 2) {
-        const pts = Array.from(bannerCropPointers.values());
-        bannerCropPinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1;
-        bannerCropPinchStartScale = bannerCropScale;
-        bannerCropDragStart = null;
-      }
-    }
-    function onBannerCropPointerMove(event) {
-      if (!bannerCropPointers.has(event.pointerId)) return;
-      bannerCropPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-      if (bannerCropPointers.size === 2) {
-        const pts = Array.from(bannerCropPointers.values());
-        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        const nextScale = Math.min(bannerCropMinScale * 4, Math.max(bannerCropMinScale, bannerCropPinchStartScale * (dist / bannerCropPinchStartDist)));
-        applyBannerCropScale(nextScale);
-      } else if (bannerCropPointers.size === 1 && bannerCropDragStart) {
-        const canvas = document.getElementById('banner-crop-canvas');
-        const rect = canvas.getBoundingClientRect();
-        const scaleX = rect ? (BANNER_CROP_CANVAS_W / rect.width) : 1;
-        const scaleY = rect ? (BANNER_CROP_CANVAS_H / rect.height) : 1;
-        bannerCropOffsetX = bannerCropDragStart.offsetX + (event.clientX - bannerCropDragStart.x) * scaleX;
-        bannerCropOffsetY = bannerCropDragStart.offsetY + (event.clientY - bannerCropDragStart.y) * scaleY;
-        clampBannerCropOffset();
-      }
-      drawBannerCropCanvas();
-    }
-    function onBannerCropPointerUp(event) {
-      bannerCropPointers.delete(event.pointerId);
-      if (bannerCropPointers.size < 2) bannerCropPinchStartDist = 0;
-      if (bannerCropPointers.size === 1) {
-        const remaining = Array.from(bannerCropPointers.entries())[0];
-        bannerCropDragStart = { x: remaining[1].x, y: remaining[1].y, offsetX: bannerCropOffsetX, offsetY: bannerCropOffsetY };
-      } else {
-        bannerCropDragStart = null;
-      }
-    }
-    function onBannerCropWheel(event) {
-      event.preventDefault();
-      const delta = event.deltaY < 0 ? 1.08 : 0.92;
-      applyBannerCropScale(bannerCropScale * delta);
-      drawBannerCropCanvas();
-    }
-    function applyBannerCropScale(nextScale) {
-      const clamped = Math.min(bannerCropMinScale * 4, Math.max(bannerCropMinScale, nextScale));
-      if (clamped === bannerCropScale) return;
-      const cx = BANNER_CROP_CANVAS_W / 2, cy = BANNER_CROP_CANVAS_H / 2;
-      const imgX = (cx - bannerCropOffsetX) / bannerCropScale;
-      const imgY = (cy - bannerCropOffsetY) / bannerCropScale;
-      bannerCropScale = clamped;
-      bannerCropOffsetX = cx - imgX * bannerCropScale;
-      bannerCropOffsetY = cy - imgY * bannerCropScale;
-      clampBannerCropOffset();
-    }
-    function recropBanner() {
-      resetBannerCropTransform();
-      drawBannerCropCanvas();
-    }
-    function closeBannerCropStep() {
-      document.querySelectorAll('.fc-sheet-overlay, [id$="-root"]').forEach(el => {
-        if (el.id === 'fc-banner-form-root' || el.classList.contains('fc-sheet-overlay')) {
-          el.style.display = '';
-        }
-      });
-      bannerCropFile = null;
-      bannerCropBitmap = null;
-      bannerCropPointers.clear();
-      bannerCropDragStart = null;
-      activePopupModal = null;
-      renderBannerFormSheet();
-    }
-    function cancelBannerCrop() {
-      closeBannerCropStep();
-    }
-    async function confirmBannerCrop() {
-      const canvas = document.getElementById('banner-crop-canvas');
-      if (!canvas || !bannerCropFile) return;
-      const mimeType = bannerCropFile.type === 'image/png' ? 'image/png' : 'image/jpeg';
-      const ext = mimeType === 'image/png' ? 'png' : 'jpg';
-      const blob = await new Promise(r => canvas.toBlob(r, mimeType, 0.92));
-      closeBannerCropStep();
-      if (!blob) return showAppNotice(tr("Xatolik yuz berdi.", "Произошла ошибка."));
-      const croppedFile = blob; croppedFile.name = `banner-5x2.${ext}`; croppedFile.lastModified = Date.now();
-      
-      // Inject logic to mimic onImagePicked
-      const selectionVersion = ++tempImageSelectionVersion;
-      if (tempImagePreviewUrl && String(tempImagePreviewUrl).startsWith('blob:')) {
-        try { URL.revokeObjectURL(tempImagePreviewUrl); } catch (_) {}
-      }
-      tempImageFile = croppedFile;
-      try { tempImagePreviewUrl = URL.createObjectURL(croppedFile); }
-      catch (_) { tempImagePreviewUrl = null; }
-      tempImageUrl = null;
-      
-      renderBannerFormSheet();
-    }
-
-
-    async function onBannerImagePicked(event) {
-      const file = event.target.files?.[0];
-      event.target.value = ''; // reset input
-      if (!file) return;
-      try { validatePickedImageFile(file); }
-      catch (e) { return showAppNotice(pickedImageErrorMessage(e, file)); }
-      openBannerCropStep(file);
-    }
-
 async function processCroppedLogoFile(file, editingInsideShopInfo) {
       if (editingInsideShopInfo) setShopInfoLogoPreparing(true);
       let prepared;
@@ -17133,7 +16802,7 @@ async function processCroppedLogoFile(file, editingInsideShopInfo) {
       activePopupModal = 'LOGO_CROP';
       render();
       document.querySelectorAll('.fc-sheet-overlay, [id$="-root"]').forEach(el => {
-        if (el.id === 'fc-banner-form-root' || el.classList.contains('fc-sheet-overlay')) {
+        if (el.classList.contains('fc-sheet-overlay')) {
           el.style.display = 'none';
         }
       });
@@ -19268,31 +18937,6 @@ function renderModalContainer() {
       }
 
       
-      if (activePopupModal === 'BANNER_CROP') {
-        container.innerHTML = `
-          <div class="fixed inset-0 bg-black/90 flex items-center justify-center p-4" style="z-index: 999999;">
-            <div class="bg-white rounded-3xl p-5 max-w-sm w-full space-y-3 shadow-2xl text-xs" onclick="event.stopPropagation()">
-              <h3 class="font-bold text-sm text-gray-900 border-b pb-2">${tr('Bannerni moslang (5x2)', 'Настройте баннер (5x2)')}</h3>
-              <p class="text-[10px] text-gray-500 -mt-1">${tr("Rasmni surish uchun bosib torting, kattalashtirish uchun barmoqlaringizni siljiting yoki sichqoncha g'ildiragidan foydalaning.", "Перетаскивайте изображение пальцем, для увеличения используйте жест щипка или колесо мыши.")}</p>
-              <div class="fc-logo-crop-frame">
-                <canvas id="banner-crop-canvas" width="${BANNER_CROP_CANVAS_W}" height="${BANNER_CROP_CANVAS_H}" class="fc-logo-crop-canvas" style="aspect-ratio:5/2;"
-                  onpointerdown="onBannerCropPointerDown(event)" onpointermove="onBannerCropPointerMove(event)"
-                  onpointerup="onBannerCropPointerUp(event)" onpointercancel="onBannerCropPointerUp(event)"
-                  onwheel="onBannerCropWheel(event)"></canvas>
-              </div>
-              <div class="flex items-center gap-2 flex-wrap justify-center">
-                <button type="button" onclick="recropBanner()" class="fc-btn fc-btn-secondary"><i data-lucide="rotate-ccw" class="w-4 h-4"></i>${tr('Qayta joylash', 'Заново')}</button>
-              </div>
-              <div class="grid grid-cols-2 gap-2 pt-1">
-                <button onclick="confirmBannerCrop()" class="fc-btn fc-btn-primary">${tr('Tasdiqlash', 'Подтвердить')}</button>
-                <button onclick="cancelBannerCrop()" class="fc-action-icon-btn is-cancel" aria-label="${tr('Bekor qilish','Отмена')}" title="${tr('Bekor qilish','Отмена')}"><i data-lucide="x" class="w-5 h-5"></i></button>
-              </div>
-            </div>
-          </div>
-        `;
-        requestAnimationFrame(() => drawBannerCropCanvas());
-        return;
-      }
 if (activePopupModal === 'LOGO_CROP') {
         container.innerHTML = `
           <div class="fixed inset-0 bg-black/90 flex items-center justify-center p-4" style="z-index: 999999;">

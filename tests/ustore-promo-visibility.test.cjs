@@ -128,7 +128,7 @@ test('.fc-settings-toggle-row CSS qoidasi HAQIQATAN mavjud — avval u faqat HTM
 test('marketing formalaridagi HAMMA "Faol" qatori endi bir xil uslubda — avval ular boshqa (stilsiz) markup bilan yozilgan va qolganlaridan ajralib turardi', () => {
   assert.doesNotMatch(app, /flex items-center justify-between p-1"><span class="text-xs font-bold text-gray-600">/,
     'eski nomutanosib "Faol" markup\'i qolmasligi kerak');
-  for (const id of ['banner-f-active', 'bundle-f-active', 'reward-f-active', 'promo-f-active']) {
+  for (const id of ['bundle-f-active', 'reward-f-active', 'promo-f-active']) {
     const idx = app.indexOf(`id="${id}"`);
     assert.notEqual(idx, -1, `${id} topilishi kerak`);
     // Shu input o'zidan oldingi eng yaqin ochiluvchi teg fc-settings-toggle-row bo'lsin.

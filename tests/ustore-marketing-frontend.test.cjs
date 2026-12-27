@@ -82,12 +82,9 @@ test('openBannerTarget routes BUNDLE/PROMOTION banner targets to openCampaignDet
 });
 
 test('the banner target-type tabs in renderBannerFormSheet include BUNDLE/PROMOTION options, and saveBannerForm requires a selection before submitting (mirrors the existing URL-target validation)', () => {
-  const tabsStart = app.indexOf("['NONE','PRODUCT','CATEGORY','URL','BUNDLE','PROMOTION']");
-  assert.ok(tabsStart >= 0, 'banner target tabs must include BUNDLE and PROMOTION');
-  const saveStart = app.indexOf('async function saveBannerForm()');
-  const saveBlock = app.slice(saveStart, saveStart + 1800);
-  assert.match(saveBlock, /if \(targetType === 'BUNDLE' && !targetBundleId\) return showAppNotice/);
-  assert.match(saveBlock, /if \(targetType === 'PROMOTION' && !targetPromotionId\) return showAppNotice/);
+  const maker = fs.readFileSync(path.join(__dirname, '..', 'ustore-banner.js'), 'utf8');
+  for (const t of ['NONE', 'PRODUCT', 'CATEGORY', 'URL', 'BUNDLE', 'PROMOTION']) assert.ok(maker.includes(`['${t}', say(`), t);
+  assert.match(maker, /BUNDLE: 'targetBundleId', PROMOTION: 'targetPromotionId', URL: 'targetUrl' \}\[d\.targetType\]; if \(need && !String\(d\[need\]\)\.trim\(\)\) return/);
 });
 
 test('bundle add-to-cart: name/price/image are read from the already-open campaignDetail object, never round-tripped through an inline onclick string — a bundle name containing an apostrophe (common in Uzbek text) would otherwise break the onclick attribute', () => {
@@ -113,12 +110,22 @@ test('bundle cart is a separate localStorage-backed state (bundleCart) from the 
   assert.match(submitBlock, /bundle_unavailable/);
 });
 
-test('banner form no longer offers a "Shablon asosida" (TEMPLATE) mode — every banner is now image-only (user feedback: the template picker was confusing/unnecessary), and a new draft always starts as mode:IMAGE even when editing an old TEMPLATE-mode banner', () => {
-  assert.doesNotMatch(app, /Shablon asosida/, 'the TEMPLATE tab label must be removed from the banner form');
-  assert.doesNotMatch(app, /function setBannerDraftMode/, 'the now-unused mode-switch function must be removed, not left dead');
-  const openStart = app.indexOf('function openBannerForm(id)');
-  const openBlock = app.slice(openStart, openStart + 700);
-  assert.match(openBlock, /mode: 'IMAGE'/);
+test('banner maker: two ways (own design on a ready background, or a ready picture with an exact size)', () => {
+  const maker = fs.readFileSync(path.join(__dirname, '..', 'ustore-banner.js'), 'utf8');
+  assert.doesNotMatch(app, /Shablon asosida|function setBannerDraftMode/);
+  assert.match(app, /function openBannerForm\(id\) \{ window\.UBanner\?\.open\(id\); \}/);
+  assert.match(maker, /data-v="made"[\s\S]*data-v="pic"/);
+  assert.match(maker, /1600 × 860/);
+  const fon = fs.readFileSync(path.join(__dirname, '..', 'ustore-banner-fon.js'), 'utf8');
+  const ids = [...fon.matchAll(/"id":"([a-z0-9]+)"/g)].map((m) => m[1]);
+  assert.equal(ids.length, 100);
+  for (const id of ids) for (const dir of ['', 's']) assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'fon', dir, `${id}.webp`)), id);
+});
+
+test('banner design is cleaned on the server and its pictures are kept or removed with the banner', () => {
+  assert.match(shopApi, /function cleanBannerDesign\(raw: any\)/);
+  assert.match(shopApi, /row\.design = cleanBannerDesign\(payload\.design\)/);
+  assert.match(shopApi, /\["banners", "image_wide_url"\]/);
 });
 
 test('home page has no separate campaigns strip, while the banner carousel still renders for customer and admin modes', () => {

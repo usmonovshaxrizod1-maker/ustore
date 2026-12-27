@@ -73,9 +73,10 @@ test('5 — products with color variants do not show general image edit; each co
 });
 
 test('6 — general visual content has file + HTTPS URL; logo, receipts/proofs and QR/payment logos remain file-only', () => {
-  for (const id of ['m-prod-image-url', 'miq-image-url', 'ef-image-url', 'banner-image-url', 'bundle-image-url']) {
+  for (const id of ['m-prod-image-url', 'miq-image-url', 'ef-image-url', 'bundle-image-url']) {
     assert.match(app, new RegExp(`id="${id}"[^>]*type="url"|type="url"[^>]*id="${id}"`), `${id} should be visible URL input`);
   }
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'ustore-banner.js'), 'utf8'), /type="url" id="banner-image-url"/);
   assert.doesNotMatch(app, /id="(?:m-cat-image-url|ec-image-url)"/);
   assert.match(app, /id="vc-\$\{ci\}-image-url"[^>]*type="url"|type="url"[^>]*id="vc-\$\{ci\}-image-url"/);
   assert.match(app, /function validateExternalImageUrl\(/);

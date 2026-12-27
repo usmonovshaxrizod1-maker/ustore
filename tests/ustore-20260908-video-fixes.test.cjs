@@ -126,16 +126,11 @@ test('VIDEO-7 local Marketing form changes preserve sheet scroll/focus and perso
   assert.match(pickerLoad, /rerenderSheetPreserveUiState\('fc-personal-discount-picker-root'/);
 });
 
-test('VIDEO-8 banner PRODUCT target is null-safe, preserves draft and opens product picker', () => {
+test('VIDEO-8 banner PRODUCT target is null-safe, keeps the draft and opens the product picker', () => {
   assert.match(app, /function productName\(p\)[\s\S]{0,160}if \(!p\) return ''/);
-  const target = block(app, 'function setBannerDraftTarget', 'function renderBannerFormSheet');
-  assert.match(target, /syncBannerDraftFromDom\(\)/);
-  assert.match(target, /rerenderSheetPreserveUiState/);
-  const form = block(app, 'function renderBannerFormSheet', 'async function saveBannerForm');
-  assert.match(form, /openMarketingCatalogPicker\('BANNER_PRODUCT'\)/);
-  const picker = block(app, 'function openMarketingCatalogPicker', 'function closeMarketingCatalogPicker');
-  assert.match(picker, /context\.startsWith\('BANNER_'\)/);
-  assert.match(picker, /syncBannerDraftFromDom\(\)/);
+  const maker = fs.readFileSync(path.join(__dirname, '..', 'ustore-banner.js'), 'utf8');
+  assert.match(maker, /if \(k === 'target'\) \{ d\.targetType = v; d\.touched = true; return body\(\); \}/);
+  assert.match(maker, /pick\(v, false, \(\[x\]\) => \{ d\.touched = true;/);
 });
 
 test('VIDEO-9 user home no longer mounts Recently viewed but Profile recent-view flow remains', () => {

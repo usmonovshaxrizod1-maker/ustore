@@ -107,6 +107,9 @@
   }
   // Natija: { file, ticket }. ticket bo'lmasa qurilmada kesilgan (hisobga olinmaydi).
   async function cutOne(file, plan) {
+    // Oq fonli rasm qurilmaning o'zida bir zumda kesiladi, oylik sonidan olinmaydi.
+    const quick = await window.UPlain?.file(file).catch(() => null);
+    if (quick) return { file: quick, ticket: null };
     const ticket = plan?.mode === 'cloud' ? plan.tickets.shift() : null;
     if (ticket) {
       try {

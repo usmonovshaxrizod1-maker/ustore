@@ -138,7 +138,7 @@ async function cleanupUnreferencedProductImages(db: any, shopId: string, imageUr
 async function managedImageUrlStillReferenced(db: any, shopId: string, rawUrl: string): Promise<boolean> {
   const scalarChecks: Array<[string, string]> = [
     ["products", "img"], ["products", "thumb_img"], ["categories", "img"],
-    ["banners", "image_url"], ["bundles", "cover_image_url"], ["shop_settings", "logo_url"], ["shop_settings", "logo_square_url"],
+    ["banners", "image_url"], ["banners", "image_wide_url"], ["bundles", "cover_image_url"], ["shop_settings", "logo_url"], ["shop_settings", "logo_square_url"],
   ];
   for (const [table, column] of scalarChecks) {
     const { data, error } = await db.from(table).select("shop_id").eq("shop_id", shopId).eq(column, rawUrl).limit(1);
@@ -148,6 +148,9 @@ async function managedImageUrlStillReferenced(db: any, shopId: string, rawUrl: s
   const { data: galleryRows, error: galleryError } = await db.from("products").select("id").eq("shop_id", shopId).contains("images", [rawUrl]).limit(1);
   if (galleryError) { console.error("[image-ref:products.images]", galleryError); return true; }
   if ((galleryRows || []).length) return true;
+  const { data: madeRows, error: madeError } = await db.from("banners").select("id").eq("shop_id", shopId).contains("design", { items: [{ img: rawUrl }] }).limit(1);
+  if (madeError) { console.error("[image-ref:banners.design]", madeError); return true; }
+  if ((madeRows || []).length) return true;
   for (const key of ["img", "colorImg"]) {
     const { data, error } = await db.from("products").select("id").eq("shop_id", shopId).contains("variants", [{ [key]: rawUrl }]).limit(1);
     if (error) { console.error(`[image-ref:products.variants.${key}]`, error); return true; }
@@ -3229,9 +3232,24 @@ function mapBannerForClient(b: any) {
     targetCategoryId: b.target_category_id || null, targetUrl: b.target_url || null,
     targetBundleId: b.target_bundle_id || null, targetPromotionId: b.target_promotion_id || null,
     startsAt: b.starts_at || null, endsAt: b.ends_at || null, isActive: !!b.is_active,
+    imageWideUrl: b.image_wide_url || null, design: b.design || null,
     sortOrder: b.sort_order || 0, createdAt: b.created_at, updatedAt: b.updated_at || b.created_at,
   };
 }
+// Banner yasash oynasidan kelgan bezak: faqat ma'lum maydonlar, tozalangan holda saqlanadi.
+function cleanBannerDesign(raw: any): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object" || !/^[a-z0-9]{2,24}$/.test(String(raw.bg || ""))) return null;
+  const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 3)
+    .filter((x: any) => /^[0-9a-f-]{36}$/i.test(String(x?.id || "")) && x?.img)
+    .map((x: any) => ({ id: String(x.id), img: normalizeProductImageUrl(x.img) }));
+  return {
+    v: 1, bg: String(raw.bg), side: raw.side === "r" ? "r" : "l",
+    ink: /^#[0-9a-f]{6}$/i.test(String(raw.ink || "")) ? String(raw.ink) : "#10203f", shade: raw.shade === true,
+    titleRu: nullableText(raw.titleRu, 80), subtitleRu: nullableText(raw.subtitleRu, 140), btnRu: nullableText(raw.btnRu, 30),
+    badge: ["price", "off"].includes(raw.badge) ? raw.badge : "", items,
+  };
+}
+const bannerPictures = (b: any): string[] => [b?.image_url, b?.image_wide_url, ...(Array.isArray(b?.design?.items) ? b.design.items.map((x: any) => x?.img) : [])].filter(Boolean);
 function mapBundleForClient(b: any) {
   return {
     id: b.id, name: b.name, description: b.description || null,
@@ -9439,6 +9457,8 @@ Deno.serve(async (req: Request) => {
             : (existing?.sort_order ?? 0),
           updated_at: new Date().toISOString(),
         };
+        if (payload.imageWideUrl !== undefined) row.image_wide_url = payload.imageWideUrl ? normalizeProductImageUrl(payload.imageWideUrl) : null;
+        if (payload.design !== undefined) row.design = cleanBannerDesign(payload.design);
         if (row.starts_at && row.ends_at && new Date(row.ends_at as string).getTime() < new Date(row.starts_at as string).getTime()) {
           return json({ error: "invalid_date_range" }, 400);
         }
@@ -9455,8 +9475,10 @@ Deno.serve(async (req: Request) => {
           if (uploadedBannerImage) await db.storage.from("images").remove([uploadedBannerImage.path]);
           return json({ error: "banner_not_found" }, 404);
         }
-        if (existing?.image_url && existing.image_url !== data.image_url) {
-          EdgeRuntime.waitUntil(cleanupManagedImageIfUnreferenced(db, shopId, existing.image_url, SUPABASE_URL, "old-banner-image"));
+        // Endi kerak bo'lmagan rasmlar (asosiy, keng va kesilgan tovarlar) xotiradan o'chadi.
+        const kept = new Set(bannerPictures(data));
+        for (const url of bannerPictures(existing)) if (!kept.has(url)) {
+          EdgeRuntime.waitUntil(cleanupManagedImageIfUnreferenced(db, shopId, url, SUPABASE_URL, "old-banner-image"));
         }
         auditLater(isCreate ? "BANNER_CREATED" : "BANNER_UPDATED", "banner", data.id, { mode, targetType });
         return json({ banner: mapBannerForClient(data) });
@@ -9466,11 +9488,11 @@ Deno.serve(async (req: Request) => {
         await requirePermission('marketing.manage');
         const id = String(payload.id || "");
         if (!id) return json({ error: "invalid_id" }, 400);
-        const { data: oldBanner, error: oldBannerErr } = await db.from("banners").select("image_url").eq("id", id).eq("shop_id", shopId).maybeSingle();
+        const { data: oldBanner, error: oldBannerErr } = await db.from("banners").select("*").eq("id", id).eq("shop_id", shopId).maybeSingle();
         if (oldBannerErr) throw oldBannerErr;
         const { error } = await db.from("banners").delete().eq("id", id).eq("shop_id", shopId);
         if (error) throw error;
-        if (oldBanner?.image_url) EdgeRuntime.waitUntil(cleanupManagedImageIfUnreferenced(db, shopId, oldBanner.image_url, SUPABASE_URL, "deleted-banner-image"));
+        for (const url of bannerPictures(oldBanner)) EdgeRuntime.waitUntil(cleanupManagedImageIfUnreferenced(db, shopId, url, SUPABASE_URL, "deleted-banner-image"));
         auditLater("BANNER_DELETED", "banner", id, {});
         return json({ deleted: true });
       }
