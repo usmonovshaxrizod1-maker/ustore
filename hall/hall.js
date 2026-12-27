@@ -298,7 +298,7 @@ export function createHall(host, opt) {
   /* ---------- Bosish: tovar yoki pol ---------- */
   const ray = new Raycaster(), v2 = new Vector2();
   function tap(px, py) {
-    const r = el.getBoundingClientRect(); v2.set((px - r.left) / r.width * 2 - 1, -(py - r.top) / r.height * 2 + 1); cam.updateMatrixWorld(); ray.setFromCamera(v2, cam);
+    v2.set(px / host.clientWidth * 2 - 1, -py / host.clientHeight * 2 + 1); cam.updateMatrixWorld(); ray.setFromCamera(v2, cam);
     const hit = ray.intersectObjects(atlases.map((a) => a.mesh).filter(Boolean), false).find((h) => solidAt(h)); const o3 = ray.ray, t = o3.direction.y < -0.02 ? -o3.origin.y / o3.direction.y : Infinity;
     if (hit && hit.distance < 9) { const p = hit.object.userData.owner[hit.faceIndex]; if (p) { const close = hit.distance < 4.6; picked = { p, q: centre(p) }; if (!close) walkTo(p); onPick?.(p.it.id, close); return; } }
     if (t < 16) { goal = { x: clamp(o3.origin.x + o3.direction.x * t, X0 + R, X1 - R), z: clamp(o3.origin.z + o3.direction.z * t, -L + R, Z1 - 0.6) }; wake(); }

@@ -99,10 +99,19 @@ window.UUI = (() => {
   function palette(style) {
     const ui = get(style?.ui), base = ui.palettes.find((p) => p.id === style?.palette) || ui.palettes[0];
     if (!isHex(style?.tint)) return base;
-    let p = style.tint.toLowerCase(); const dark = lum(base.bg) < 0.2, own = p, bg = ui.id === 'dadil' ? base.bg : ui.id === 'glass' && !dark ? mix('#ffffff', own, lum(own) < 0.12 ? 0.1 : 0.17) : mix(base.bg, own, dark ? 0.05 : 0.035);
+    const own = style.tint.toLowerCase(), ground = isHex(style.tintB) ? style.tintB.toLowerCase() : '', dark = lum(ground || base.bg) < 0.2, glass = ui.id === 'glass' && !dark; let p = own;
+    const bg = ground || (ui.id === 'dadil' ? base.bg : glass ? mix('#ffffff', own, lum(own) < 0.12 ? 0.1 : 0.17) : mix(base.bg, own, dark ? 0.05 : 0.035));
     if (ui.id !== 'dadil') for (let i = 0; i < 14 && ratio(p, bg) < 3.6; i++) p = mix(p, dark ? '#ffffff' : '#000000', 0.1);
-    const a = ui.id === 'dadil' ? base.a : ['minimal', 'jurnal'].includes(ui.id) ? p : ui.id === 'tungi' ? mix(p, '#ffffff', 0.45) : turn(own, ui.id === 'glass' ? 52 : 34);
-    return { ...base, id: 'own', p, on: onColor(p), a, bg, card: ui.id === 'glass' && !dark ? mix('#ffffff', own, 0.03) : base.card, line: mix(base.line, own, 0.08) };
+    const a = isHex(style.tintA) ? style.tintA.toLowerCase() : ui.id === 'dadil' ? base.a : ['minimal', 'jurnal'].includes(ui.id) ? p : ui.id === 'tungi' ? mix(p, '#ffffff', 0.45) : turn(own, ui.id === 'glass' ? 52 : 34);
+    const out = { ...base, id: 'own', p, on: onColor(p), a, bg, card: glass ? mix('#ffffff', own, 0.03) : base.card, line: mix(base.line, own, 0.08) };
+    // Fon o'zi tanlansa yozuv, karta va chiziqlar ham shu fonda o'qiladigan rangga o'tadi.
+    if (ground) {
+      out.card = dark ? mix(bg, '#ffffff', 0.09) : lum(base.card) > 0.8 ? base.card : '#ffffff'; if (ratio(out.card, bg) < 1.03 && ui.id === 'minimal') out.card = mix(bg, '#000000', 0.04);
+      if (dark && ratio(out.card, '#ffffff') < 4.7) out.card = mix(bg, '#000000', 0.16);
+      const worst = (c) => Math.min(ratio(c, bg), ratio(c, out.card)); out.text = worst(base.text) >= 7 ? base.text : worst('#0f1424') >= worst('#ffffff') ? '#0f1424' : '#ffffff';
+      out.mute = mix(out.text, bg, 0.36); for (let i = 0; i < 12 && worst(out.mute) < 4.6; i++) out.mute = mix(out.mute, out.text, 0.15); out.line = ui.id === 'dadil' || ui.id === 'jurnal' ? out.text : mix(bg, out.text, 0.14);
+    }
+    return out;
   }
   // Eski sahifalar (rasmiylashtirish, buyurtmalar, profil) ham shu rangda chiqadi.
   function colors(style) {

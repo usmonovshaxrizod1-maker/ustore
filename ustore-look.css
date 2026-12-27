@@ -23,6 +23,7 @@ iframe.lk-canvas{border:0;background:none!important}.lk-screen:not(.is-big) ifra
 .lk-color i{width:50px;height:50px;border-radius:50%;background:conic-gradient(from 45deg,var(--a) 0 180deg,var(--b) 0 270deg,var(--c) 0);box-shadow:inset 0 0 0 1px rgba(20,28,50,.14)}
 .lk-color i.is-own{background:conic-gradient(#ff5252,#ffc400,#2ecc71,#26a7ff,#8f5cff,#ff5fb0,#ff5252)}.lk-color.is-on i.is-own{background:var(--a)}
 .lk-color b{font-size:13.5px;font-weight:700;text-align:center}
+.lk-three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.lk-three label{position:relative;display:grid;gap:8px;padding:10px;border-radius:18px;background:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,#172033 12%,transparent);color:#172033;text-align:center;cursor:pointer}.lk-three i{height:38px;border-radius:11px;box-shadow:inset 0 0 0 1px rgba(20,28,50,.14)}.lk-three b{font-size:13.5px}.lk-three input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.lk-three button{grid-column:1/-1;min-height:46px;border:0;border-radius:15px;background:#fff;box-shadow:inset 0 0 0 1px color-mix(in srgb,#172033 12%,transparent);color:#172033;font-weight:700}
 .lk-color input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 #page-container .max-w-md:has(>.lk-page){max-width:1120px!important;padding:8px 14px 60px!important}
 .lk-page{padding:4px 0 60px}

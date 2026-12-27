@@ -97,9 +97,9 @@ window.UHall = (() => {
   function unbasket() { const b = root?.querySelector('.hl-cart'); if (b) b.hidden = true; root?.classList.remove('has-cart'); }
   function pay() {
     if (paying || preview || !totals().n) return; if (ordersPaused) return showActionToast(say('Do‘kon hozir buyurtma qabul qilmayapti', 'Магазин временно не принимает заказы'), 'error', 2600);
-    const short = lines().find((r) => r.qty > r.left); if (short) { basket(); return showActionToast(`${productName(short.p)}: ${short.left > 0 ? say(`faqat ${short.left} ta bor`, `осталось ${short.left}`) : say('tugagan', 'нет в наличии')}`, 'error', 2800); } unpick(); unbasket(); hidden = true; engine?.steer(0); root.classList.add('is-paying'); void openCheckoutForm(); let quiet = 0;
+    const short = lines().find((r) => r.qty > r.left); if (short) { basket(); return showActionToast(`${productName(short.p)}: ${short.left > 0 ? say(`faqat ${short.left} ta bor`, `осталось ${short.left}`) : say('tugagan', 'нет в наличии')}`, 'error', 2800); } unpick(); unbasket(); hidden = true; engine?.steer(0); root.classList.add('is-paying'); doc.documentElement.classList.remove('hl-side'); void openCheckoutForm(); let quiet = 0;
     // To'lov oynasi yopilsa zal o'sha joydan davom etadi, buyurtma berilsa buyurtma sahifasi ochiladi.
-    paying = setInterval(() => { if (!root) return stopPay(); if (activePopupModal || selectedOrderModal || doc.querySelector('#modal-container>*')) { quiet = 0; return; } if (++quiet < 4) return; stopPay(); if (!totals().n || currentTab !== 'home' || activePage) return close('go'); hidden = false; root.classList.remove('is-paying'); paintCart(); engine?.wake(); }, 200);
+    paying = setInterval(() => { if (!root) return stopPay(); if (activePopupModal || selectedOrderModal || doc.querySelector('#modal-container>*')) { quiet = 0; return; } if (++quiet < 4) return; stopPay(); if (!totals().n || currentTab !== 'home' || activePage) return close('go'); hidden = false; root.classList.remove('is-paying'); sideways(); paintCart(); engine?.wake(); }, 200);
   }
   function stopPay() { clearInterval(paying); paying = 0; }
 
@@ -113,14 +113,14 @@ window.UHall = (() => {
       <div class="hl-pad" aria-hidden="true"><i></i></div><p class="hl-tip" hidden></p><button type="button" class="hl-bag" data-hl="cart"></button><section class="hl-card" hidden></section><section class="hl-cart" role="dialog" aria-label="${say('Savat', 'Корзина')}" hidden></section>
       <div class="hl-load"><div><b>${esc(shopDisplayName())}</b><span><i></i></span><small>${say('Zal ochilmoqda', 'Зал открывается')}</small></div></div>`;
     const c = UUI.colors(B().style()); root.style.setProperty('--h-p', c.button); root.style.setProperty('--h-on', c.buttonText);
-    doc.body.append(root); doc.documentElement.classList.add('hl-open'); try { history.pushState({ ...history.state, hall: 1 }, ''); } catch (_) { /* ruxsat yo'q */ } tgBack()?.show?.(); tgBack()?.onClick?.(onBack); bind(); paintCart();
+    doc.body.append(root); doc.documentElement.classList.add('hl-open'); try { history.pushState({ ...history.state, hall: 1 }, ''); } catch (_) { /* ruxsat yo'q */ } tgBack()?.show?.(); tgBack()?.onClick?.(onBack); bind(); sideways(); if (side) hint(true); paintCart();
     try { await js(); if (!root) return; zones = plan(); let n = 0; root.querySelector('select').innerHTML = `<option value="" selected disabled hidden>${say('Bo‘limlar', 'Отделы')}</option>${zones.map((z) => { const seen = new Set(), own = z.bays.map((b) => [n++, b.title]).filter(([, t]) => !seen.has(t) && seen.add(t)); return `<optgroup label="${esc(z.name)}">${own.map(([i, t]) => `<option value="${i}">${esc(t)}</option>`).join('')}</optgroup>`; }).join('')}${preview ? '' : `<optgroup label="${say('Kassa', 'Касса')}"><option value="desk">${say('Kassaga borish', 'Идти на кассу')}</option></optgroup>`}`; enter(); } catch (_) { fail(); }
   }
   function enter() {
     engine?.destroy(); engine = null; unpick(); root.classList.add('is-loading'); const bar = root.querySelector('.hl-load i'), made = new Map(), of = (p) => { if (!made.has(p.id)) made.set(p.id, item(p)); return made.get(p.id); }; bar.style.transform = 'scaleX(.05)';
     engine = window.UHallEngine.createHall(root.querySelector('.hl-stage'), { zones: zones.map((z) => ({ name: z.name, bays: z.bays.map((b) => ({ ...b, shelves: b.shelves.map((q) => ({ label: q.label, items: q.items.map(of) })) })) })), shopName: shopDisplayName(), cashier: say('KASSA', 'КАССА'), look: look(), quality: Math.max(tierNow, UUI.lite ? 2 : 0), small: matchMedia('(pointer:coarse)').matches,
       onPick: pick, onProgress: (v) => { bar.style.transform = `scaleX(${Math.max(0.05, v)})`; }, onFail: fail,
-      onReady: () => { if (!root) return; root.classList.remove('is-loading'); paintCart(); tip(); }, onFull: paintCart,
+      onReady: () => { if (!root) return; root.classList.remove('is-loading'); paintCart(); ready(); }, onFull: paintCart,
       onMove: ({ cashier, tier, gap, walking }) => { tierNow = tier; root?.classList.toggle('at-desk', cashier && totals().n > 0);
         // Tovardan uzoqlashsa ma'lumoti o'zi yopiladi.
         if (picked && !walking) { leave = leave ? Math.min(leave, gap) : gap; if (gap > leave + 0.8) unpick(); } } });
@@ -130,31 +130,50 @@ window.UHall = (() => {
   const tgBack = () => (window.Telegram?.WebApp?.initData ? window.Telegram.WebApp.BackButton : null);
   const onBack = (e) => { if (!root || hidden) return; if (!root.classList.contains('has-info')) return close(true); unpick(); if (e?.type === 'popstate') try { history.pushState({ ...history.state, hall: 1 }, ''); } catch (_) { /* ruxsat yo'q */ } };
   function fail() { close(); showActionToast(say('Bu telefonda zal ochilmadi. Oddiy ko‘rinish ishlayveradi.', 'На этом устройстве зал не открылся. Обычный вид работает.'), 'error', 3500); }
-  function close(back) { if (!root) return; if (back !== true && back !== 'go' && history.state?.hall) history.back(); removeEventListener('popstate', onBack); tgBack()?.offClick?.(onBack); tgBack()?.hide?.(); unpick(); stopPay(); doc.removeEventListener('click', onPanel, true); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); keys.clear(); engine?.destroy(); engine = null; root?.remove(); root = null; hidden = false; picked = null; doc.documentElement.classList.remove('hl-open'); }
+  function close(back) { if (!root) return; if (back !== true && back !== 'go' && history.state?.hall) history.back(); removeEventListener('popstate', onBack); tgBack()?.offClick?.(onBack); tgBack()?.hide?.(); unpick(); stopPay(); hint(false); side = false; removeEventListener('resize', sideways); doc.documentElement.classList.remove('hl-side'); doc.removeEventListener('click', onPanel, true); removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); keys.clear(); engine?.destroy(); engine = null; root?.remove(); root = null; hidden = false; picked = null; doc.documentElement.classList.remove('hl-open'); }
 
   function onKey(e) {
     if (!root || hidden || /SELECT|INPUT|TEXTAREA/.test(doc.activeElement?.tagName || '') && e.key !== 'Escape') return; const k = e.key.toLowerCase(); if (k === 'escape' && e.type === 'keydown') return root.classList.contains('has-cart') ? unbasket() : picked ? unpick() : close();
     if (!/^(arrow|[wasdцфыв]$)/.test(k)) return; e.preventDefault(); if (e.type === 'keydown') keys.add(k); else keys.delete(k); const on = (...a) => a.some((x) => keys.has(x)); if (!engine) return;
     engine.input.y = (on('w', 'ц', 'arrowup') ? 1 : 0) - (on('s', 'ы', 'arrowdown') ? 1 : 0); engine.input.x = (on('d', 'в') ? 1 : 0) - (on('a', 'ф') ? 1 : 0); engine.input.turn = (on('arrowleft') ? 1 : 0) - (on('arrowright') ? 1 : 0); engine.wake();
   }
+  /* Telefon: zal yotiq ochiladi. Ekran o'zi burilmasa (aylantirish qulfi yoki iPhone) zalning o'zi 90° buriladi, burilsa oddiy yotiq holatda turadi. */
+  let side = false, turned = null;
+  function sideways() {
+    if (!root) return; if (!paying) { side = matchMedia('(pointer:coarse)').matches && innerHeight > innerWidth && innerWidth < 600; root.classList.toggle('is-side', side); }
+    doc.documentElement.classList.toggle('hl-side', side && !paying); if (!side) hint(false); if (!side) menu(false);
+  }
+  const at = (e) => (side ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY });
+  function hint(show) {
+    if (!show) { turned?.remove(); turned = null; return; }
+    turned = doc.createElement('div'); turned.id = 'hl-turn'; turned.since = performance.now(); turned.innerHTML = `<div><svg viewBox="0 0 120 120" aria-hidden="true"><rect x="40" y="18" width="40" height="78" rx="8"/><path d="M55 27h10"/></svg><b>${say('Telefonni yonboshlating', 'Поверните телефон')}</b><small>${say('Zal yotiq holatda ochiladi', 'Зал откроется горизонтально')}</small></div>`; doc.body.append(turned);
+  }
+  const ready = () => { const h = turned; if (h) setTimeout(() => { if (turned === h) hint(false); tip(); }, Math.max(0, 2000 - (performance.now() - h.since))); else tip(); };
+  // Burilgan zalda telefonning o'z ro'yxati tik chiqadi, shuning uchun bo'limlar zalning o'z ro'yxatida ko'rsatiladi.
+  function menu(show) {
+    root?.querySelector('.hl-menu')?.remove(); if (!show) return; const m = doc.createElement('div'); m.className = 'hl-menu';
+    m.innerHTML = [...root.querySelectorAll('.hl-where optgroup')].map((g) => `<b>${esc(g.label)}</b>${[...g.children].map((o) => `<button type="button" data-hl="to" data-v="${esc(o.value)}">${esc(o.textContent)}</button>`).join('')}`).join(''); unpick(); unbasket(); root.append(m);
+  }
+  function goTo(v) { menu(false); unpick(); if (v === 'desk') engine?.goDesk(); else engine?.goBay(Number(v)); }
   function bind() {
     const stage = root.querySelector('.hl-stage'), pad = root.querySelector('.hl-pad'), knob = pad.firstElementChild; let drag = null, stick = null, still = null;
-    stage.addEventListener('pointerdown', (e) => { if (drag) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now() }; try { stage.setPointerCapture(e.pointerId); } catch (_) { /* eski brauzer */ } });
-    stage.addEventListener('pointermove', (e) => { if (drag?.id !== e.pointerId) return; engine?.turn(e.clientX - drag.x, e.clientY - drag.y); drag.x = e.clientX; drag.y = e.clientY; });
+    stage.addEventListener('pointerdown', (e) => { if (drag) return; const p = at(e); menu(false); drag = { id: e.pointerId, x: p.x, y: p.y, sx: p.x, sy: p.y, t: performance.now() }; try { stage.setPointerCapture(e.pointerId); } catch (_) { /* eski brauzer */ } });
+    stage.addEventListener('pointermove', (e) => { if (drag?.id !== e.pointerId) return; const p = at(e); engine?.turn(p.x - drag.x, p.y - drag.y); drag.x = p.x; drag.y = p.y; });
     // Sichqoncha tepaga borsa yuqori polkaga, pastga borsa pastki polkaga qaraladi (bosish shart emas).
     stage.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || !engine) return; const y = e.clientY / innerHeight * 2 - 1, v = Math.max(0, Math.abs(y) - 0.22) / 0.78; engine.peek(y < 0 ? v * 0.36 : -v * 0.42);
       // Chapga yoki o'ngga borsa o'sha tomonga buriladi: chetga yaqinlashgan sari tezroq. Tovar bosilgach sichqoncha qayta surilguncha joyida turadi.
       if (drag) { still = null; return engine.steer(0); } if (still && Math.hypot(e.clientX - still.x, e.clientY - still.y) < 30) return; still = null; const x = e.clientX / innerWidth * 2 - 1, k = (Math.max(0, Math.abs(x) - 0.3) / 0.7) ** 1.5; engine.steer(Math.sign(x) * k); });
     stage.addEventListener('pointerenter', (e) => { still = { x: e.clientX, y: e.clientY }; }); // oyna yopilganda sichqoncha chetda tursa, zal o'zidan o'zi aylanmaydi
     stage.addEventListener('pointerleave', () => { engine?.peek(0); engine?.steer(0); });
-    const up = (e) => { if (drag?.id !== e.pointerId) return; if (e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 9 && performance.now() - drag.t < 450) { unpick(); unbasket(); still = { x: e.clientX, y: e.clientY }; engine?.steer(0); engine?.tap(e.clientX, e.clientY); } drag = null; };
+    const up = (e) => { if (drag?.id !== e.pointerId) return; const p = at(e); if (e.type === 'pointerup' && Math.hypot(p.x - drag.sx, p.y - drag.sy) < 9 && performance.now() - drag.t < 450) { unpick(); unbasket(); still = { x: e.clientX, y: e.clientY }; engine?.steer(0); engine?.tap(p.x, p.y); } drag = null; };
     stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up); stage.addEventListener('wheel', (e) => { e.preventDefault(); if (!engine) return; engine.input.y = e.deltaY < 0 ? 1 : -1; engine.wake(); clearTimeout(stage.t); stage.t = setTimeout(() => { if (engine) engine.input.y = 0; }, 170); }, { passive: false });
-    const move = (e) => { if (stick !== e.pointerId || !engine) return; const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } knob.style.transform = `translate(${x * R * 0.62}px,${y * R * 0.62}px)`; const soft = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.12) / 0.88; // yonga surish — burilish: bitta barmoq bilan ham yuriladi
+    const move = (e) => { if (stick !== e.pointerId || !engine) return; const r = pad.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / R, y = (e.clientY - r.top - R) / R; if (side) [x, y] = [y, -x]; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } knob.style.transform = `translate(${x * R * 0.62}px,${y * R * 0.62}px)`; const soft = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - 0.12) / 0.88; // yonga surish — burilish: bitta barmoq bilan ham yuriladi
       engine.input.y = -soft(y); engine.input.turn = -soft(x) * 0.95; engine.wake(); };
     pad.addEventListener('pointerdown', (e) => { stick = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch (_) { /* eski brauzer */ } root.querySelector('.hl-tip')?.remove(); move(e); }); pad.addEventListener('pointermove', move);
     const off = (e) => { if (stick !== e.pointerId) return; stick = null; knob.style.transform = ''; if (engine) { engine.input.x = engine.input.y = engine.input.turn = 0; } }; pad.addEventListener('pointerup', off); pad.addEventListener('pointercancel', off);
-    root.addEventListener('click', (e) => { const b = e.target.closest('[data-hl]'); if (!b) return; const a = b.dataset.hl; if (a === 'close') close(); else if (a === 'unpick') unpick(); else if (a === 'add') add(picked); else if (a === 'less') { const r = lines().find((x) => x.p.id === picked); if (r) { changeCartQty(r.key, -1); paintCart(); sheet(picked); } } else if (a === 'more' && !preview) { details(picked); } else if (a === 'cart') { if (root.classList.contains('at-desk')) pay(); else if (root.classList.contains('has-cart')) unbasket(); else basket(); } else if (a === 'cart-x') unbasket(); else if (a === 'pay') pay(); else if (a === 'qty') { if (b.dataset.pack) changeBundleCartQty(b.dataset.pack, Number(b.dataset.d)); else changeCartQty(b.dataset.key, Number(b.dataset.d)); paintCart(); if (totals().n) basket(); else unbasket(); } });
-    root.querySelector('select').addEventListener('change', (e) => { const v = e.target.value; e.target.value = ''; e.target.blur(); unpick(); if (v === 'desk') engine?.goDesk(); else engine?.goBay(Number(v)); });
+    root.addEventListener('click', (e) => { const b = e.target.closest('[data-hl]'); if (!b) return; const a = b.dataset.hl; if (a === 'close') close(); else if (a === 'unpick') unpick(); else if (a === 'to') goTo(b.dataset.v); else if (a === 'add') add(picked); else if (a === 'less') { const r = lines().find((x) => x.p.id === picked); if (r) { changeCartQty(r.key, -1); paintCart(); sheet(picked); } } else if (a === 'more' && !preview) { details(picked); } else if (a === 'cart') { if (root.classList.contains('at-desk')) pay(); else if (root.classList.contains('has-cart')) unbasket(); else basket(); } else if (a === 'cart-x') unbasket(); else if (a === 'pay') pay(); else if (a === 'qty') { if (b.dataset.pack) changeBundleCartQty(b.dataset.pack, Number(b.dataset.d)); else changeCartQty(b.dataset.key, Number(b.dataset.d)); paintCart(); if (totals().n) basket(); else unbasket(); } });
+    root.querySelector('select').addEventListener('change', (e) => { const v = e.target.value; e.target.value = ''; e.target.blur(); goTo(v); });
+    root.querySelector('.hl-where').addEventListener('pointerdown', (e) => { if (!side) return; e.preventDefault(); menu(!root.querySelector('.hl-menu')); }); root.querySelector('select').addEventListener('mousedown', (e) => { if (side) e.preventDefault(); }); addEventListener('resize', sideways);
     doc.addEventListener('click', onPanel, true); addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('popstate', onBack);
   }
   // Zal eshigi: bosh sahifada pastda qalqib turadigan kichik tugma. Pastga surilganda yig'iladi, × bosilsa shu tashrifda chiqmaydi.

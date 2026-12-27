@@ -20,13 +20,16 @@ window.ULook = (() => {
   }
   const tile = (key, id, name, note, style, colors) => `<button type="button" class="lk-tile${(key === 'ui' ? state.ui : state.home) === id ? ' is-on' : ''}" data-lk="${key}" data-v="${id}" aria-pressed="${(key === 'ui' ? state.ui : state.home) === id}"><span class="lk-slot" data-draw="${esc(JSON.stringify({ style, colors }))}"></span><b>${esc(name)}</b><small>${esc(note)}</small></button>`;
 
+  // O'z rangi tanlangach uchalasini ham alohida almashtirish mumkin; tegilmagani asosiy rangga o'zi moslashadi.
+  const threeHtml = () => { const c = UUI.palette(state); return `<div class="lk-three">${[['tint', state.tint, say('Asosiy', 'Основной')], ['tintA', c.a, say('Qo‘shimcha', 'Второй')], ['tintB', c.bg, say('Fon', 'Фон')]].map(([k, v, l]) => `<label><i style="background:${v}"></i><b>${l}</b><input type="color" data-lk-tint="${k}" value="${v}" aria-label="${l}"></label>`).join('')}${state.tintA || state.tintB ? `<button type="button" data-lk="auto">${say('Qolganini o‘zi moslasin', 'Подобрать остальное')}</button>` : ''}</div>`; };
+
   function options() {
     const ui = UUI.get(state.ui), L = (x, k) => (uiLang === 'ru' ? x[`${k}Ru`] || x.ru : x[`${k}Uz`] || x.uz);
     if (step === 'ui') return `<div class="lk-grid">${UUI.list.map((u) => tile('ui', u.id, say(u.uz, u.ru), L(u, 'note'), u.id === state.ui ? state : { ui: u.id, home: u.homes[0], palette: 'p1' }, u.id === state.ui ? own() : null)).join('')}</div>`;
     if (step === 'home') return `${state.home === 'yordamchi' ? helperHtml() : ''}<div class="lk-grid">${ui.homes.map((id) => { const h = UUI.homes.find((x) => x.id === id); return tile('home', id, say(h.uz, h.ru), L(h, 'note'), { ...state, home: id }, own()); }).join('')}</div>`;
     const mine = own();
     return `<div class="lk-colors">${mine ? `<button type="button" class="lk-color is-on" data-lk="same"><i style="--a:${mine.p};--b:${mine.a};--c:${mine.bg}"></i><b>${say('Hozirgi rang', 'Текущий цвет')}</b></button>` : ''}${ui.palettes.map((p) => `<button type="button" class="lk-color${!state.tint && state.palette === p.id ? ' is-on' : ''}" data-lk="palette" data-v="${p.id}" aria-pressed="${!state.tint && state.palette === p.id}"><i style="--a:${p.p};--b:${p.a};--c:${p.bg}"></i><b>${esc(say(p.uz, p.ru))}</b></button>`).join('')}
-      <label class="lk-color${state.tint ? ' is-on' : ''}"><i class="is-own" style="--a:${state.tint || '#888888'};--b:${state.tint || '#888888'};--c:#fff"></i><b>${say('O‘z rangim', 'Свой цвет')}</b><input type="color" data-lk-tint value="${state.tint || UUI.palette(state).p}" aria-label="${say('O‘z rangim', 'Свой цвет')}"></label></div>`;
+      <label class="lk-color${state.tint ? ' is-on' : ''}"><i class="is-own" style="--a:${state.tint || '#888888'};--b:${state.tint || '#888888'};--c:#fff"></i><b>${say('O‘z rangim', 'Свой цвет')}</b><input type="color" data-lk-tint value="${state.tint || UUI.palette(state).p}" aria-label="${say('O‘z rangim', 'Свой цвет')}"></label></div>${state.tint ? threeHtml() : ''}`;
   }
 
   /* Yordamchi bosh sahifasining sozlamasi: matnlar, kataloglar va tayyor so'rovlar. Bo'sh qoldirilgani standart turadi. */
@@ -74,14 +77,15 @@ window.ULook = (() => {
 
   function set(change) {
     state = complete({ ...state, ...change });
-    if (change.ui) { state.palette = 'p1'; state.tint = ''; state.home = UUI.get(state.ui).homes[0]; }
+    if (change.ui) { state.palette = 'p1'; state.tint = state.tintA = state.tintB = ''; state.home = UUI.get(state.ui).homes[0]; }
     refresh(); onPick?.(state);
   }
   doc.addEventListener('click', (e) => {
     const b = e.target.closest?.('[data-lk]'); if (!b || !host?.contains(b)) return;
     const k = b.dataset.lk, v = b.dataset.v;
     if (k === 'step') { step = v; return draw(); }
-    if (k === 'palette') return set({ palette: v, tint: '' });
+    if (k === 'palette') return set({ palette: v, tint: '', tintA: '', tintB: '' });
+    if (k === 'auto') return set({ tintA: '', tintB: '' });
     if (k === 'help') { helpOpen = !helpOpen; return redrawHelp(); }
     if (k === 'help-n') return help({ n: Number(v) }, true);
     if (k === 'help-add') { help({ tips: [...(state.helper?.tips || []), { t: '', r: '', c: '', max: 0 }] }, true); return [...host.querySelectorAll('[data-hp-tip="t"]')].pop()?.focus(); }
@@ -95,7 +99,7 @@ window.ULook = (() => {
     if (t === 'max') { const n = el.value.replace(/\D/g, '').slice(0, 9); el.value = n.replace(/\B(?=(\d{3})+$)/g, ' '); }
     clearTimeout(typing); typing = setTimeout(() => { if (k) help({ [k]: el.value.trim() }); else help({ tips: state.helper.tips.map((x, i) => (i === Number(el.dataset.i) ? { ...x, [t]: t === 'max' ? Number(el.value.replace(/\D/g, '')) || 0 : el.value.trim() } : x)) }); }, 250);
   });
-  doc.addEventListener('change', (e) => { if (e.target.matches?.('[data-lk-tint]') && host?.contains(e.target)) set({ palette: state.palette || 'p1', tint: e.target.value.toLowerCase() }); });
+  doc.addEventListener('change', (e) => { if (e.target.matches?.('[data-lk-tint]') && host?.contains(e.target)) set({ palette: state.palette || 'p1', [e.target.dataset.lkTint || 'tint']: e.target.value.toLowerCase() }); });
 
   function picker(el, { style, onChange, start = 'ui' }) { host = el; state = complete(style || {}); onPick = onChange; step = start; draw(); }
   const setStep = (v) => { step = v; draw(); };

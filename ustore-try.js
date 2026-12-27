@@ -6,18 +6,21 @@ window.UTry = (() => {
   const doc = document, say = (uz, ru) => (uiLang === 'ru' ? ru : uz), esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const KEY = 'ustore_look', SITE = 'https://ustr.uz/';
   const TINTS = ['#e11d48', '#ea580c', '#d97706', '#65a30d', '#16a34a', '#0d9488', '#0284c7', '#2563eb', '#4f46e5', '#7c3aed', '#c026d3', '#db2777', '#9f1239', '#7c2d12', '#166534', '#1e293b'];
+  const GROUNDS = ['#ffffff', '#f4f6f9', '#f7f2e8', '#fdeef1', '#e9f1ff', '#e6f6ee', '#f1ebfe', '#fff3dc', '#0c0c0f', '#171a22', '#0f1a36', '#0d2723', '#2b1118', '#23153b', '#2b1c10', '#2b3340'];
+  const SLOTS = { p: 'tint', a: 'tintA', b: 'tintB' };
   const SVG = { x: 'M6 6l12 12M18 6L6 18', go: 'M5 12h14M13 6l6 6-6 6', dice: 'M4 4h16v16H4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01', check: 'M5 12.5l4.5 4.5L19 7.5' };
   const ico = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${SVG[n]}"/></svg>`;
-  let box = null, open = false, tab = 'look', own = false, real = null;
+  let box = null, open = false, tab = 'look', own = false, slot = 'p', real = null;
 
   /* Saqlash: "glass.sahna.p2.ff8800" */
-  const pack = (s) => [s.ui, s.home || '', s.palette || 'p1', (s.tint || '').replace('#', '')].join('.');
-  function unpack(v) { const [ui, home, palette, tint] = String(v || '').split('.'), u = window.UUI?.list.find((x) => x.id === ui); if (!u) return null; return { ui, home: u.homes.includes(home) ? home : u.homes[0], palette: u.palettes.some((p) => p.id === palette) ? palette : 'p1', tint: /^[0-9a-f]{6}$/i.test(tint || '') ? `#${tint.toLowerCase()}` : '' }; }
+  const pack = (s) => [s.ui, s.home || '', s.palette || 'p1', (s.tint || ''), (s.tint && s.tintA) || '', (s.tint && s.tintB) || ''].join('.').replace(/#/g, '');
+  function unpack(v) { const [ui, home, palette, ...own3] = String(v || '').split('.'), hex6 = (c) => (/^[0-9a-f]{6}$/i.test(c || '') ? `#${c.toLowerCase()}` : ''), u = window.UUI?.list.find((x) => x.id === ui); if (!u) return null; return { ui, home: u.homes.includes(home) ? home : u.homes[0], palette: u.palettes.some((p) => p.id === palette) ? palette : 'p1', tint: hex6(own3[0]), tintA: hex6(own3[1]), tintB: hex6(own3[2]) }; }
   const stored = () => unpack((doc.cookie.match(new RegExp(`(?:^|; )${KEY}=([^;]*)`)) || [])[1]);
   function keep(s) { if (window.frameElement) return; const wide = /(^|\.)ustr\.uz$/.test(location.hostname) ? '; domain=.ustr.uz; secure' : ''; doc.cookie = `${KEY}=${pack(s)}; path=/; max-age=2592000; samesite=lax${wide}`; }
 
   const now = () => UBuyer.style();
   function set(change, { quiet = false } = {}) {
+    if (change.tint === '') change = { ...change, tintA: '', tintB: '' };
     shopStyle = { ...shopStyle, palette: shopStyle.palette || 'p1', ...change }; const ui = UUI.get(shopStyle.ui); if (!ui.homes.includes(shopStyle.home)) shopStyle.home = ui.homes[0];
     const c = UUI.colors(shopStyle); designSettings = { themeId: 'custom', colors: c }; applyDesignColors(c, 'custom'); keep(shopStyle);
     if (!quiet || change.home || change.ui) { render(); if (change.home || change.ui) scrollTo({ top: 0, behavior: 'instant' }); } else UUI.apply(now());
@@ -30,10 +33,19 @@ window.UTry = (() => {
 
   function colorHtml(s, ui) {
     return `<div class="ut-colors">${ui.palettes.map((p) => `<button type="button" data-ut="palette" data-v="${p.id}" aria-pressed="${!own && !s.tint && (s.palette || 'p1') === p.id}" style="--p:${p.p};--a:${p.a};--bg:${p.bg}"><i>${ico('check')}</i><span>${esc(L(p))}</span></button>`).join('')}<button type="button" class="is-own" data-ut="own" aria-pressed="${own || !!s.tint}" aria-expanded="${own}"><i class="${s.tint ? 'has' : ''}">${ico('check')}</i><span>${say('O‘zim', 'Свой')}</span></button></div>
-      ${own ? `<div class="ut-own"><div class="ut-tints" role="group" aria-label="${say('Rangni tanlang', 'Выберите цвет')}">${TINTS.map((c) => `<button type="button" data-ut="tint" data-v="${c}" aria-label="${c}" style="--c:${c}">${ico('check')}</button>`).join('')}</div><label class="ut-any"><input type="color" data-any value="${s.tint || UUI.palette(s).p}"><i></i>${say('Boshqa rang', 'Другой цвет')}</label><div class="ut-three"><span><i class="c-p"></i>${say('Asosiy', 'Основной')}</span><span><i class="c-a"></i>${say('Qo‘shimcha', 'Второй')}</span><span><i class="c-b"></i>${say('Fon', 'Фон')}</span></div></div>` : ''}`;
+      ${own ? ownHtml(s) : ''}`;
   }
+  // Uchta rang: qaysi biri bosilsa, pastdagi ranglar o'shani o'zgartiradi. Tegilmagani asosiy rangga o'zi moslashadi.
+  function ownHtml(s) {
+    const c = UUI.palette(s), key = SLOTS[slot], auto = slot !== 'p' && !s[key];
+    return `<div class="ut-own"><div class="ut-three" role="tablist">${[['p', say('Asosiy', 'Основной')], ['a', say('Qo‘shimcha', 'Второй')], ['b', say('Fon', 'Фон')]].map(([k, l]) => `<button type="button" role="tab" data-ut="slot" data-v="${k}" aria-selected="${slot === k}"><i class="c-${k}"></i>${l}</button>`).join('')}</div>
+      <div class="ut-tints" role="group" aria-label="${say('Rangni tanlang', 'Выберите цвет')}">${(slot === 'b' ? GROUNDS : TINTS).map((v) => `<button type="button" data-ut="tint" data-v="${v}" aria-label="${v}" class="${UUI.ratio(v, '#ffffff') < 2 ? 'is-pale' : ''}" style="--c:${v}">${ico('check')}</button>`).join('')}</div>
+      <div class="ut-more"><label class="ut-any"><input type="color" data-any value="${{ p: s.tint || c.p, a: c.a, b: c.bg }[slot]}"><i></i>${say('Boshqa rang', 'Другой цвет')}</label>${slot === 'p' ? '' : `<button type="button" data-ut="auto" aria-pressed="${auto}">${say('O‘zi moslasin', 'Подобрать')}</button>`}</div></div>`;
+  }
+  // Qo'shimcha yoki fon birinchi tanlanganda hozirgi asosiy rang o'z joyida qoladi.
+  const tinted = (v) => set({ ...(shopStyle.tint ? {} : { tint: UUI.palette(now()).p }), [SLOTS[slot]]: v }, { quiet: true });
   // Rang surilayotganda oyna qayta chizilmaydi, faqat ranglari yangilanadi.
-  function paintColor() { if (!box) return; const c = UUI.palette(now()); box.style.setProperty('--ut', c.p); box.style.setProperty('--ut-a', c.a); box.style.setProperty('--ut-b', c.bg); box.querySelector('.is-own i')?.classList.toggle('has', !!shopStyle.tint); box.querySelectorAll('[data-ut=tint]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === shopStyle.tint))); }
+  function paintColor() { if (!box) return; const c = UUI.palette(now()); box.style.setProperty('--ut', c.p); box.style.setProperty('--ut-a', c.a); box.style.setProperty('--ut-b', c.bg); box.querySelector('.is-own i')?.classList.toggle('has', !!shopStyle.tint); box.querySelectorAll('[data-ut=tint]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === shopStyle[SLOTS[slot]]))); box.querySelector('[data-ut=auto]')?.setAttribute('aria-pressed', String(!shopStyle[SLOTS[slot]])); }
   const names = (kind, list, on) => `<div class="ut-list" data-k="${kind}">${list.map((x) => `<button type="button" data-ut="${kind}" data-v="${x.id}" aria-pressed="${x.id === on}">${esc(L(x))}</button>`).join('')}</div>`;
 
   function draw(fresh = false) {
@@ -60,8 +72,10 @@ window.UTry = (() => {
       if (k === 'open' || k === 'close') { open = k === 'open'; draw(open); if (open) show(); box.querySelector(open ? '[data-ut=close]' : '.ut-go')?.focus({ preventScroll: true }); }
       else if (k === 'tab') { tab = v; draw(); show(); if (v === 'name') box.querySelector('[data-name]').focus(); }
       else if (k === 'lucky') { lucky(); show(); }
-      else if (k === 'own') { own = !own; draw(); box.querySelector('.ut-own')?.scrollIntoView({ block: 'nearest' }); }
-      else if (k === 'tint') set({ tint: v }, { quiet: true });
+      else if (k === 'own') { own = !own; slot = 'p'; draw(); box.querySelector('.ut-own')?.scrollIntoView({ block: 'nearest' }); }
+      else if (k === 'tint') tinted(v);
+      else if (k === 'auto') tinted('');
+      else if (k === 'slot') { slot = v; draw(); }
       else if (k === 'palette') { own = false; set({ palette: v, tint: '' }); }
       // Bosh sahifa alohida tanlanadi: ko'rinish almashsa ham o'sha sahifa qoladi.
       else if (k === 'ui') set({ ui: v, palette: 'p1' });
@@ -70,7 +84,7 @@ window.UTry = (() => {
     let wait = 0, t = 0;
     box.addEventListener('input', (e) => {
       const el = e.target;
-      if (el.matches('[data-any]')) { if (!wait) wait = requestAnimationFrame(() => { wait = 0; set({ tint: el.value.toLowerCase() }, { quiet: true }); }); }
+      if (el.matches('[data-any]')) { if (!wait) wait = requestAnimationFrame(() => { wait = 0; tinted(el.value.toLowerCase()); }); }
       else if (el.matches('[data-name]')) { clearTimeout(t); t = setTimeout(() => rename(el.value), 140); }
     });
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { open = false; draw(); } if (e.key === 'Enter' && e.target.matches('[data-name]')) e.target.blur(); e.stopPropagation(); });

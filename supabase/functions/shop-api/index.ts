@@ -856,8 +856,9 @@ function readShopStyle(raw: any): Record<string, any> {
     const value = raw?.[key];
     out[key] = (values as readonly string[]).includes(value) ? value : (values as readonly string[])[0];
   }
-  // Egasining o'z rangi: faqat #rrggbb.
+  // Egasining o'z ranglari (asosiy, qo'shimcha, fon): faqat #rrggbb. Asosiysiz qolgan ikkitasi ishlamaydi.
   out.tint = /^#[0-9a-f]{6}$/i.test(String(raw?.tint || "")) ? String(raw.tint).toLowerCase() : "";
+  for (const key of ["tintA", "tintB"]) if (out.tint && /^#[0-9a-f]{6}$/i.test(String(raw?.[key] || ""))) out[key] = String(raw[key]).toLowerCase();
   out.helper = readHelper(raw?.helper);
   return out;
 }
