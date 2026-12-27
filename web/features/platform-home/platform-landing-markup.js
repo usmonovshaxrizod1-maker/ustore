@@ -9,8 +9,8 @@ const FEATURES = [
   ['Web sayt', 'nom.ustr.uz yoki o‘z domeningiz', 'laptop'],
   ['Telegram Mini App', 'Bot ichida ochiladi', 'mobile_phone'],
   ['Buyurtmalar', 'Darhol xabar va holat', 'shopping_bags'],
-  ['To‘lov', 'Naqd, karta, Click, Payme, Uzum', 'credit_card'],
-  ['Yetkazib berish', 'Bepul, aniq narx, taksi, pochta', 'delivery_truck'],
+  ['To‘lov', 'O‘zingiz qabul qilasiz: naqd, karta, Click, Payme, Uzum', 'credit_card'],
+  ['Yetkazib berish', 'O‘zingiz yetkazasiz: kuryer, taksi, pochta', 'delivery_truck'],
   ['Aksiyalar', 'Promo-kod, banner, sovg‘a', 'wrapped_gift'],
 ];
 
@@ -63,7 +63,7 @@ export const LANDING_MAIN_TOP = '<header class="lv-hero"><div class="lv-wrap lv-
   + '</div></header>'
   + '<div class="lv-strip" aria-label="Har qanday savdo uchun"><div class="lv-track" data-pl="track"></div></div>'
   + '<section class="lv-sec" id="platform-benefits"><div class="lv-wrap">'
-  + '<div class="lv-head lv-rv"><h2>Hammasi tayyor</h2><p>Siz faqat mahsulot qo‘shasiz.</p></div>'
+  + '<div class="lv-head lv-rv"><h2>Do‘kon tayyor</h2><p>Tovar, to‘lov va yetkazib berish sizdan.</p></div>'
   + `<div class="lv-cards">${featureCards}</div>`
   + '</div></section>'
   + '<section class="lv-sec" id="platform-steps"><div class="lv-wrap">'
@@ -78,7 +78,8 @@ export const LANDING_MAIN_BOTTOM = '<section class="lv-sec" id="platform-faq"><d
   + '<div class="lv-head lv-rv"><h2>Savol-javob</h2></div>'
   + '<div class="lv-faq">'
   + '<details class="lv-rv"><summary>Qanday to‘lash mumkin?<i></i></summary><p>Kartaga o‘tkazing, chek yuklang.</p></details>'
-  + '<details class="lv-rv"><summary>Mijozlarim qanday to‘laydi?<i></i></summary><p>Naqd, karta, QR, Click, Payme, Uzum.</p></details>'
+  + '<details class="lv-rv"><summary>Mijozlarim qanday to‘laydi?<i></i></summary><p>Naqd, karta, QR, Click, Payme, Uzum. Pul UStorE’ga emas, to‘g‘ridan-to‘g‘ri sizga tushadi. Click, Payme va Uzum uchun ular bilan o‘zingiz shartnoma tuzasiz.</p></details>'
+  + '<details class="lv-rv"><summary>Buyurtmani kim yetkazadi?<i></i></summary><p>O‘zingiz: kuryer, taksi yoki pochta orqali. Usul va narxni siz belgilaysiz, UStorE yangi buyurtma haqida sizga xabar beradi.</p></details>'
   + '<details class="lv-rv"><summary>Dasturlashni bilishim kerakmi?<i></i></summary><p>Yo‘q.</p></details>'
   + '<details class="lv-rv"><summary>O‘z domenimni ulay olamanmi?<i></i></summary><p>Ha. Bo‘lmasa nom.ustr.uz beriladi.</p></details>'
   + '</div></div></section>'

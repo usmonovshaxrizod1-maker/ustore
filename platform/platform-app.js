@@ -1464,8 +1464,8 @@
     ['bag', '24/7 ishlaydigan onlayn do\'kon', 'Mijozlaringiz Telegram\'dan chiqmasdan mahsulotlarni ko\'radi va buyurtma beradi.'],
     ['box', 'Ombor nazorati', 'Qoldiq, kam qolgan va tugagan mahsulotlarni bir joydan kuzating.'],
     ['bell', 'Buyurtmalar bir joyda', 'Yangi buyurtmadan yetkazib berishgacha bo\'lgan jarayonni bitta paneldan boshqaring.'],
-    ['card', 'Qulay to\'lovlar', 'Naqd, karta, QR va mavjud to\'lov usullarini sozlang.'],
-    ['truck', 'Moslashuvchan yetkazib berish', 'Taksi, uyga yetkazish, pochta va olib ketish usullaridan foydalaning.'],
+    ['card', 'Qulay to\'lovlar', 'Naqd, karta, QR, Click, Payme, Uzum. Pul to\'g\'ridan-to\'g\'ri sizga tushadi.'],
+    ['truck', 'Moslashuvchan yetkazib berish', 'Taksi, kuryer, pochta yoki olib ketish. Yetkazishni o\'zingiz qilasiz.'],
     ['globe', 'Ikki tilda ishlash', 'Mijozlaringiz UStorE\'dan O\'zbekcha yoki Ruscha foydalanishi mumkin.'],
     ['phone', 'Telefon orqali boshqaruv', 'Do\'koningizni kompyutersiz ham, telefon orqali boshqarishingiz mumkin.'],
     ['layers', 'Alohida sayt shart emas', 'Savdoni boshlash uchun alohida sayt tayyorlashga hojat yo\'q — UStorE Telegram ichida ishlaydi.'],
@@ -1489,6 +1489,8 @@
     ['Mahsulot limiti tugasa-chi?', "Yuqoriroq tarifga o'tasiz."],
     ["Obuna qancha muddatga?", "30 kun. Birinchisiga +7 kun."],
     ["Qanday to'lanadi?", "Kartaga o'tkazib, chek yuborasiz."],
+    ["Mijoz to'lovini kim qabul qiladi?", "O'zingiz. Pul to'g'ridan-to'g'ri sizning kartangiz yoki Click, Payme, Uzum hisobingizga tushadi."],
+    ["Buyurtmani kim yetkazadi?", "O'zingiz: kuryer, taksi yoki pochta orqali. Usul va narxni siz belgilaysiz."],
     ["Obuna tugasa ma'lumotlar o'chadimi?", `Yo'q. Obuna tugaganda do'kon avval muzlatiladi va ${SHOP_FREEZE_DAYS} kun davomida ma'lumotlar saqlanadi.`],
   ];
 
