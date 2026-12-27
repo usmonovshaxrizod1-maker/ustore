@@ -524,11 +524,12 @@ body.u-on #page-container .fc-page-header{top:0}
 /* 3D zal eshigi: qalqib turadi, pastga surilganda yig'iladi */
 .hl-float{position:fixed;z-index:44;right:14px;bottom:calc(var(--nav,72px) + 16px + env(safe-area-inset-bottom))}
 .hl-float-go{display:flex;align-items:center;gap:9px;height:56px;padding:5px 17px 5px 5px!important;border:0;border-radius:99px;background:var(--u-text,#0f1b3d)!important;color:var(--u-bg,#fff)!important;box-shadow:0 14px 28px -12px rgba(10,14,30,.7);animation:h-float 4.2s ease-in-out infinite}
-.hl-float-go b{overflow:hidden;max-width:80px;font:800 15px/1 var(--ff,inherit);white-space:nowrap;transition:max-width .25s,opacity .2s}
-.hl-float.is-min .hl-float-go{gap:0;padding-right:5px!important}.hl-float.is-min .hl-float-go b{max-width:0;opacity:0}
+.hl-float-go b{display:flex;font:800 15px/1 var(--ff,inherit);white-space:nowrap}.hl-float-go b span{overflow:hidden;max-width:60px;transition:max-width .25s,opacity .2s}
+.hl-float.is-min .hl-float-go b span{max-width:0;opacity:0}
 .hl-float-x{position:absolute!important;top:-13px;right:-9px;display:grid!important;place-items:center;width:32px;height:32px;padding:0!important;border:0;background:none!important;color:var(--u-text,#0f1b3d)}.hl-float-x{font-size:0!important}.hl-float-x::before{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--u-card,#fff);box-shadow:0 2px 7px rgba(10,14,30,.35);font:700 14px/1 system-ui;content:"×"}
 .hl-gate-pic{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:3px;width:46px;height:46px;flex:none;overflow:hidden;border-radius:50%;background:var(--u-p,var(--ustore-primary,#1f5ce6));perspective:80px}
 .hl-gate-pic i{background:repeating-linear-gradient(0deg,rgba(255,255,255,.92) 0 3px,rgba(255,255,255,.28) 3px 13px)}.hl-gate-pic i:first-child{transform:rotateY(52deg);transform-origin:left}.hl-gate-pic i:nth-child(2){margin:12px 0;opacity:.75}.hl-gate-pic i:last-child{transform:rotateY(-52deg);transform-origin:right}
+.hl-float.is-small .hl-float-go{justify-content:center;width:52px;height:52px;padding:0!important;animation:none}.hl-float.is-small .hl-float-go b{font-size:17px;letter-spacing:-.02em}.hl-float.is-small :is(.hl-gate-pic,b span){display:none}.hl-float.is-small .hl-float-x{display:none!important}
 body.u-lock .hl-float{display:none}
 
 /* Aksiya va to'plam sahifasi */

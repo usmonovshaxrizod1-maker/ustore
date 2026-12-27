@@ -176,16 +176,16 @@ window.UHall = (() => {
     root.querySelector('.hl-where').addEventListener('pointerdown', (e) => { if (!side) return; e.preventDefault(); menu(!root.querySelector('.hl-menu')); }); root.querySelector('select').addEventListener('mousedown', (e) => { if (side) e.preventDefault(); }); addEventListener('resize', sideways);
     doc.addEventListener('click', onPanel, true); addEventListener('keydown', onKey); addEventListener('keyup', onKey); addEventListener('popstate', onBack);
   }
-  // Zal eshigi: bosh sahifada pastda qalqib turadigan kichik tugma. Pastga surilganda yig'iladi, × bosilsa shu tashrifda chiqmaydi.
+  // Zal eshigi: bosh sahifada pastda qalqib turadigan kichik tugma. Pastga surilganda yig'iladi, × bosilsa yo'qolmaydi, kichik dumaloq belgi bo'lib qoladi.
   let gate = null, lastY = 0;
-  const shut = () => { try { return sessionStorage.getItem('ustore:hall-off') === '1'; } catch (_) { return false; } };
+  const small = () => { try { return sessionStorage.getItem('ustore:hall-small') === '1'; } catch (_) { return false; } };
   const onScroll = () => { const y = scrollY; if (gate && Math.abs(y - lastY) > 12) { gate.classList.toggle('is-min', y > lastY && y > 120); lastY = y; } };
   function float(show) {
-    if (!show || !available() || shut()) { if (gate) { gate.remove(); gate = null; removeEventListener('scroll', onScroll); } return; }
+    if (!show || !available()) { if (gate) { gate.remove(); gate = null; removeEventListener('scroll', onScroll); } return; }
     if (gate?.isConnected && gate.lang === uiLang) return; gate?.remove(); removeEventListener('scroll', onScroll);
-    gate = doc.createElement('div'); gate.className = 'hl-float'; gate.lang = uiLang; lastY = scrollY;
-    gate.innerHTML = `<button type="button" class="hl-float-go" data-hall-open aria-label="${say('3D zalga kirish', 'Войти в 3D зал')}"><span class="hl-gate-pic" aria-hidden="true"><i></i><i></i><i></i></span><b>${say('3D zal', '3D зал')}</b></button><button type="button" class="hl-float-x" aria-label="${say('Yopish', 'Закрыть')}">×</button>`;
-    gate.querySelector('.hl-float-x').addEventListener('click', () => { try { sessionStorage.setItem('ustore:hall-off', '1'); } catch (_) { /* yopiq rejim */ } float(false); });
+    gate = doc.createElement('div'); gate.className = `hl-float${small() ? ' is-small' : ''}`; gate.lang = uiLang; lastY = scrollY;
+    gate.innerHTML = `<button type="button" class="hl-float-go" data-hall-open aria-label="${say('3D zalga kirish', 'Войти в 3D зал')}"><span class="hl-gate-pic" aria-hidden="true"><i></i><i></i><i></i></span><b>3D<span>&nbsp;${say('zal', 'зал')}</span></b></button><button type="button" class="hl-float-x" aria-label="${say('Kichraytirish', 'Свернуть')}">×</button>`;
+    gate.querySelector('.hl-float-x').addEventListener('click', () => { try { sessionStorage.setItem('ustore:hall-small', '1'); } catch (_) { /* yopiq rejim */ } gate?.classList.add('is-small'); });
     doc.body.append(gate); addEventListener('scroll', onScroll, { passive: true });
   }
   doc.addEventListener('click', (e) => { if (e.target.closest?.('[data-hall-open]')) open(); });

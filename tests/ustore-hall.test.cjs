@@ -66,3 +66,7 @@ test('product details open over the hall and never leave it', () => {
 test('minus lowers the last chosen variant instead of opening the size window', () => {
   const b = read('ustore-buyer.js'); assert.match(b, /delta < 0 \? Object\.entries\(cart\)/); assert.match(b, /return last \? setQty\(/);
 });
+
+test('the 3D entrance never disappears: closing it only makes it small', () => {
+  const h = read('ustore-hall.js'); assert.doesNotMatch(h, /hall-off/); assert.match(h, /if \(!show \|\| !available\(\)\)/); assert.match(h, /classList\.add\('is-small'\)/);
+});

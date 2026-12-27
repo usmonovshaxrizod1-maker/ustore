@@ -45,7 +45,7 @@ window.UTry = (() => {
   // Qo'shimcha yoki fon birinchi tanlanganda hozirgi asosiy rang o'z joyida qoladi.
   const tinted = (v) => set({ ...(shopStyle.tint ? {} : { tint: UUI.palette(now()).p }), [SLOTS[slot]]: v }, { quiet: true });
   // Rang surilayotganda oyna qayta chizilmaydi, faqat ranglari yangilanadi.
-  function paintColor() { if (!box) return; const c = UUI.palette(now()); box.style.setProperty('--ut', c.p); box.style.setProperty('--ut-a', c.a); box.style.setProperty('--ut-b', c.bg); box.querySelector('.is-own i')?.classList.toggle('has', !!shopStyle.tint); box.querySelectorAll('[data-ut=tint]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === shopStyle[SLOTS[slot]]))); box.querySelector('[data-ut=auto]')?.setAttribute('aria-pressed', String(!shopStyle[SLOTS[slot]])); }
+  function paintColor() { if (!box) return; const c = UUI.palette(now()); const plain = UUI.ratio(c.p, '#ffffff'), btn = plain > 15.5 || plain < 1.7 ? '#2563eb' : c.p; box.style.setProperty('--ut-btn', btn); box.style.setProperty('--ut-on', UUI.onColor(btn)); box.style.setProperty('--ut', c.p); box.style.setProperty('--ut-a', c.a); box.style.setProperty('--ut-b', c.bg); box.querySelector('.is-own i')?.classList.toggle('has', !!shopStyle.tint); box.querySelectorAll('[data-ut=tint]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === shopStyle[SLOTS[slot]]))); box.querySelector('[data-ut=auto]')?.setAttribute('aria-pressed', String(!shopStyle[SLOTS[slot]])); }
   const names = (kind, list, on) => `<div class="ut-list" data-k="${kind}">${list.map((x) => `<button type="button" data-ut="${kind}" data-v="${x.id}" aria-pressed="${x.id === on}">${esc(L(x))}</button>`).join('')}</div>`;
 
   function draw(fresh = false) {
