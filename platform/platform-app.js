@@ -67,6 +67,20 @@
   }
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  // Serverning ichki kodi (masalan request_already_pending) odamga hech qachon ko'rsatilmaydi.
+  const ERROR_WORDS = {
+    request_already_pending: 'Avvalgi arizangiz hali tekshiruvda. Yana to‘lamang.',
+    submission_payload_conflict: 'Ariza o‘zgardi. Sahifani yangilang.', submission_draft_conflict: 'Bu ariza allaqachon yuborilgan. “Arizalarim”ni oching.',
+    submission_draft_expired: 'Ariza muddati tugagan. Yangisini oching.', payment_draft_expired: 'Ariza muddati tugagan. Yangisini oching.', payment_draft_not_found: 'Ariza topilmadi. Yangisini oching.',
+    payment_already_claimed: 'To‘lov allaqachon tekshiruvda.', payment_method_not_available: 'Bu to‘lov usuli hozir ishlamaydi. Boshqasini tanlang.', auto_payment_unavailable: 'Click hozir ishlamayapti. Boshqa usulni tanlang.',
+    receipt_already_attached: 'Chek allaqachon yuborilgan.', tariff_not_found: 'Tarif topilmadi. Boshqasini tanlang.', shop_name_required: 'Do‘kon nomini yozing.', consent_required: 'Shartlarga rozilik kerak.',
+    not_shop_owner: 'Bu amal faqat do‘kon egasiga ochiq.', forbidden: 'Bu amalga ruxsat yo‘q.', session_expired: 'Qayta kiring.', request_not_found: 'Ariza topilmadi.', request_not_pending: 'Ariza allaqachon ko‘rib chiqilgan.',
+    shop_not_found: 'Do‘kon topilmadi.', invalid_bot_token: 'Bot tokeni noto‘g‘ri.', invalid_bot_token_format: 'Bot tokeni noto‘g‘ri.', bot_already_connected: 'Bu bot boshqa do‘konga ulangan.', ticket_closed: 'Suhbat yopilgan.',
+  };
+  function errorWords(error) {
+    const text = String(error?.message || error || '').trim();
+    return ERROR_WORDS[text] || (/^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(text) ? 'Bajarilmadi. Qayta urinib ko‘ring.' : text);
+  }
   async function waitForTelegramContext(timeoutMs = 2800) {
     const started = Date.now();
     while (Date.now() - started < timeoutMs) {
@@ -1738,6 +1752,7 @@
     flowReturnPage = 'ORIGIN';
     checkoutWizardStep = 1;
     openPage('PAYMENT');
+    showWaitingRequest();
   }
   function startNewShopWithTariff(tariffId) {
     const origin = currentTab;
@@ -1752,6 +1767,7 @@
     flowReturnPage = 'TARIFFS';
     checkoutWizardStep = 1;
     openPage('PAYMENT');
+    showWaitingRequest();
   }
   function selectTariffAndContinue(tariffId) {
     flowTariffId = tariffId;
@@ -2092,13 +2108,36 @@
         <div><b>${name} ochildi</b><small>To‘lab, shu yerga qayting.</small><button type="button" class="secondary" onclick="openExternalPaymentDirect('${m.id}')">Qayta ochish</button></div></div>`;
   }
 
+  // Tekshiruvda turgan ariza bo'lsa server ikkinchisini qabul qilmaydi. Buni odam pul to'lashidan OLDIN biladi.
+  function waitingRequest() {
+    if (!flowKind || resumedSubmittedRequestId) return null;
+    return myRequests.find((r) => r.kind === flowKind && r.status === 'NEW' && r.id !== preparedNewShopRequestId && (r.submitted || r.paymentClaimedAt)
+      && (r.kind === 'NEW_SHOP' || r.shopId === flowShopId)
+      && (r.paymentClaimedAt || !r.paymentDeadlineAt || new Date(r.paymentDeadlineAt).getTime() > Date.now())) || null;
+  }
+  function renderWaitingRequest(r) {
+    const checking = !!r.paymentClaimedAt;
+    return `<div class="buy"><section class="buy-sum"><small>${escapeHtml(requestShopName(r))}</small><strong>${money(r.totalPrice)}</strong><span>${checking ? 'To‘lov tekshirilmoqda' : 'To‘lov kutilmoqda'}</span></section>
+      <p class="buy-wait">${pIcon('clock',16)} ${checking ? 'Yana to‘lash shart emas. Tasdiqlangach, yangi ariza ochasiz.' : 'Avval shu arizani tugating.'}</p>
+      <button type="button" class="primary buy-next" onclick="openMyRequestDetails('${r.id}')"><span>Arizani ko‘rish</span></button></div>`;
+  }
+  async function showWaitingRequest() {
+    await loadMyRequests(false);
+    if (!waitingRequest()) return false;
+    connectError = null; if (activePage === 'PAYMENT') rerenderActivePage();
+    return true;
+  }
+
   function renderPaymentBody() {
     if(resumedSubmittedRequestId)return renderResumedServicePayment();
+    const waiting = waitingRequest();
+    if (waiting) return renderWaitingRequest(waiting);
     checkoutWizardStep = Math.max(firstCheckoutStep(), Math.min(2, checkoutWizardStep));
     const isNew = flowKind === 'NEW_SHOP', isAddon = flowKind === 'ADDON_SERVICE', paying = checkoutWizardStep === 2;
     if (isNew && paying && flowTariffId && !preparedNewShopRequestId && !preparingNewShopDraft) {
-      setTimeout(() => ensureNewShopPaymentDraft().catch(() => {
-        connectError = "Internetni tekshirib, qayta urinib ko‘ring.";
+      setTimeout(() => ensureNewShopPaymentDraft().catch(async (e) => {
+        if (await showWaitingRequest()) return;
+        connectError = /_/.test(e?.message || '') ? e.message : "Internetni tekshirib, qayta urinib ko‘ring.";
         render();
       }), 0);
     }
@@ -2140,7 +2179,7 @@
           : `<button type="button" class="buy-receipt" onclick="document.getElementById('plat-receipt-input').click()">${pIcon('upload',15)} Chek qo‘shish <small>ixtiyoriy</small></button>`}
         <button type="button" class="primary buy-paid plat-payment-submit" ${submittingRequest ? 'disabled' : 'onclick="submitSubscriptionRequest()"'}>${submittingRequest ? '<span class="spinner"></span> Yuborilmoqda...' : `${pIcon('check',16)} To‘ladim`}</button>
         ${payTermsHtml()}` : ''}
-      ${connectError ? `<div class="notice error">${escapeHtml(connectError)}</div>` : ''}
+      ${connectError ? `<div class="notice error" role="alert">${escapeHtml(errorWords(connectError))}</div>` : ''}
     </div>`;
   }
   function selectCardPayment() {
@@ -2165,6 +2204,7 @@
     const m = platformPaymentMethods.find((x) => x.id === methodId);
     if (paymentInfo?.autoClick && String(m?.methodType || '').toUpperCase() === 'CLICK') { await payWithClick(m); return; }
     if (!m?.paymentUrl) return;
+    if (waitingRequest()) { rerenderActivePage(); return; }
     selectedPaymentMethodType = String(m.methodType || '').toUpperCase();
     selectedPaymentMethodId = m.id;
     externalPaymentOpened = true;
@@ -2173,7 +2213,7 @@
     rerenderActivePage();
     if (flowKind === 'NEW_SHOP' && !preparedNewShopRequestId) {
       try { await ensureNewShopPaymentDraft(false); }
-      catch (_) { connectError = "Internetni tekshirib, qayta urinib ko‘ring."; rerenderActivePage(); }
+      catch (_) { if (await showWaitingRequest()) return; connectError = "Internetni tekshirib, qayta urinib ko‘ring."; rerenderActivePage(); }
     }
   }
   function clearReceiptFile() {
@@ -2317,6 +2357,8 @@
       openPage('REQUEST_SENT');
       watchSentRequest();
     } catch (e) {
+      submittingRequest = false; // tugma "Yuborilmoqda..." holatida qotib qolmasin
+      if (/pending|conflict/.test(e.message || '') && await showWaitingRequest()) return;
       connectError = e.message || String(e);
       rerenderActivePage();
     } finally {
@@ -2355,7 +2397,7 @@
       try { await loadMyRequests(false); } catch (_) {}
       openPage('REQUEST_SENT');
       watchSentRequest();
-    } catch (e) { page?.close(); showToast(e.message || 'Click ochilmadi. Qayta urinib ko‘ring.', 'error'); }
+    } catch (e) { page?.close(); if (/pending|conflict/.test(e.message || '') && await showWaitingRequest()) return; showToast(e.message || 'Click ochilmadi. Qayta urinib ko‘ring.', 'error'); }
     finally { submittingRequest = false; }
   }
   function renderRequestSentBody() {
@@ -3885,7 +3927,7 @@
     const el = document.createElement('div');
     el.className = `plat-toast is-${v}`;
     el.innerHTML = `<span class="plat-toast-icon">${pIcon(TOAST_ICON_BY_VARIANT[v], 16)}</span><span class="plat-toast-text"></span>`;
-    el.querySelector('.plat-toast-text').textContent = String(message || '');
+    el.querySelector('.plat-toast-text').textContent = errorWords(message);
     stack.appendChild(el);
     requestAnimationFrame(() => el.classList.add('is-shown'));
     const dismissMs = v === 'error' || v === 'warning' ? 4200 : 2600;

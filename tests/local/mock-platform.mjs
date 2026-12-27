@@ -15,6 +15,8 @@ const state = { shops: [], requests: [], tickets: [], unknown: {} };
 const lifecycle = { retentionDays: 180, graceDays: 7 };
 const methods = [{ id: 'm1', methodType: 'CLICK', displayName: 'Click', paymentUrl: 'https://example.com/click', isActive: true }, { id: 'm2', methodType: 'PAYME', displayName: 'Payme', paymentUrl: 'https://example.com/payme', isActive: true }];
 
+// Server qoidasi: tekshiruvda turgan ariza bo'lsa ikkinchisi olinmaydi.
+function refuseSecond(p) { if (state.requests.some((x) => x.status === 'NEW' && x.submitted && x.id !== p.requestId && x.kind === (p.kind || 'NEW_SHOP'))) throw new Error('request_already_pending'); }
 function saveRequest(p) {
   let r = state.requests.find((x) => x.id === p.requestId);
   const t = tariffs.find((x) => x.id === p.tariffId);
@@ -39,8 +41,8 @@ const actions = {
   platform_get_payment_info: () => ({ cardNumber: '0000 0000 0000 0000', cardHolder: 'SINOV KARTA', isActive: true, autoClick: true }),
   platform_list_payment_methods: () => ({ methods }), platform_admin_list_payment_methods: () => ({ methods }),
   platform_get_lifecycle_settings: () => lifecycle,
-  platform_prepare_subscription_request: (p) => ({ ok: true, requestId: saveRequest(p).id }),
-  platform_submit_subscription_request: (p) => { const r = saveRequest(p); return { ok: true, requestId: r.id, status: r.status }; },
+  platform_prepare_subscription_request: (p) => { refuseSecond(p); return { ok: true, requestId: saveRequest(p).id }; },
+  platform_submit_subscription_request: (p) => { refuseSecond(p); const r = saveRequest(p); r.submitted = true; return { ok: true, requestId: r.id, status: r.status }; },
   platform_confirm_payment_claim: ({ requestId }) => { const r = state.requests.find((x) => x.id === requestId); if (r) r.paymentClaimedAt = now(); return { ok: true }; },
   platform_attach_request_receipt: ({ requestId }) => { const r = state.requests.find((x) => x.id === requestId); if (r) { r.hasReceipt = true; r.paymentClaimedAt = now(); } return { ok: true }; },
   platform_list_my_subscription_requests: () => ({ requests: state.requests }), platform_list_subscription_requests: () => ({ requests: state.requests }),

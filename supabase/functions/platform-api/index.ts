@@ -2285,6 +2285,14 @@ Deno.serve(async (req: Request) => {
           existing = data || null;
         }
 
+        // Tekshiruvda turgan boshqa ariza bo'lsa, odam to'lashidan OLDIN aytiladi (yakuniy yuborishdagi shart bilan bir xil).
+        let waitingQuery = db.from("subscription_requests").select("id").eq("requester_telegram_id", tgId)
+          .eq("kind", "NEW_SHOP").eq("status", "NEW").not("payment_method", "is", null);
+        if (existing) waitingQuery = waitingQuery.neq("id", existing.id);
+        const { data: waiting, error: waitingErr } = await waitingQuery.limit(1).maybeSingle();
+        if (waitingErr) throw waitingErr;
+        if (waiting) return json({ error: "request_already_pending", requestId: waiting.id }, 409);
+
         if (existing) {
           if(existing.web_submission_key)return json({error:'submission_draft_conflict',requestId:existing.id},409);
           const deadline = existing.payment_deadline_at || new Date(new Date(existing.created_at).getTime() + 60 * 60 * 1000).toISOString();

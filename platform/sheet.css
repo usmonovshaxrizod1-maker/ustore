@@ -203,3 +203,4 @@ html :is(#app, body) .buy .plat-domain-input-wrap input { flex: 1; min-width: 0;
 html :is(#app, body) .buy .plat-domain-suffix, html :is(#app, body) .buy .plat-domain-del-btn { position: static; transform: none; flex: none; }
 .plat-shop-created-user + .plat-link-primary { margin-bottom: 14px; }
 body.plat-admin-mode #app .plat-content { background: transparent; }
+.buy-wait { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 14px 16px; border-radius: 18px; background: #e9f0ff; color: #17357e; font-size: 15px; font-weight: 650; text-align: center; }
