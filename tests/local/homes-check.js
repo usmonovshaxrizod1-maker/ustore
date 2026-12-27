@@ -23,3 +23,37 @@ window.homesCheck = async ({ banner = false, widths = [390, 1280], uis = null, f
   }));
   return out;
 };
+
+/* Header: tugmalar bosiladigan kattalikda, ustma-ust tushmagan, matni sig'gan, sahifa header ostidan boshlanadi. await headsCheck() */
+window.headsCheck = async ({ widths = [360, 390, 690, 1024, 1280] } = {}) => {
+  const out = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  await Promise.all(widths.map(async (w) => {
+    const f = document.createElement('iframe'); f.style.cssText = `position:absolute;left:0;top:0;width:${w}px;height:900px;border:0;opacity:.01;pointer-events:none`; f.src = '/?role=user&bot_id=1'; document.body.append(f);
+    for (let i = 0; i < 120 && !(f.contentWindow.uiDemo && f.contentDocument.querySelector('.u-page')); i++) await wait(150);
+    const W = f.contentWindow, D = f.contentDocument; W.addEventListener('error', (e) => out.push(`${w} XATO ${e.message}`)); W.confirm = () => true;
+    for (const lang of ['uz', 'ru']) {
+      if (W.eval('uiLang') !== lang) { W.toggleUiLang(); await wait(500); }
+      for (const ui of W.UUI.list) {
+        W.uiDemo({ ui: ui.id, home: ui.homes[0], palette: 'p1' }); W.scrollTo(0, 0); await wait(320);
+        const key = `${w} ${lang} ${ui.id}`, top = D.querySelector('#u-top'), say = (t) => out.push(`${key}: ${t}`), rects = [];
+        if (!top?.classList.contains(`t-${ui.id}`)) { say('header chizilmadi'); continue; }
+        if (D.documentElement.scrollWidth > w + 1) say(`sahifa keng ${D.documentElement.scrollWidth}`);
+        for (const b of top.querySelectorAll('button,a')) {
+          if (b.closest('.t-row')) { if (b.offsetHeight && b.offsetHeight < 32) say(`qator past ${b.textContent}`); continue; }
+          const q = b.getBoundingClientRect(), bar = b.closest('.t-a,.t-b')?.getBoundingClientRect(); if (!q.width) continue;
+          const name = b.getAttribute('aria-label') || b.textContent; if (q.left < -1 || q.right > w + 1) say(`chetga chiqqan ${name}`);
+          if (b.closest('.t-b') && !b.classList.contains('u-brand') && (q.height < 40 || q.width < 36)) say(`kichik ${name} ${Math.round(q.width)}x${Math.round(q.height)}`);
+          if (b.scrollWidth > b.clientWidth + 2 && !b.querySelector('.u-count:not([hidden])')) say(`matn sig'magan ${name}`);
+          for (const [n2, r] of rects) if (Math.min(q.right, r.right) - Math.max(q.left, r.left) > 2 && Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top) > 2) say(`ustma-ust ${name} / ${n2}`);
+          rects.push([name, q]);
+        }
+        const img = [...top.querySelectorAll('.u-brand img')].find((x) => x.offsetParent), first = D.querySelector('.u-home>*'); if (img && img.offsetWidth < 60) say(`logo kichik ${img.offsetWidth}`);
+        const low = Math.max(...[...top.querySelectorAll('.t-a,.t-b,.t-c,.t-medal')].map((x) => x.getBoundingClientRect().bottom)); if (first && first.getBoundingClientRect().top < low - 1) say(`sahifa header ostida ${Math.round(first.getBoundingClientRect().top)} < ${Math.round(low)}`);
+        W.scrollTo(0, 600); W.dispatchEvent(new W.Event('scroll')); let b; const want = ui.id === 'glass' ? (w < 1024 ? 8 : 12) : 0; for (let i = 0; i < 25; i++) { await wait(100); b = top.querySelector('.t-b').getBoundingClientRect(); if (Math.abs(b.top - want) <= 2) break; }
+        if (Math.abs(b.top - want) > 2) say(`surilganda asosiy qator ${Math.round(b.top)} da`);
+      }
+    }
+    f.remove();
+  }));
+  return out;
+};

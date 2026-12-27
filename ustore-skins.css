@@ -2,8 +2,8 @@
 
 /* ============ 1. HOZIRGI: tanish yumaloq kartalar, to'lqinli menyu ============ */
 [data-ui=hozirgi]{--r:22px;--rs:14px}
-[data-ui=hozirgi] #u-top{background:var(--u-card);border-color:var(--u-line)}
-[data-ui=hozirgi] #u-top .u-round,[data-ui=hozirgi] .u-find-open{background:var(--u-soft)}
+
+
 [data-ui=hozirgi] .u-card,[data-ui=hozirgi] :is(.h-tile,.h-say p,.h-box){border:var(--bd);box-shadow:var(--sh)}
 [data-ui=hozirgi] .u-card .u-pic{border-radius:21px 21px 0 0;background:#fff}
 
@@ -19,7 +19,7 @@
 [data-ui=glass][data-tone=dark]{--glass:rgba(255,255,255,.08);--rim:rgba(255,255,255,.2);--shot:#eef1fb}
 [data-ui=glass] body.u-on::before{position:fixed;inset:0;z-index:-1;background:radial-gradient(60vmax 46vmax at 92% 2%,color-mix(in srgb,var(--u-a) 72%,transparent),transparent 72%),radial-gradient(56vmax 52vmax at -6% 34%,color-mix(in srgb,var(--u-p) 44%,transparent),transparent 72%),radial-gradient(60vmax 50vmax at 84% 96%,color-mix(in srgb,var(--u-p) 30%,var(--u-a)),transparent 74%),var(--u-bg);opacity:.86;content:""}
 [data-ui=glass] body.u-on{background:var(--u-bg)!important}
-[data-ui=glass] #u-top{top:calc(8px + env(safe-area-inset-top));inset-inline:12px;height:54px;padding:0 6px 0 16px;border:1px solid var(--rim);border-radius:27px;background:var(--glass);backdrop-filter:blur(20px) saturate(1.5);-webkit-backdrop-filter:blur(20px) saturate(1.5);box-shadow:0 10px 30px -14px rgba(40,50,110,.36),inset 0 1px 0 var(--rim)}
+
 [data-ui=glass]{--top:66px}
 [data-ui=glass] .u-brand img{padding:3px 9px;border-radius:12px;background:#fff}
 [data-ui=glass] #u-nav{inset:auto 14px calc(12px + env(safe-area-inset-bottom));height:68px;padding:0 6px;border:1px solid var(--rim);border-radius:34px;background:var(--glass);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);box-shadow:0 18px 40px -16px rgba(40,50,110,.5),inset 0 1px 0 var(--rim)}
@@ -61,8 +61,8 @@
 /* ============ 4. TUNGI PREMIUM: qora baxmal, oltin chiziq, yoritilgan tokcha ============ */
 [data-ui=tungi]{--r:18px;--rs:12px;--ff:"Manrope","U Manrope",system-ui,sans-serif;--fh:"U Prata",Georgia,serif;--hw:400;--gold:linear-gradient(105deg,color-mix(in srgb,var(--u-p) 74%,#000),var(--u-a) 48%,var(--u-p));--shot:radial-gradient(90% 80% at 50% 28%,#fffdf8,#e9e5dc 78%,#d8d3c7);--nav:78px}
 [data-ui=tungi] body.u-on{background:radial-gradient(120vw 70vh at 50% -14vh,color-mix(in srgb,var(--u-p) 17%,var(--u-bg)),var(--u-bg) 66%) fixed var(--u-bg)!important}
-[data-ui=tungi] #u-top{background:color-mix(in srgb,var(--u-bg) 94%,transparent);border-color:color-mix(in srgb,var(--u-p) 24%,transparent)}
-[data-ui=tungi] #u-top :is(.u-round,.u-find-open){color:var(--u-p)}
+
+
 [data-ui=tungi] .u-brand img{padding:4px 9px;border-radius:9px;background:#fbf8f1}
 [data-ui=tungi] .u-h h2{font-size:25px}[data-ui=tungi] .u-h{position:relative;padding-bottom:18px}[data-ui=tungi] .u-h::after{position:absolute;bottom:8px;left:var(--pad);width:54px;height:1px;background:var(--gold);content:""}
 [data-ui=tungi] :is(.u-card,.h-tile:not(.t2),.h-box,.h-say p,.h-ticket){border:1px solid var(--u-line);background:linear-gradient(180deg,color-mix(in srgb,var(--u-card) 82%,#fff 5%),var(--u-card))}
@@ -85,7 +85,7 @@
 
 /* ============ 5. JURNAL: qog'oz, serif sarlavha, qora chiziqlar ============ */
 [data-ui=jurnal]{--r:0px;--rs:0px;--ff:"Golos Text","U Golos",system-ui,sans-serif;--fh:"Playfair Display","U Playfair",Georgia,serif;--hw:700;--shot:color-mix(in srgb,var(--u-text) 5%,var(--u-bg));--gap:26px 14px;--nav:58px;--pad:18px}
-[data-ui=jurnal] #u-top{border-bottom:3px double var(--u-line)}[data-ui=jurnal] .u-brand b{font-size:25px;font-weight:900;letter-spacing:-.01em}
+[data-ui=jurnal] .u-brand b{font-size:25px;font-weight:900;letter-spacing:-.01em}
 [data-ui=jurnal] #u-nav{border-top:1px solid var(--u-line);background:var(--u-bg)}[data-ui=jurnal] #u-nav button>span .u-i{display:none}[data-ui=jurnal] #u-nav b{font-family:var(--fh);font-size:14px;font-weight:600}[data-ui=jurnal] #u-nav .u-count{position:static;margin-bottom:2px}[data-ui=jurnal] #u-nav button{gap:0}
 [data-ui=jurnal] .u-nav-spot::before{position:absolute;bottom:13px;left:22%;right:22%;height:2px;background:var(--u-a);content:""}
 [data-ui=jurnal] .u-sec{padding-top:46px}[data-ui=jurnal] .u-h{align-items:end;margin:0 var(--pad) 18px;padding:12px 0 0;border-top:1px solid var(--u-line)}[data-ui=jurnal] .u-h h2{font-size:31px;font-style:italic;font-weight:600}[data-ui=jurnal] .u-h button{min-height:40px;margin-bottom:-6px}
@@ -104,7 +104,7 @@
 /* ============ 6. BENTO: rangli plitkalar, yumaloq bloklar ============ */
 [data-ui=bento]{--r:28px;--rs:18px;--gap:10px;--pad:12px;--ff:"Manrope","U Manrope",system-ui,sans-serif;--fh:"Unbounded","U Unbounded","Manrope","U Manrope",sans-serif;--hw:600;--nav:84px;--c1:color-mix(in srgb,var(--u-p) 20%,var(--u-card));--c2:color-mix(in srgb,var(--u-a) 46%,var(--u-card));--c3:color-mix(in srgb,#18b38a 26%,var(--u-card));--c4:color-mix(in srgb,#ff7a9c 28%,var(--u-card));--shot:var(--u-card)}
 [data-ui=bento][data-tone=dark]{--shot:#eef0f3}
-[data-ui=bento] #u-top{margin:8px 12px 0;inset-inline:0;height:56px;padding:0 6px 0 16px;border-radius:22px;background:var(--u-card);top:env(safe-area-inset-top)}[data-ui=bento]{--top:68px}
+[data-ui=bento]{--top:68px}
 [data-ui=bento] .u-h h2{font-size:18px}[data-ui=bento] .u-h{padding-inline:calc(var(--pad) + 6px)}
 [data-ui=bento] #u-nav{inset:auto 12px calc(10px + env(safe-area-inset-bottom));height:66px;padding:5px;border-radius:24px;box-shadow:0 14px 34px -16px rgba(16,18,40,.4)}[data-ui=bento] .u-nav-spot{top:5px;left:5px;width:calc((100% - 10px)/5);height:56px}[data-ui=bento] .u-nav-spot::before{position:absolute;inset:0;border-radius:19px;background:var(--u-p);content:""}[data-ui=bento] #u-nav .is-on{color:var(--u-on)}[data-ui=bento] #u-nav .is-on .u-count{background:var(--u-a);color:var(--u-aon)}
 [data-ui=bento] .u-card{padding:8px}[data-ui=bento] .u-card .u-pic{border-radius:21px;background:color-mix(in srgb,var(--u-text) 4%,var(--shot))}
@@ -118,9 +118,9 @@
 
 /* ============ 7. MARKET: zich, rangli tepa, narx yorlig'i ============ */
 [data-ui=market]{--r:12px;--rs:10px;--gap:8px;--pad:10px;--ff:"Rubik","U Rubik",system-ui,sans-serif;--hw:800;--nav:62px;--shot:#fff}
-[data-ui=market] #u-top{gap:4px;background:var(--u-p);color:var(--u-on)}[data-ui=market] .u-brand{flex:none;max-width:112px}[data-ui=market] .u-brand img{height:34px;max-width:106px;padding:4px 7px;border-radius:9px;background:#fff}
-[data-ui=market] .u-find-open{flex:1;display:flex!important;align-items:center;gap:8px;width:auto;height:42px;padding:0 12px!important;border:0!important;border-radius:10px;background:#fff!important;color:#6a6f79!important}[data-ui=market] .u-find-open span{display:inline;font-size:15px}[data-ui=market] #u-top .u-round{width:38px}
-[data-ui=market] .u-links .is-on{color:inherit;background:rgba(255,255,255,.18)}[data-ui=market] #u-top .u-count{background:var(--u-a);color:var(--u-aon)}
+[data-ui=market] .u-brand{flex:none;max-width:112px}[data-ui=market] .u-brand img{height:34px;max-width:106px;padding:4px 7px;border-radius:9px;background:#fff}
+
+
 [data-ui=market] .u-sec{padding-top:16px}[data-ui=market] .u-h{padding-bottom:9px}[data-ui=market] .u-h h2{font-size:19px}
 [data-ui=market] .u-sec.is-sale{margin-top:14px;padding:14px 0 6px;background:var(--u-p)}[data-ui=market] .is-sale .u-h{color:var(--u-on)}[data-ui=market] .is-sale .u-h button{color:inherit}
 [data-ui=market] .u-card{border-radius:12px}[data-ui=market] .u-card .u-pic{border-radius:12px 12px 0 0;padding:6px}
@@ -136,7 +136,7 @@
 
 /* ============ 8. YUMSHOQ: mayin loy shakllar, puflangan tugmalar ============ */
 [data-ui=yumshoq]{--r:34px;--rs:24px;--ff:"Nunito","U Nunito",system-ui,sans-serif;--hw:900;--shot:color-mix(in srgb,var(--u-p) 7%,#fff);--puff:inset 0 -5px 10px color-mix(in srgb,var(--u-p) 13%,transparent),inset 0 4px 8px rgba(255,255,255,.95),0 14px 26px -18px color-mix(in srgb,var(--u-p) 60%,transparent);--nav:92px;--gap:14px}
-[data-ui=yumshoq] #u-top :is(.u-round,.u-find-open){background:var(--u-card);box-shadow:var(--puff)}
+
 [data-ui=yumshoq] .u-h h2{font-size:23px}
 [data-ui=yumshoq] :is(.u-card,.h-tile:not(.t2),.h-box,.h-say p,.h-fast-find,.h-ticket){border-color:transparent!important;box-shadow:var(--puff)}
 [data-ui=yumshoq] .u-card{padding:9px}[data-ui=yumshoq] .u-card .u-pic{border-radius:27px}[data-ui=yumshoq] .u-info{padding:10px 8px 3px}[data-ui=yumshoq] .u-name{font-weight:700}[data-ui=yumshoq] .u-price b{font-weight:900}[data-ui=yumshoq] .u-buy:not(.is-wide){padding:5px 2px 2px}
@@ -152,7 +152,7 @@
 
 /* ============ 9. DADIL: qalin chiziq, qattiq soya, baland yozuv ============ */
 [data-ui=dadil]{--r:0px;--rs:0px;--ff:"Golos Text","U Golos",system-ui,sans-serif;--fh:"U Mono","Golos Text","U Golos",sans-serif;--hw:400;--k:3px solid var(--u-line);--hard:5px 5px 0 var(--u-line);--shot:#fff;--gap:16px;--nav:68px}
-[data-ui=dadil] #u-top{border-bottom:var(--k);background:var(--u-p);color:var(--u-on)}[data-ui=dadil] .u-brand img{padding:3px 8px;background:#fff;border:2px solid #000}[data-ui=dadil] #u-top .u-count{background:var(--u-a);color:var(--u-aon)}
+[data-ui=dadil] .u-brand img{padding:3px 8px;background:#fff;border:2px solid #000}
 [data-ui=dadil] :is(.u-h h2,.h-wait h1,.u-c-head h1,#u-product h1){letter-spacing:-.05em;line-height:1.04}
 [data-ui=dadil] .u-h h2{font-size:21px;padding:4px 10px;background:var(--u-text);color:var(--u-bg)}
 [data-ui=dadil] :is(.u-card,.h-tile,.u-banner,.h-wait,.h-say p,.h-mine,.h-ticket,.h-box,.h-promo,.h-hero,.h-frame,.h-set,.h-aims button,.h-posters button,.h-deals button,.h-hot,.h-show,.h-how li){border:var(--k);box-shadow:var(--hard)}
@@ -175,8 +175,8 @@
 [data-ui=milliy]{--r:20px;--rs:14px;--ff:"Golos Text","U Golos",system-ui,sans-serif;--fh:"U Yeseva",Georgia,serif;--hw:400;--shot:color-mix(in srgb,var(--u-a) 13%,#fff);--nav:78px;
 --atlas:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='24' viewBox='0 0 60 24'%3E%3Cpath d='M0 0h60v24H0z' fill='none'/%3E%3Cg fill='%23000'%3E%3Cpath d='M30 1l4 4-3 2 5 5-5 5 3 2-4 4-4-4 3-2-5-5 5-5-3-2z'/%3E%3Cpath d='M0 3l3 4-2 1 5 4-5 4 2 1-3 4zM60 3l-3 4 2 1-5 4 5 4-2 1 3 4z'/%3E%3Cpath d='M15 7l1.500 3.500L20 12l-3.500 1.500L15 17l-1.500-3.500L10 12l3.500-1.500zM45 7l1.500 3.500L50 12l-3.500 1.500L45 17l-1.500-3.500L40 12l3.500-1.500z'/%3E%3C/g%3E%3C/svg%3E")}
 [data-ui=milliy][data-tone=dark]{--shot:#fbf3e4}
-[data-ui=milliy] #u-top{background:var(--u-p);color:var(--u-on)}[data-ui=milliy] #u-top::after,[data-ui=milliy] #u-nav::before{position:absolute;right:0;left:0;height:12px;background:var(--u-a);-webkit-mask:var(--atlas) repeat-x center/30px 12px;mask:var(--atlas) repeat-x center/30px 12px;content:""}
-[data-ui=milliy] #u-top::after{top:100%;margin-top:3px;background:var(--u-ink)}[data-ui=milliy] .u-page{padding-top:calc(var(--top) + 26px + env(safe-area-inset-top))}[data-ui=milliy] .u-brand img{padding:4px 9px;border-radius:10px;background:#fffdf8}[data-ui=milliy] #u-top .u-count{background:var(--u-a);color:var(--u-aon)}
+[data-ui=milliy] #u-nav::before{position:absolute;right:0;left:0;height:12px;background:var(--u-a);-webkit-mask:var(--atlas) repeat-x center/30px 12px;mask:var(--atlas) repeat-x center/30px 12px;content:""}
+[data-ui=milliy] .u-page{padding-top:calc(var(--top) + 26px + env(safe-area-inset-top))}[data-ui=milliy] .u-brand img{padding:4px 9px;border-radius:10px;background:#fffdf8}
 [data-ui=milliy] #u-nav{border-top:1px solid var(--u-line);border-radius:26px 26px 0 0}[data-ui=milliy] #u-nav::before{top:5px;left:28px;right:28px;opacity:.55}[data-ui=milliy] #u-nav button{padding-top:12px}
 [data-ui=milliy] .u-nav-spot::before{position:absolute;top:17px;left:50%;width:46px;height:34px;margin-left:-23px;border-radius:23px 23px 9px 9px;background:var(--u-p);content:""}[data-ui=milliy] #u-nav .is-on>span{color:var(--u-on)}
 [data-ui=milliy] .u-h{justify-content:space-between}[data-ui=milliy] .u-h h2{display:flex;align-items:center;gap:10px;font-size:25px}[data-ui=milliy] .u-h h2::before{width:13px;height:24px;background:var(--u-a);-webkit-mask:var(--atlas) no-repeat -23.500px 0/60px 24px;mask:var(--atlas) no-repeat -23.500px 0/60px 24px;content:""}
@@ -189,8 +189,8 @@
 [data-ui=milliy] .u-cat .u-shot{border-radius:60px 60px 12px 12px}
 [data-ui=milliy] .h-board .u-shot{border-bottom:0;padding-bottom:0;background:none}[data-ui=milliy] .h-board article::before{position:absolute;z-index:1;top:158px;right:0;left:0;height:14px;background:color-mix(in srgb,var(--u-p) 86%,#000);content:""}[data-ui=milliy] .h-board article::after{position:absolute;z-index:1;top:159px;right:0;left:0;height:12px;background:var(--u-a);-webkit-mask:var(--atlas) repeat-x center/30px 12px;mask:var(--atlas) repeat-x center/30px 12px;content:""}[data-ui=milliy] .h-ticket{margin:14px 6px 0}
 @media(min-width:760px){[data-ui=milliy] .h-board article::before{top:190px}[data-ui=milliy] .h-board article::after{top:191px}[data-ui=dadil] .h-wait h1{font-size:40px}}
-@media(min-width:1024px){[data-ui]{--top:76px;--nav:0px;--pad:24px}[data-ui=glass]{--top:84px}[data-ui=glass] #u-top{inset-inline:max(24px,calc(50vw - 596px));height:64px;border-radius:32px;padding-left:22px}[data-ui=bento]{--top:88px;--gap:14px}[data-ui=bento] #u-top{margin-inline:max(24px,calc(50vw - 596px));height:68px;padding-left:20px}[data-ui=market] .u-brand,[data-ui=market] .u-brand img{max-width:170px}[data-ui=market] .u-brand img{height:42px}[data-ui=market] .u-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}[data-ui=market]{--gap:12px}[data-ui=minimal]{--gap:44px 24px}[data-ui=jurnal]{--gap:44px 28px}[data-ui=dadil]{--gap:24px}
-  :is([data-ui=glass],[data-ui=yumshoq],[data-ui=hozirgi]) .u-find-open{box-shadow:none}}
+@media(min-width:1024px){[data-ui]{--top:76px;--nav:0px;--pad:24px}[data-ui=glass]{--top:84px}[data-ui=bento]{--top:88px;--gap:14px}[data-ui=market] .u-brand,[data-ui=market] .u-brand img{max-width:170px}[data-ui=market] .u-brand img{height:42px}[data-ui=market] .u-grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}[data-ui=market]{--gap:12px}[data-ui=minimal]{--gap:44px 24px}[data-ui=jurnal]{--gap:44px 28px}[data-ui=dadil]{--gap:24px}
+  }
 /* Rangli tepada logo o'z oq yorlig'ida turadi (qora logo qizilda yo'qolib ketmasin). */
 :is([data-ui=glass],[data-ui=market],[data-ui=milliy],[data-ui=dadil],[data-ui=tungi]) .u-brand img{mix-blend-mode:normal}
 [data-ui=dadil] .u-h h2{color:var(--u-bg)!important}[data-ui=dadil] :is(.h-wait) :is(h1,h2){color:var(--u-on)!important}

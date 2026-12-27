@@ -6,6 +6,7 @@ window.UBuyer = (() => {
   const doc = document, $ = (s, r = doc) => r.querySelector(s), $$ = (s, r = doc) => [...r.querySelectorAll(s)];
   const say = (uz, ru) => tr(uz, ru), esc = (v) => escapeHtml(v ?? '');
   const PATHS = {
+    menu: 'M4 7h16M4 12h16M4 17h10', pin: 'M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z', truck: 'M3 6h11v10H3zM14 9.5h4l3 3.4V16h-7zM7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
     copy: 'M9 9h11v11H9zM15 9V4H4v11h5',
     up: 'M12 19V5M5.5 11.5 12 5l6.5 6.5', home: 'M3 10.6 12 3l9 7.6V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z', grid: 'M4 4h6.4v6.4H4zM13.6 4H20v6.4h-6.4zM4 13.6h6.4V20H4zM13.6 13.6H20V20h-6.4z', bag: 'M5.2 8h13.6l1 12a1 1 0 0 1-1 1H5.2a1 1 0 0 1-1-1zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5', box: 'M12 3 4 7.2v9.6L12 21l8-4.2V7.2zM4 7.2l8 4.2 8-4.2M12 11.4V21', user: 'M12 12a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4M4 20.6a8 8 0 0 1 16 0', search: 'M11 18.2a7.2 7.2 0 1 0 0-14.4 7.2 7.2 0 0 0 0 14.4M20.5 20.5l-4.3-4.3', heart: 'M12 20.6 4.2 13a5.1 5.1 0 0 1 7.1-7.3l.7.7.7-.7A5.1 5.1 0 0 1 19.8 13z', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6 6 18', back: 'M19 12H5M11.5 5.5 5 12l6.5 6.5', next: 'M9 5l7 7-7 7', share: 'M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5', bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4', check: 'M5 12.5l4.5 4.5L19 7.5', tune: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4M9 19.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4', clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7.5V12l3 2', star: 'm12 3.4 2.6 5.5 6 .8-4.4 4.1 1.1 6L12 16.9l-5.3 2.9 1.1-6L3.4 9.7l6-.8z', gift: 'M4 11h16v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM3 7.5h18V11H3zM12 7.5V21M12 7.5S11 3 8.2 3a2.2 2.2 0 0 0 0 4.5zM12 7.5S13 3 15.8 3a2.2 2.2 0 0 1 0 4.5z', trash: 'M4 7h16M9 7V4h6v3M6.5 7l1 14h9l1-14', phone: 'M5 3.5h4l1.6 4.6-2.3 1.7a12 12 0 0 0 5.9 5.9l1.7-2.3 4.6 1.6v4a1.5 1.5 0 0 1-1.6 1.5A17 17 0 0 1 3.5 5 1.5 1.5 0 0 1 5 3.5', swipe: 'M8 9 5 12l3 3M16 9l3 3-3 3M5 12h14', repeat: 'M4 11a7 7 0 0 1 12-4.5L19 9M19 4v5h-5M20 13a7 7 0 0 1-12 4.5L5 15M5 20v-5h5' };
   const ico = (n, cls = '') => `<svg class="u-i ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${PATHS[n] || PATHS.box}"/></svg>`;
@@ -81,12 +82,7 @@ window.UBuyer = (() => {
 
   const TABS = () => [['home', 'home', say('Bosh sahifa', 'Главная')], ['categories', 'grid', say('Katalog', 'Каталог')], ['cart', 'bag', say('Savat', 'Корзина')], ['orders', 'box', say('Buyurtma', 'Заказы')], ['profile', 'user', say('Profil', 'Профиль')]];
   const cartCount = () => Object.values(cart).reduce((n, x) => n + (Number(x.qty) || 0), 0) + Object.values(bundleCart).reduce((n, x) => n + (Number(x.qty) || 0), 0);
-  const topHtml = () => `<button type="button" class="u-brand" data-u="tab" data-tab="home" aria-label="${say('Bosh sahifa', 'Главная')}">${shopLogoUrl ? `<img src="${esc(shopLogoUrl)}" alt="${esc(shopDisplayName())}">` : `<b>${esc(shopDisplayName())}</b>`}</button>
-        <nav class="u-links" aria-label="${say('Bo‘limlar', 'Разделы')}">${TABS().filter((t) => t[0] !== 'cart').map(([k, , l]) => `<button type="button" data-u="tab" data-tab="${k}">${l}</button>`).join('')}</nav>
-        <button type="button" class="u-find-open" data-u="find">${ico('search')}<span>${say('Qidirish', 'Поиск')}</span></button>
-        <button type="button" class="u-round" data-u="likes" aria-label="${say('Yoqqanlar', 'Избранное')}">${ico('heart')}</button>
-        <button type="button" class="u-round u-top-cart" data-u="tab" data-tab="cart" aria-label="${say('Savat', 'Корзина')}">${ico('bag')}<i class="u-count" hidden></i></button>
-        <button type="button" class="u-round u-lang" onclick="toggleUiLang()" aria-label="Til / Язык">${uiLang === 'ru' ? 'UZ' : 'RU'}</button>`;
+  // Header har ko'rinishda har xil: ustore-head.js
   const navHtml = () => `<span class="u-nav-spot" aria-hidden="true"></span>${TABS().map(([k, i, l]) => `<button type="button" data-u="tab" data-tab="${k}"><span>${ico(i)}${k === 'cart' ? '<i class="u-count" hidden></i>' : ''}</span><b>${l}</b></button>`).join('')}`;
   // Admin tanlash oynasi uchun: do'konning haqiqiy tovarlari bilan to'liq ekran. Tovar bo'lmasa namuna.
   const DEMO = [['Quloqchin', 'Наушники', 'prop-headphones', 349000, 429000], ['Atir', 'Духи', 'prop-perfume', 280000], ['Futbolka', 'Футболка', 'prop-tshirt', 119000], ['Ayiqcha', 'Мишка', 'prop-teddy', 95000, 120000], ['Guldasta', 'Букет', 'prop-bouquet', 210000], ['Gantel', 'Гантель', 'prop-dumbbell', 160000]];
@@ -97,34 +93,35 @@ window.UBuyer = (() => {
     }
     try {
       const id = UUI.homeFor(st), html = window.UHomes.html(id, data());
-      return `<header id="u-top">${topHtml()}</header><div class="u-page u-home is-${id}">${full ? html : html.split('</section>').slice(0, 2).join('</section>') + '</section>'}</div><nav id="u-nav" style="--at:0">${navHtml().replace('data-tab="home"', 'data-tab="home" class="is-on"')}</nav>`;
+      return `<header id="u-top" class="t-${UUI.get(st?.ui).id}">${window.UHead.html(UUI.get(st?.ui).id)}</header><div class="u-page u-home is-${id}">${full ? html : html.split('</section>').slice(0, 2).join('</section>') + '</section>'}</div><nav id="u-nav" style="--at:0">${navHtml().replace('data-tab="home"', 'data-tab="home" class="is-on"')}</nav>`;
     } finally { [products, categories] = keep; }
   }
   function shell() {
     const on = isOn(); doc.body.classList.toggle('u-on', on);
     if (!on) { if (typeof UUI !== 'undefined') UUI.clear(); $('#u-top')?.remove(); $('#u-nav')?.remove(); $('#u-product')?.remove(); window.UHall?.float?.(false); return; }
     UUI.apply(style(), ownColors());
-    const sig = [uiLang, shopLogoUrl, shopDisplayName(), isUserAnAdmin].join('|');
+    const skin = UUI.get(style()?.ui).id, sig = [skin, uiLang, shopLogoUrl, shopDisplayName(), isUserAnAdmin, window.UHead.sign()].join('|');
     let top = $('#u-top');
     if (!top || top.dataset.sig !== sig) {
       const fresh = doc.createElement('header'); fresh.id = 'u-top'; fresh.dataset.sig = sig;
-      fresh.innerHTML = topHtml();
+      fresh.className = `t-${skin}`; fresh.innerHTML = window.UHead.html(skin);
       if (top) top.replaceWith(fresh); else doc.body.prepend(fresh); top = fresh;
       $('#u-nav')?.remove();
     }
     let nav = $('#u-nav');
     if (!nav) { nav = doc.createElement('nav'); nav.id = 'u-nav'; nav.setAttribute('aria-label', say('Pastki menyu', 'Нижнее меню')); nav.innerHTML = navHtml(); doc.body.append(nav); }
     const at = TABS().findIndex((t) => t[0] === currentTab);
-    $$('#u-nav [data-tab], #u-top .u-links [data-tab], #u-top .u-top-cart').forEach((b) => { const is = b.dataset.tab === currentTab; b.classList.toggle('is-on', is); if (is) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $$('#u-top .t-row [data-id]').forEach((b) => b.classList.toggle('is-on', currentTab === 'categories' && !activePage && String(cata.id) === b.dataset.id));
+    $$('#u-nav [data-tab], #u-top [data-tab]:not(.u-brand,.t-hi)').forEach((b) => { const is = b.dataset.tab === currentTab; b.classList.toggle('is-on', is); if (is) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     nav.style.setProperty('--at', at < 0 ? 0 : at);
-    count(); window.UHall?.float?.(currentTab === 'home' && !activePage && products.length > 0);
+    count(); window.UHead.start(); window.UHall?.float?.(currentTab === 'home' && !activePage && products.length > 0);
     if (authReady && window.UReviews) (window.requestIdleCallback || setTimeout)(() => window.UReviews.load());
   }
   let lastCount = 0;
   function count() {
     const n = cartCount();
     $$('.u-count').forEach((el) => { el.hidden = !n; el.textContent = n > 99 ? '99+' : n; if (n > lastCount && !UUI.lite) { el.classList.remove('is-pop'); void el.offsetWidth; el.classList.add('is-pop'); } });
-    lastCount = n;
+    lastCount = n; window.UHead?.sum();
   }
   // Savat o'zgarganda sahifa qayta chizilmaydi: faqat tugmalar almashadi.
   function syncBuys(root = doc) {
@@ -342,6 +339,7 @@ window.UBuyer = (() => {
     const b = e.target.closest?.('[data-u]'); if (!b || !isOn()) return;
     const act = b.dataset.u, id = b.dataset.id, v = b.dataset.v;
     if (act === 'tab') { closeSheet(true); closeFind(); closeProduct(true); if (b.dataset.tab === 'categories' && currentTab === 'categories') Object.assign(cata, { id: null, q: '', likes: false, shown: STEP }); const same = currentTab === b.dataset.tab && !activePage; switchTab(b.dataset.tab); scrollTo({ top: 0, behavior: same ? 'smooth' : 'auto' }); }
+    else if (act === 'menu') window.UHead.openMenu();
     else if (act === 'offer-x') closePage();
     else if (act === 'offer-add') addBundleToCart(b.dataset.id);
     else if (act === 'offer-n') changeBundleCartQty(b.dataset.id, Number(b.dataset.d));

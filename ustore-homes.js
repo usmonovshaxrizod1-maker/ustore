@@ -359,5 +359,5 @@ window.UHomes = (() => {
       const box = $('.h-ask'); box.innerHTML = askHtml(B().data()); B().syncBuys(box); if (ask.cat) box.lastElementChild.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
-  return { html, mount, stop, act: act2 };
+  return { html, mount, stop, facts, act: act2 };
 })();
