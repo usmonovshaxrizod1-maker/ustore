@@ -17,23 +17,33 @@ test('the hall opens only while paid and only with enough photographed goods', (
   const few = hall({ products: goods(5, 'Futbolka', 'a'), categories: [{ id: 'a', name: 'Kiyim' }] }); few.setAccess(soon()); assert.equal(few.available(), false);
 });
 
+const bays = (h) => h.plan().flatMap((z) => Array.from(z.bays)), onShelves = (h) => bays(h).flatMap((b) => Array.from(b.shelves).flatMap((q) => Array.from(q.items).map((p) => p.id)));
+
 test('each kind of goods gets its own fixture', () => {
   const list = [['Futbolka oversize', 'ilgich'], ['Krossovka Nike', 'poyabzal'], ['Sut 1 l', 'sovutgich'], ['Atir Dior', 'vitrina'], ['Whey protein', 'javon']];
   const h = hall({ products: list.flatMap(([n], i) => goods(6, n, `c${i}`)), categories: list.map(([n], i) => ({ id: `c${i}`, name: n })) });
-  const seen = new Map(h.plan().flatMap((x) => Array.from(x.items)).map((x) => [x.section, x.fixture]));
+  const seen = new Map(Array.from(h.plan()).map((z) => [z.name, z.bays[0].fixture]));
   for (const [name, fixture] of list) assert.equal(seen.get(name), fixture, name);
 });
 
-test('a big shop is split into halls of at most 60 and nothing is lost', () => {
+test('the whole shop stands in one hall: nothing is lost and no shelf is empty or overcrowded', () => {
   const products = Array.from({ length: 20 }, (_, c) => goods(17, 'Protein', `c${c}`)).flat();
-  const h = hall({ products, categories: Array.from({ length: 20 }, (_, c) => ({ id: `c${c}`, name: `Bo'lim ${c}` })) }), plan = h.plan();
-  assert.ok(plan.every((x) => x.items.length <= 60 && x.names.size <= 13));
-  assert.equal(new Set(plan.flatMap((x) => Array.from(x.items).map((i) => i.p.id))).size, products.length);
+  const h = hall({ products, categories: Array.from({ length: 20 }, (_, c) => ({ id: `c${c}`, name: `Bo'lim ${c}` })) });
+  assert.equal(new Set(onShelves(h)).size, products.length);
+  for (const b of bays(h)) { assert.equal(b.shelves.length, 4); for (const q of b.shelves) assert.ok(q.items.length >= 1 && q.items.length <= 5); }
+});
+
+test('a category is a run of racks, its sub-category a rack and the next level a labelled shelf', () => {
+  const categories = [{ id: 'k', name: 'Kiyim' }, { id: 'e', name: 'Erkaklar', parentId: 'k' }, { id: 'a', name: 'Ayollar', parentId: 'k' }, { id: 'e1', name: 'Ustki', parentId: 'e' }, { id: 'e2', name: 'Pastki', parentId: 'e' }, { id: 'a1', name: 'Ustki', parentId: 'a' }];
+  const plan = hall({ products: [...goods(6, 'Futbolka', 'e1'), ...goods(6, 'Futbolka', 'e2'), ...goods(12, 'Futbolka', 'a1')], categories }).plan();
+  assert.equal(plan.length, 1); assert.equal(plan[0].name, 'Kiyim');
+  const titles = Array.from(plan[0].bays).map((b) => b.title); assert.ok(titles.includes('Erkaklar') && titles.includes('Ayollar'), titles.join());
+  assert.ok(Array.from(plan[0].bays).flatMap((b) => Array.from(b.shelves).map((q) => q.label)).includes('Pastki'));
 });
 
 test('sold-out and hidden goods stay off the shelves', () => {
   const products = goods(9, 'Futbolka', 'a'); products[0].stock = 0; products[1].isVisible = false; products[2].img = '';
-  assert.equal(hall({ products, categories: [{ id: 'a', name: 'Kiyim' }] }).plan()[0].items.length, 6);
+  assert.equal(new Set(onShelves(hall({ products, categories: [{ id: 'a', name: 'Kiyim' }] }))).size, 6);
 });
 
 test('the free trial is off until released, once per shop and settings-only', () => {
