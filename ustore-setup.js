@@ -185,7 +185,7 @@ window.USetup = (() => {
   }
   // Namuna do'konda dizayn yasab kelgan bo'lsa (ustore-try.js cookie'si), yangi do'kon shundan boshlanadi. Bir marta ishlatiladi.
   function tryLook(live) {
-    const v = (doc.cookie.match(/(?:^|; )ustore_look=([^;]*)/) || [])[1]; if (!v || live.home || live.palette || live.tint) return null;
+    let v = ''; try { v = localStorage.getItem('ustore_look') || ''; } catch (_) { /* yopiq xotira */ } v ||= (doc.cookie.match(/(?:^|; )ustore_look=([^;]*)/) || [])[1]; if (!v || live.home || live.palette || live.tint) return null;
     const [ui, home, palette, tint, tintA, tintB] = v.split('.'), hex6 = (c) => (/^[0-9a-f]{6}$/i.test(c || '') ? `#${c.toLowerCase()}` : ''), u = UUI.list.find((x) => x.id === ui), wide = /(^|\.)ustr\.uz$/.test(location.hostname) ? '; domain=.ustr.uz' : ''; doc.cookie = `ustore_look=; path=/; max-age=0${wide}`; if (!u) return null;
     return { ui, home: u.homes.includes(home) ? home : u.homes[0], palette: u.palettes.some((p) => p.id === palette) ? palette : 'p1', tint: hex6(tint), tintA: hex6(tintA), tintB: hex6(tintB) };
   }

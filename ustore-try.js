@@ -15,8 +15,10 @@ window.UTry = (() => {
   /* Saqlash: "glass.sahna.p2.ff8800" */
   const pack = (s) => [s.ui, s.home || '', s.palette || 'p1', (s.tint || ''), (s.tint && s.tintA) || '', (s.tint && s.tintB) || ''].join('.').replace(/#/g, '');
   function unpack(v) { const [ui, home, palette, ...own3] = String(v || '').split('.'), hex6 = (c) => (/^[0-9a-f]{6}$/i.test(c || '') ? `#${c.toLowerCase()}` : ''), u = window.UUI?.list.find((x) => x.id === ui); if (!u) return null; return { ui, home: u.homes.includes(home) ? home : u.homes[0], palette: u.palettes.some((p) => p.id === palette) ? palette : 'p1', tint: hex6(own3[0]), tintA: hex6(own3[1]), tintB: hex6(own3[2]) }; }
-  const stored = () => unpack((doc.cookie.match(new RegExp(`(?:^|; )${KEY}=([^;]*)`)) || [])[1]);
-  function keep(s) { if (window.frameElement) return; const wide = /(^|\.)ustr\.uz$/.test(location.hostname) ? '; domain=.ustr.uz; secure' : ''; doc.cookie = `${KEY}=${pack(s)}; path=/; max-age=2592000; samesite=lax${wide}`; }
+  const box0 = () => { try { return localStorage.getItem(KEY) || ''; } catch (_) { return ''; } };
+  const stored = () => unpack(box0() || (doc.cookie.match(new RegExp(`(?:^|; )${KEY}=([^;]*)`)) || [])[1]);
+  // Saytda do'kon ustr.uz ichidagi alohida oynada turadi: cookie u yerdan o'tmaydi, localStorage esa sozlash ustasi bilan umumiy.
+  function keep(s) { if (window.frameElement) return; try { localStorage.setItem(KEY, pack(s)); } catch (_) { /* cookie qoladi */ } const wide = /(^|\.)ustr\.uz$/.test(location.hostname) ? '; domain=.ustr.uz; secure' : ''; doc.cookie = `${KEY}=${pack(s)}; path=/; max-age=2592000; samesite=lax${wide}`; }
 
   const now = () => UBuyer.style();
   function set(change, { quiet = false } = {}) {
@@ -89,6 +91,6 @@ window.UTry = (() => {
     });
     box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { open = false; draw(); } if (e.key === 'Enter' && e.target.matches('[data-name]')) e.target.blur(); e.stopPropagation(); });
   }
-  function start(first) { if (box) return; addEventListener('resize', fit, { passive: true }); box = doc.createElement('div'); box.id = 'ustore-try'; doc.body.append(box); bind(); const s = first || stored(); if (s) set(s); else draw(); }
+  function start(first, { fresh = false } = {}) { if (box) return; addEventListener('resize', fit, { passive: true }); box = doc.createElement('div'); box.id = 'ustore-try'; doc.body.append(box); bind(); const s = first || (fresh ? null : stored()); /* yangi kirgan odam do'konni asl holatida ko'radi */ if (s) set(s); else draw(); }
   return { start, set, stored, unpack, open() { open = true; draw(true); show(); } };
 })();

@@ -543,7 +543,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       },
     };
     // Barcha regionlar bo'yicha bitta tekis lug'at (aniq mos kelish uchun tez qidiruv).
-    const DISTRICT_RU_FLAT = Object.assign({}, TASHKENT_CITY_DISTRICTS_RU, ...Object.values(DISTRICT_RU_BY_REGION));
+    const DISTRICT_RU_FLAT = Object.assign({ "Yangihayot": "Янгихаётский район", "Sharof Rashidov": "Шараф-Рашидовский район", "Ko'kdala": "Кукдалинский район", "Tuproqqal'a": "Тупроккалинский район", "Taxiatosh": "Тахиаташский район", "Quvasoy shahri": "город Кувасай", "Nurafshon shahri": "город Нурафшан", "Shirin shahri": "город Ширин" }, TASHKENT_CITY_DISTRICTS_RU, ...Object.values(DISTRICT_RU_BY_REGION));
     // Haqiqiy filial ma'lumotidan (get_delivery_districts) kelgan yorliq har
     // doim ham lug'at kaliti bilan harfma-harf mos kelmasligi mumkin — shu
     // sabab "tumani"/"shahri" so'zini olib tashlab, bazaviy nom bo'yicha ham
@@ -565,13 +565,28 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     // shaklda yozadi — tanlovni tiklashda oddiy qat'iy string tenglik shu
     // sabab ishlamay qolib, foydalanuvchining tanlovi yo'qolib qolardi.
     // Bu "tumani"/"shahri" qo'shimchasini tashlab, mos variantni topadi.
-    function districtNormalizedKey(value) {
-      return String(value || '').trim().toLocaleLowerCase('uz').replace(/\s+(tumani|shahri)$/, '').trim();
+    // Filialning tumanini tanlangan tuman bilan solishtirish: serverdagi districtParts() bilan bir xil qoida
+    // (belgilar, "shaxar/shahri", "tuman/tumani" va ikki xil yozilgan nomlar).
+    const DISTRICT_ALIASES = { "m.ulug'bek": "mirzo ulug'bek", mirabad: "mirobod",
+  akkurgan: "oqqo'rg'on", pskent: "piskent", shaxrixon: "shahrixon", kuva: "quva", uchkuprik: "uchko'prik", angar: "angor",
+  xonka: "xonqa", xazorasp: "hazorasp", xozorasp: "hazorasp", "qo'nlikul": "qanliko'l", taqiyatosh: "taxiatosh", ellikqala: "ellikqal'a",
+  tayloq: "toyloq", "qo'shrobot": "qo'shrabot", "sh.rashidov": "sharof rashidov" };
+    const CITY_ONLY = new Set(['yangiyer', 'shirin', 'nurafshon']);
+    function districtKind(value) {
+      let base = String(value || '').trim().replace(/[ʻʼ‘’`]/g, "'").replace(/\s+/g, ' ').toLocaleLowerCase('uz').replace(/shaxrisabz/g, 'shahrisabz').replace(/\bshaxar\b/g, 'shahar').replace(/\bshaxri\b/g, 'shahri').replace(/\.\s+/g, '.'), kind = '';
+      if (/\s(?:shahar|shahri)$/.test(base)) { kind = 'city'; base = base.replace(/\s+\S+$/, ''); } else if (/\s(?:tuman|tumani|district)$/.test(base)) { kind = 'district'; base = base.replace(/\s+\S+$/, ''); }
+      base = DISTRICT_ALIASES[base] || base;
+      return { base, kind: CITY_ONLY.has(base) ? 'city' : kind };
+    }
+    function branchesInDistrict(list, district) {
+      const want = districtKind(district), same = list.map(row => ({ row, ...districtKind(row.district_or_city) })).filter(x => x.base === want.base), kinds = new Set(same.map(x => x.kind).filter(Boolean));
+      const kind = !want.kind && kinds.size === 1 ? [...kinds][0] : want.kind;
+      return same.filter(x => x.kind === kind || (!x.kind && kinds.size <= 1)).map(x => x.row);
     }
     function findMatchingDistrictOption(options, previousValue) {
       if (!previousValue) return null;
-      const key = districtNormalizedKey(previousValue);
-      return options.find(d => districtNormalizedKey(d) === key) || null;
+      const want = districtKind(previousValue), same = options.filter(d => districtKind(d).base === want.base);
+      return same.find(d => districtKind(d).kind === want.kind) || same[0] || null;
     }
 
     const TOP_LEVEL_REGIONS = REGION_DEFS.map(r => ({ id: r.code, nameUz: r.nameUz, nameRu: r.nameRu }));
@@ -1791,6 +1806,8 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     let checkoutReceiptSelectionVersion = 0;
     // 1.14: BTS/EMU filial tanlash — mijoz qo'lda manzil yozmaydi.
     let checkoutBranches = [];
+    let checkoutBranchesFailed = false; // so'rov yiqilsa "Filial topilmadi" deb aldamaymiz
+    const checkoutBranchCache = new Map(); // viloyat::pochta -> filiallar: tuman almashsa qayta so'ralmaydi
     let checkoutBranchesLoading = false;
     let checkoutBranchesLoadedFor = null; // `${regionKey}::${district}::${providerId}` — qayta yuklashni oldini olish uchun
     let checkoutSelectedBranch = null;
@@ -2495,7 +2512,9 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     function beginVisibleMutation() {}
     function endVisibleMutation() {}
     async function callApi(action, payload) {
-      if (browserBridge && !browserBridge.authenticated) {
+      const own = window.UDemo?.answer(action, payload); // namuna do'kon: shaxsiy amallar shu brauzerda qoladi
+      if (own) return own;
+      if (browserBridge && !(browserBridge.signedIn ?? browserBridge.authenticated)) {
         const guestActions = { create_order:'guest_create_order',discount_preview:'guest_discount_preview',get_delivery_branches:'guest_delivery_branches',get_delivery_districts:'guest_delivery_districts' };
         if (guestActions[action] && fulfillmentConfig.checkout?.enabled) action = guestActions[action];
       }
@@ -4435,7 +4454,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       updateHeaderChrome();
       window.UBuyer?.shell();
 
-      if (authReady && (!browserBridge || browserBridge.authenticated) && (!registeredUser || legalConsentRequired) && !isAdminMode && shopOpen && activePopupModal !== 'REGISTRATION') {
+      if (authReady && (!browserBridge || browserBridge.authenticated) && (!registeredUser || legalConsentRequired) && !isAdminMode && shopOpen && !window.UDemo?.on && activePopupModal !== 'REGISTRATION') {
         activePopupModal = 'REGISTRATION';
       }
 
@@ -9125,12 +9144,10 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       saveCheckoutDraft();
       checkoutSelectedBranch = null;
       renderCheckoutOptions();
-      checkoutBranches = [];
-      checkoutBranchesLoadedFor = null;
       const districtValue = document.getElementById('chk-district')?.value || '';
       if (districtValue && String(selectedDeliveryMethodId || '').startsWith('POST:')) {
         const regionKey = document.getElementById('chk-region-key')?.value || checkoutDraft.regionKey || 'tashkent_city';
-        loadCheckoutBranches(regionKey, selectedDeliveryMethodId.slice(5), districtValue);
+        loadCheckoutBranches(regionKey, selectedDeliveryMethodId.slice(5));
       } else {
         // 9-band: POST bo'lmagan (yoki hali usul tanlanmagan) holatda filial
         // paneli KO'RSATILMASLIGI kerak — avval bu yerda renderBranchPicker()
@@ -9157,36 +9174,35 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const districtValue = document.getElementById('chk-district')?.value || '';
       if (methodId?.startsWith('POST:') && districtValue) {
         const regionKey = document.getElementById('chk-region-key')?.value || checkoutDraft.regionKey || 'tashkent_city';
-        loadCheckoutBranches(regionKey, methodId.slice(5), districtValue);
+        loadCheckoutBranches(regionKey, methodId.slice(5));
       }
     }
 
-    async function loadCheckoutBranches(regionKey, providerId, districtValue) {
-      const cacheKey = `${regionKey}::${districtValue || ''}::${providerId}`;
-      if (checkoutBranchesLoadedFor === cacheKey) return;
-      // 5.7: bu so'rovning shaxsiy raqami — javob qaytganda joriy
-      // hisoblagich bilan solishtiriladi; agar shu orada region/tuman/provider
-      // qayta o'zgargan (va yangi so'rov boshlangan) bo'lsa, bu (eski) javob
-      // e'tiborsiz qoldiriladi va UI holatini bosib yubormaydi.
+    // Viloyatdagi hamma filial bir marta olinadi, tuman bo'yicha shu yerda ajratiladi: tuman almashtirish
+    // yangi so'rov qilmaydi va tumanda filial bo'lmasa, yaqinlari ko'rsatiladi.
+    async function loadCheckoutBranches(regionKey, providerId) {
+      const cacheKey = `${regionKey}::${providerId}`;
+      if (checkoutBranchesLoadedFor === cacheKey && !checkoutBranchesFailed) return renderBranchPicker();
+      // 5.7: bu so'rovning shaxsiy raqami — region/pochta orada almashgan bo'lsa,
+      // kech kelgan (eski) javob e'tiborsiz qoldiriladi.
       const requestId = ++branchRequestSeq;
-      checkoutBranchesLoading = true;
-      checkoutBranchSearch = '';
+      checkoutBranchesLoading = true; checkoutBranchesFailed = false;
+      checkoutBranchesLoadedFor = cacheKey;
       renderBranchPicker();
       try {
-        const result = await callApi('get_delivery_branches', { regionKey, provider: providerId, district: districtValue || undefined });
+        const rows = checkoutBranchCache.get(cacheKey) || (await callApi('get_delivery_branches', { regionKey, provider: providerId })).branches || [];
+        if (rows.length) checkoutBranchCache.set(cacheKey, rows);
         if (requestId !== branchRequestSeq) return; // stale javob — e'tiborsiz
-        checkoutBranches = result.branches || [];
-        checkoutBranchesLoadedFor = cacheKey;
+        checkoutBranches = rows;
       } catch (e) {
         if (requestId !== branchRequestSeq) return;
         console.error('Filiallarni yuklashda xato:', e);
-        checkoutBranches = [];
-        checkoutBranchesLoadedFor = null;
+        checkoutBranches = []; checkoutBranchesFailed = true;
       } finally {
-        if (requestId === branchRequestSeq) checkoutBranchesLoading = false;
-        renderBranchPicker();
+        if (requestId === branchRequestSeq) { checkoutBranchesLoading = false; renderBranchPicker(); }
       }
     }
+    function retryCheckoutBranches() { checkoutBranchesLoadedFor = null; renderBranchPicker(); }
 
     function branchMatchesSearch(branch, query) {
       if (!query || !query.trim()) return true;
@@ -9206,14 +9222,22 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
     }
 
     function renderBranchListHTML() {
-      if (checkoutBranchesLoading) return `<p class="p-3 text-center text-gray-400">${tr('Yuklanmoqda...', 'Загрузка...')}</p>`;
-      const filtered = checkoutBranches.filter(b => branchMatchesSearch(b, checkoutBranchSearch));
-      if (!filtered.length) return `<p class="p-3 text-center text-gray-400">${tr("Filial topilmadi.", 'Филиалы не найдены.')}</p>`;
-      return filtered.map(b => `
+      const say = (text, extra = '') => `<p class="p-3 text-center text-gray-400">${text}</p>${extra}`;
+      const district = document.getElementById('chk-district')?.value || '';
+      if (checkoutBranchesLoading) return say(tr('Yuklanmoqda...', 'Загрузка...'));
+      if (checkoutBranchesFailed) return say(tr('Filiallar yuklanmadi. Birozdan keyin qayta urinib ko‘ring.', 'Филиалы не загрузились. Попробуйте чуть позже.'), `<button type="button" onclick="retryCheckoutBranches()" class="w-full p-2.5 bg-white font-bold text-center">${tr('Qayta urinish', 'Повторить')}</button>`);
+      if (!district) return say(tr('Avval tumanni tanlang.', 'Сначала выберите район.'));
+      const row = b => `
         <button type="button" onclick="selectCheckoutBranch(${b.id})" class="w-full text-left p-2.5 ${checkoutSelectedBranch?.id === b.id ? 'bg-blue-50' : 'bg-white'}">
           <p class="font-bold">${escapeHtml(branchNameLabel(b))}</p>
           <p class="text-[10px] text-gray-500">${escapeHtml(branchDistrictLabel(b))} — ${escapeHtml(branchAddressLabel(b))}</p>
-        </button>`).join('');
+        </button>`;
+      const near = branchesInDistrict(checkoutBranches, district), rest = checkoutBranches.filter(b => !near.includes(b));
+      // Qidiruv butun viloyat bo'yicha: tanlangan tuman birinchi turadi.
+      if (checkoutBranchSearch.trim()) return [...near, ...rest].filter(b => branchMatchesSearch(b, checkoutBranchSearch)).map(row).join('') || say(tr('Filial topilmadi.', 'Филиалы не найдены.'));
+      if (near.length) return near.map(row).join('');
+      const post = escapeHtml(String(selectedDeliveryMethodId || '').slice(5));
+      return rest.length ? say(tr(`Bu tumanda ${post} filiali yo‘q. Boshqa filiallar:`, `В этом районе нет филиала ${post}. Другие филиалы:`)) + rest.map(row).join('') : say(tr(`Bu hududda ${post} filiali yo‘q.`, `В этой области нет филиалов ${post}.`));
     }
 
     function renderBranchPicker() {
@@ -9225,6 +9249,9 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const wrap = document.getElementById('chk-branch-wrap');
       if (wrap) wrap.classList.toggle('hidden', !isPost);
       if (!isPost) return;
+      // Saqlangan tanlov tiklanganda ham (savat yopib-ochilganda) filiallar shu yerda so'raladi.
+      const regionKey = document.getElementById('chk-region-key')?.value || checkoutDraft.regionKey || 'tashkent_city', providerId = selectedDeliveryMethodId.slice(5);
+      if (checkoutBranchesLoadedFor !== `${regionKey}::${providerId}`) return void loadCheckoutBranches(regionKey, providerId);
       const listEl = document.getElementById('chk-branch-list');
       if (listEl) listEl.innerHTML = renderBranchListHTML();
       renderSelectedBranchSummary();
@@ -9371,6 +9398,9 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
                 <div id="chk-receipt-wrap">${renderReceiptPicker(true)}</div>
               ` : ''}
             </div>`;
+        } else if (selectedPayment && window.UDemo?.on) {
+          cardDetails.classList.remove('hidden');
+          cardDetails.innerHTML = UDemo.payNote();
         } else if (selectedPayment?.id === 'CLICK') {
           cardDetails.classList.remove('hidden');
           cardDetails.innerHTML = `
@@ -9715,7 +9745,7 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
         checkoutBranchesLoadedFor = null;
         checkoutDistrictOptions = [];
         checkoutDistrictOptionsLoadedFor = null;
-        const autoPayInfo = selectedPayment.id === 'CLICK' ? { kind: 'CLICK' }
+        const autoPayInfo = window.UDemo?.on ? null : selectedPayment.id === 'CLICK' ? { kind: 'CLICK' }
           : selectedPayment.id === 'PAYME' && newOrder.payment?.paymeCheckoutUrl ? { kind: 'PAYME', url: newOrder.payment.paymeCheckoutUrl }
           : selectedPayment.id === 'UZUM' && newOrder.payment?.uzumPaymentUrl ? { kind: 'UZUM', url: newOrder.payment.uzumPaymentUrl }
           : null;
@@ -9808,13 +9838,13 @@ Men tovarlar ro'yxatini yubormagunimcha katalog tuzmang.`;
       const guest = order.isGuest && /^\d{10}$/.test(order.guestTrackingCode || '');
       const reviewing = order.hasReceipt || isReceiptPendingReview(order);
       const description = reviewing ? tr('Chekingiz qabul qilindi. Do‘kon uni tekshirgach to‘lov holati yangilanadi.','Чек получен. После проверки магазин обновит статус оплаты.') : tr('Do‘kon buyurtmangizni ko‘rib chiqadi va siz bilan bog‘lanadi.','Магазин обработает заказ и свяжется с вами.');
-      const provider = payment?.kind;
+      const demo = !!window.UDemo?.on, provider = payment?.kind;
       const payButton = payment?.url && ['PAYME','UZUM'].includes(provider) ? `<button type="button" class="fc-btn-primary" onclick="openSafeExternalUrl(decodeURIComponent('${encodeURIComponent(payment.url).replace(/'/g,'%27')}'))">${tr('To‘lash','Оплатить')} · ${provider==='PAYME'?'Payme':'Uzum'}</button>` : '';
       const check = typeof UMotion !== 'undefined'
         ? `<div class="fc-order-success-check um-host">${UMotion.successMark(`order:${order.id || order.orderNumber || order.createdAt || ''}`)}</div>`
         : `<div class="fc-order-success-check" aria-hidden="true">${fcIcon('<path d="m6 12 4 4 8-8"/>','w-7 h-7')}</div>`;
       const details = guest ? `<div class="fc-guest-code"><span>${tr('Buyurtmani kuzatish kodi','Код отслеживания заказа')}</span><strong>${order.guestTrackingCode}</strong><button type="button" onclick="copyGuestTrackingCode()">${fcIcon('<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V3H3v13h5"/>','w-4 h-4')}${tr('Nusxalash','Копировать')}</button></div><p class="fc-guest-code-note">${tr('Kodni saqlab qo‘ying — buyurtma holatini u orqali tekshirasiz.','Сохраните код — по нему можно проверить статус заказа.')}</p>` : `<div class="fc-success-order-number">${tr('Buyurtma','Заказ')} <b>#${escapeHtml(order.id)}</b></div>`;
-      return checkoutDialogHtml(tr('Buyurtmangiz qabul qilindi!','Ваш заказ принят!'),`${check}<p class="fc-success-store">${escapeHtml(shopDisplayName())}</p><p>${description}</p>${details}${provider==='CLICK'?`<p>${tr('To‘lovni Click ilovangizda tasdiqlang.','Подтвердите оплату в приложении Click.')}</p>`:''}${payButton}<div class="fc-success-actions"><button type="button" class="fc-btn-primary" onclick="finishOrderSuccess('orders')">${tr(guest?'Buyurtmani kuzatish':'Buyurtmalarda ko‘rish',guest?'Отследить заказ':'Мои заказы')}</button><button type="button" class="fc-btn-secondary" onclick="finishOrderSuccess('home')">${tr('Do‘konga qaytish','Вернуться в магазин')}</button></div>${guest?guestContactLinksHtml():''}`);
+      return checkoutDialogHtml(tr('Buyurtmangiz qabul qilindi!','Ваш заказ принят!'),`${check}<p class="fc-success-store">${escapeHtml(shopDisplayName())}</p>${demo ? UDemo.doneNote() : `<p>${description}</p>`}${details}${provider==='CLICK'?`<p>${tr('To‘lovni Click ilovangizda tasdiqlang.','Подтвердите оплату в приложении Click.')}</p>`:''}${payButton}<div class="fc-success-actions"><button type="button" class="fc-btn-primary" onclick="finishOrderSuccess('orders')">${tr(guest?'Buyurtmani kuzatish':'Buyurtmalarda ko‘rish',guest?'Отследить заказ':'Мои заказы')}</button><button type="button" class="fc-btn-secondary" onclick="finishOrderSuccess('home')">${tr('Do‘konga qaytish','Вернуться в магазин')}</button>${demo ? UDemo.site() : ''}</div>${guest?guestContactLinksHtml():''}`);
     }
     async function copyGuestTrackingCode() {
       if (await copyTextToClipboard(guestTrackingCode)) showActionToast(tr('Kod nusxalandi','Код скопирован'),'success');
@@ -22150,6 +22180,7 @@ if (activePopupModal === 'LOGO_CROP') {
       try {
         // boot endi faqat auth + foydalanuvchi holati + shop settings. Orders/users/admins bu yerda yuklanmaydi.
         const bootData = await callApi('boot', {});
+        if (bootData.demo && !bootData.isAdmin) { await ensureScript('./ustore-demo.js?v=1'); UDemo.start(bootData); }
         currentTgId = bootData.tgId;
         isSuperAdmin = bootData.isSuperAdmin;
         staffRole = bootData.staffRole || null;
@@ -22267,6 +22298,7 @@ if (activePopupModal === 'LOGO_CROP') {
       if (browserBridge && /^\/(product|bundle|promotion)\//.test(String(browserBridge.initialRoute || ''))) await catalogPromise;
       if (browserBridge) window.USTORE_APPLY_WEB_ROUTE(browserBridge.initialRoute);
       initialViewReady = true;
+      window.UDemo?.ready();
       loadFavorites(); // Product cards are mounted; refresh hearts without an early empty render.
       loadRecentViews();
       // (catalogPromise xatosi endi yuqorida, yaratilgan joyida ushlanadi.)

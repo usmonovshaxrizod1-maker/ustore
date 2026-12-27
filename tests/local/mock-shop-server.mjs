@@ -35,8 +35,10 @@ const REGIONS = [['tashkent_city', 'Toshkent shahri'], ['samarkand', 'Samarqand'
 const sellable = db.products.filter((p) => Number(p.price) > 0);
 db.rewards = [];
 db.hallUntil = new Date(Date.now() + 20 * DAY).toISOString(); // mahalliy sinovda 3D zal yoqilgan
-db.domains = [{ id: 'dom-1', kind: 'SUBDOMAIN', hostname: 'fitcore.ustr.uz', status: 'ACTIVE', dnsStatus: 'VERIFIED', tlsStatus: 'ACTIVE', isPrimary: true, dnsRecords: [] }];
-db.orders = Array.from({ length: 150 }, (_, i) => {
+db.domains = [{ id: 'dom-1', kind: 'SUBDOMAIN', hostname: dataFile === sampleFile ? 'namuna.ustr.uz' : 'fitcore.ustr.uz', status: 'ACTIVE', dnsStatus: 'VERIFIED', tlsStatus: 'ACTIVE', isPrimary: true, dnsRecords: [] }];
+// Namuna do'kon buyurtmasiz ochiladi. Hisobotlarni sinash uchun: USTORE_LOCAL_ORDERS=150
+const fakeOrders = Number(process.env.USTORE_LOCAL_ORDERS ?? (dataFile === sampleFile ? 0 : 150));
+db.orders = Array.from({ length: fakeOrders }, (_, i) => {
   const ageDays = Math.floor(rnd() ** 1.4 * 75);
   const createdAt = new Date(Date.now() - ageDays * DAY - Math.floor(rnd() * 9) * 3600000);
   const items = Array.from({ length: 1 + Math.floor(rnd() * 3) }, () => {
@@ -63,6 +65,10 @@ function order(o) {
     receiptReviewStatus: 'PENDING', receiptRejectReason: null, promoCode: null, promoDiscount: 0, tierDiscount: 0, vipDiscount: 0, tierId: null, tierSnapshot: null, discountSource: null, giftSnapshot: null, returnRequest: null, ...o };
 }
 
+const filialFile = path.join(path.dirname(sampleDir), 'filial.json'), filials = fs.existsSync(filialFile) ? JSON.parse(fs.readFileSync(filialFile, 'utf8')) : [];
+// Tuman nomlarini haqiqiy serverdagi kodning o'zi ajratadi.
+const shopApi = fs.readFileSync(path.join(root, 'supabase/functions/shop-api/index.ts'), 'utf8'), cut = (from, to) => shopApi.slice(shopApi.indexOf(from), shopApi.indexOf(to, shopApi.indexOf(from)));
+const districtLabels = new Function('data', (await import('esbuild')).transformSync(`${cut('const DISTRICT_BASE_ALIASES', '// ---- Storage paths')}\n${cut('const parts = (data || []).map((r: any) => districtParts', 'return json({ districts })')}`, { loader: 'ts' }).code + '\nreturn districts;');
 const live = (p) => p && !p.deleted_at && p.status !== 'DELETED';
 const product = (id) => db.products.find((p) => p.id === id);
 const inRange = (payload = {}) => {
@@ -99,7 +105,7 @@ const actions = {
       featuredCategories: (s.featured_category_ids || []).filter((e) => e?.categoryId), customerCancelCutoff: s.customer_cancel_cutoff || 'BEFORE_SHIPPED', customerCancellationEnabled: s.customer_cancellation_enabled !== false, returnRequestsEnabled: s.return_requests_enabled !== false,
       returnWindowDays: s.return_window_days || 7, returnPolicyText: s.return_policy_text, allowDiscountCombining: !!s.allow_discount_combining, maxCombinedDiscountPercent: s.max_combined_discount_percent, hasActivePromoCodes: db.promos.some((x) => x.isActive), customCategoryIcons: [], pendingStaffInvite: null,
       shopContact: { name: s.name, address: s.address, addressRu: s.address_ru, coordinates: s.coordinates, phone: s.phone, phone2: s.phone_2, phone3: s.phone_3, instagram: s.instagram, telegram: s.telegram, facebook: s.facebook, about: s.about, email: s.email, youtube: s.youtube, tiktok: s.tiktok, startMessage: s.start_message, startImageUrl: s.start_image_url, workHours: s.work_hours },
-      hallUntil: db.hallUntil, hallTried: !!db.hallTried, hallOffer: true, lowStockThreshold: s.low_stock_threshold ?? 5, fulfillmentConfig: s.fulfillment_config || {}, designSettings: { themeId: db.design.theme_id || 'minimal', colors: colorsOf(), style: db.design.style || {} }, homeView: homeView(), shopStyle: db.design.style || {}, legalDocuments: [], legalConsentRequired: false, profile: db.profile, shopOpen: db.setup?.open !== false, setup: admin ? db.setup : null };
+      hallUntil: db.hallUntil, hallTried: !!db.hallTried, hallOffer: true, lowStockThreshold: s.low_stock_threshold ?? 5, fulfillmentConfig: s.fulfillment_config || {}, designSettings: { themeId: db.design.theme_id || 'minimal', colors: colorsOf(), style: db.design.style || {} }, homeView: homeView(), shopStyle: db.design.style || {}, legalDocuments: [], legalConsentRequired: false, profile: db.profile, shopOpen: db.setup?.open !== false, setup: admin ? db.setup : null, demo: db.design.demo === true };
   },
   get_catalog: (p, role) => ({ products: db.products.filter((x) => live(x) && (role === 'admin' || x.is_visible !== false)), categories: db.categories.filter((c) => !c.deleted_at) }),
   edit_product_field({ productId, field, value, ...rest }) { const row = product(productId); if (!row) throw new Error('product_not_found'); row[FIELD[field] || field] = value; for (const [k, v] of Object.entries(rest)) if (FIELD[k]) row[FIELD[k]] = v; if (field === 'stock') row.status = Number(value) > 0 ? 'ACTIVE' : 'OUT_OF_STOCK'; return { product: row }; },
@@ -130,7 +136,7 @@ const actions = {
     const since = (d) => db.orders.filter((o) => Date.parse(o.createdAt) >= Date.now() - d * DAY), { from, to, rows } = inRange(p), P = db.products.filter(live);
     const low = P.filter((x) => x.stock > 0 && x.stock <= 5), out = P.filter((x) => !(x.stock > 0)), today = db.orders.filter((o) => o.createdAt.slice(0, 10) === now().slice(0, 10));
     return { subscriptionDaysLeft: 24, sales: { today: sum(today), todayCount: today.length, week: sum(since(7)), weekCount: since(7).length, days30: sum(since(30)), days30Count: since(30).length, month: sum(since(27)), monthCount: since(27).length, allTime: sum(db.orders), allTimeCount: db.orders.length }, orders: buckets(db.orders), activeOrders: db.orders.filter((o) => ['NEW', 'PROCESSING'].includes(o.status)).length,
-      products: { total: P.length, lowStock: low.length, lowStockIds: low.map((x) => x.id), outOfStock: out.length, outOfStockIds: out.map((x) => x.id), bestSellers: topProducts(db.orders).slice(0, 5) }, customers: { total: NAMES.length, new30d: 4, repeat: 8, top: [], all: [] }, regions: group(db.orders, (o) => [o.delivery.regionKey, o.delivery.regionLabel, o.payableTotal]),
+      products: { total: P.length, lowStock: low.length, lowStockIds: low.map((x) => x.id), outOfStock: out.length, outOfStockIds: out.map((x) => x.id), bestSellers: topProducts(db.orders).slice(0, 5) }, customers: { total: fakeOrders ? NAMES.length : 0, new30d: fakeOrders ? 4 : 0, repeat: fakeOrders ? 8 : 0, top: [], all: [] }, regions: group(db.orders, (o) => [o.delivery.regionKey, o.delivery.regionLabel, o.payableTotal]),
       selectedRange: { period: p.period, dateFrom: new Date(from).toISOString(), dateTo: new Date(to).toISOString(), sales: { amount: sum(rows), count: rows.length }, orders: buckets(rows), products: { revenueByProduct: topProducts(rows) } }, todayOrders: today.length, todayOrderTotal: sum(today), monthOrders: since(27).length, monthOrderTotal: sum(since(27)), outOfStock: out.length, lowStock: low.length, lowStockThreshold: 5, generatedAt: now() };
   },
   get_admin_action_center: () => ({ newOrders: db.orders.filter((o) => o.status === 'NEW').length, pendingReceipts: 0, supportPending: 0, lowStock: 12 }),
@@ -140,7 +146,7 @@ const actions = {
     return { period: p.period, dateFrom: new Date(from).toISOString(), dateTo: new Date(to).toISOString(), totalSales: sum(rows), orderCount: rows.length, completedOrders: b.DELIVERED, newOrders: b.NEW, cashFlow: cash(rows), cancelledOrders: b.CANCELLED, cancellationRate: rows.length ? b.CANCELLED / rows.length * 100 : 0, avgOrderValue: ok.length ? sum(rows) / ok.length : 0, totalUnitsSold: lines(rows).reduce((s, x) => s + x.qty, 0), totalCustomers: new Set(rows.map((o) => o.tgId)).size, newCustomers: 4, repeatCustomers: 8,
       topProduct: top[0] || null, topRegion: reg[0] || null, topPaymentMethod: pay[0] || null, salesTimeline: timeline(rows, from, to), paymentBreakdown: pay, regionBreakdown: reg, topProducts: top.slice(0, 10), orderStatuses: Object.entries(b).map(([status, count]) => ({ status, count })), prevTimeline: timeline(prev, from - (to - from), from), months: months(), salesGoal: db.salesGoal || 0,
       weekdaySales: Array.from({ length: 7 }, (_, i) => { const r = ok.filter((o) => (new Date(o.createdAt).getUTCDay() + 6) % 7 === i); return { salesAmount: sum(r), orderCount: r.length }; }),
-      comparison: { totalSalesChangePercent: pct(sum(rows), sum(prev)), orderCountChangePercent: pct(rows.length, prev.length), avgOrderChangePercent: 3.1, customersChangePercent: -8, previousSales: sum(prev) } };
+      comparison: { totalSalesChangePercent: pct(sum(rows), sum(prev)), orderCountChangePercent: pct(rows.length, prev.length), avgOrderChangePercent: rows.length ? 3.1 : null, customersChangePercent: rows.length ? -8 : null, previousSales: sum(prev) } };
   },
   hall_try() { if (db.hallTried) throw new Error('hall_already_tried'); db.hallTried = true; db.hallUntil = new Date(Date.now() + 3 * DAY).toISOString(); return { ok: true, hallUntil: db.hallUntil }; },
   // Domen: qo'shiladi, ikkinchi tekshiruvda qator topiladi, uchinchisida tayyor bo'ladi.
@@ -163,9 +169,9 @@ const actions = {
   cutout_accept: ({ tickets }) => { db.cuts = (db.cuts || 0) + tickets.length; return { ok: true, left: 200 - db.cuts, quota: 200 }; },
   set_sales_goal: (p) => { db.salesGoal = p.goal; return { ok: true, salesGoal: p.goal }; },
   get_sales_report(p) { const { from, to, rows } = inRange(p), ok = rows.filter((o) => o.status !== 'CANCELLED'); return { period: p.period, dateFrom: new Date(from).toISOString(), dateTo: new Date(to).toISOString(), totalSales: sum(rows), totalOrders: rows.length, soldOrderCount: ok.length, cashFlow: cash(rows), avgOrderValue: ok.length ? sum(rows) / ok.length : 0, salesTimeline: timeline(rows, from, to), byRegion: group(ok, (o) => [o.delivery.regionKey, o.delivery.regionLabel, o.payableTotal]), byProduct: topProducts(rows), byPaymentMethod: group(ok, (o) => [o.payMethod, o.payment.label, o.payableTotal]), byStatus: Object.entries(buckets(rows)).map(([status, count]) => ({ status, orderCount: count, salesAmount: sum(rows.filter((o) => o.status === status)) })) }; },
-  get_customer_report(p) { const { rows } = inRange(p); const c = group(rows, (o) => [o.tgId, o.user, o.payableTotal]).map((x) => ({ tgId: x.key, name: x.name, phone: '+998901112233', totalSpent: x.revenue, successfulOrders: x.orders, orderCount: x.orders, lastOrderAt: now() })); return { piiVisible: true, kpi: { totalCustomers: c.length, newCustomers: 4, repeatCustomers: 8, oneTimeCustomers: 2, avgCustomerSpend: 540000, topSpender: c[0] }, segment: p.segment, page: 1, pageSize: 20, totalCount: c.length, totalPages: 1, customers: c }; },
+  get_customer_report(p) { const { rows } = inRange(p); const c = group(rows, (o) => [o.tgId, o.user, o.payableTotal]).map((x) => ({ tgId: x.key, name: x.name, phone: '+998901112233', totalSpent: x.revenue, successfulOrders: x.orders, orderCount: x.orders, lastOrderAt: now() })); return { piiVisible: true, kpi: { totalCustomers: c.length, newCustomers: Math.min(4, c.length), repeatCustomers: Math.min(8, c.length), oneTimeCustomers: Math.min(2, c.length), avgCustomerSpend: c.length ? 540000 : 0, topSpender: c[0] }, segment: p.segment, page: 1, pageSize: 20, totalCount: c.length, totalPages: 1, customers: c }; },
   get_product_report(p) { const { rows } = inRange(p); const t = topProducts(rows); return { view: p.view, totalSales: sum(rows), page: 1, pageSize: 20, totalCount: t.length, totalPages: 1, products: t.slice(0, 20).map((x, i) => ({ ...x, currentStock: product(x.key)?.stock ?? null, stockState: product(x.key)?.stock > 5 ? 'OK' : product(x.key)?.stock > 0 ? 'LOW' : 'OUT', unitsSoldDelta: (i % 5) - 2 })) }; },
-  get_users_summary: () => ({ users: NAMES.map((n, i) => ({ tgId: String(9000 + i), tg_id: String(9000 + i), firstName: n.split(' ')[0], lastName: n.split(' ')[1], name: n, phone: '+998901112233', ordersCount: 3 + i, totalSpent: 400000 * (i + 1), isBlocked: false, lastSeenAt: now() })) }),
+  get_users_summary: () => ({ users: (fakeOrders ? NAMES : []).map((n, i) => ({ tgId: String(9000 + i), tg_id: String(9000 + i), firstName: n.split(' ')[0], lastName: n.split(' ')[1], name: n, phone: '+998901112233', ordersCount: 3 + i, totalSpent: 400000 * (i + 1), isBlocked: false, lastSeenAt: now() })) }),
   get_warehouse_summary: () => { const P = db.products.filter(live), low = P.filter((x) => x.stock > 0 && x.stock <= 5), out = P.filter((x) => !(x.stock > 0)); return { totalProducts: P.length, totalStock: P.reduce((s, x) => s + (Number(x.stock) || 0), 0), lowStock: low.length, lowStockIds: low.map((x) => x.id), outOfStock: out.length, outOfStockIds: out.map((x) => x.id), lowStockThreshold: 5, generatedAt: now() }; },
   marketing_summary: () => { const c = { featured: (db.settings.featured_category_ids || []).length, banners: db.banners.length, bundles: db.bundles.length, promos: db.promos.length, tiers: db.tierGroups.length, gifts: db.gifts.length, personal: db.personal.length }; return { counts: c, activeCounts: c, activeTotal: c.banners + c.bundles + c.promos + c.tiers + c.gifts + c.personal }; },
   get_campaign_detail: ({ kind, id }) => { const b = db.bundles.find((x) => x.id === id), c = db.promos.find((x) => x.id === id); return kind === 'BUNDLE' ? { kind, bundle: b } : { kind, promotion: c && { ...c, previewProducts: db.products.filter((x) => x.old_price).slice(0, 8) } }; },
@@ -179,7 +185,9 @@ const actions = {
   create_order(p) { const items = (p.items || []).map((x) => { const r = product(x.productId || x.id); return { ...x, productId: r?.id, name: r?.name, img: r?.img, price: Number(r?.price) || 0, qty: Number(x.qty) || 1 }; }); const subtotal = items.reduce((s, x) => s + x.price * x.qty, 0); const guest = !!p.guest; const o = order({ id: 200000 + db.orders.length, tgId: '9001', user: p.name || 'Sinov Mijoz', phone: p.phone || '+998901234567', region: p.region, address: p.address, items, subtotal, deliveryFee: 0, status: 'NEW', paymentStatus: 'PENDING', payMethod: p.payMethod || 'CASH', createdAt: now(), isGuest: guest, guestTrackingCode: guest ? '1234567890' : null, delivery: { regionKey: 'tashkent_city', regionLabel: 'Toshkent shahri' } }); db.orders.unshift(o); return { order: o }; },
   discount_preview: ({ items = [] }) => ({ source: null, subtotal: items.reduce((s, x) => s + (Number(product(x.productId || x.id)?.price) || 0) * (x.qty || 1), 0), totalDiscount: 0, promoDiscount: 0, tierDiscount: 0, vipDiscount: 0, vipInfo: null, allowCombining: false, nextTier: null, gift: null }),
   get_checkout_draft: (p, role) => ({ draft: db.drafts[role] || null }), save_checkout_draft: (p, role) => { db.drafts[role] = { step: p.step || 1, payload: p.payload || p.draft || {}, cartSignature: p.cartSignature, updatedAt: now() }; return { ok: true }; }, clear_checkout_draft: (p, role) => { delete db.drafts[role]; return { ok: true }; },
-  get_delivery_districts: () => ({ districts: [] }), get_delivery_branches: () => ({ branches: [] }),
+  // Haqiqiy filiallar ro'yxati (ochiq ma'lumot) lokal-nusxa/filial.json da turadi.
+get_delivery_districts: ({ regionKey }) => ({ districts: districtLabels(filials.filter((b) => b.region === regionKey)) }),
+  get_delivery_branches: ({ regionKey, provider }) => ({ branches: filials.filter((b) => b.region === regionKey && b.provider === provider) }),
   get_favorites: (p, role) => ({ productIds: db.favorites[role] }), toggle_favorite: ({ productId }, role) => { const f = db.favorites[role]; const i = f.indexOf(productId); if (i >= 0) f.splice(i, 1); else f.unshift(productId); return { ok: true, isFavorite: i < 0 }; },
   get_recent_views: (p, role) => ({ productIds: db.recent[role] }), record_product_view: ({ productId }, role) => { db.recent[role] = [productId, ...db.recent[role].filter((x) => x !== productId)].slice(0, 30); return { ok: true }; },
   get_design_draft: () => ({ ok: true, live: { themeId: db.design.theme_id || 'minimal', colors: colorsOf(), homeView: homeView(), style: db.design.style || {} }, designDraft: db.designDraft }),
@@ -202,6 +210,8 @@ const actions = {
 const extra = path.join(root, 'tests/local/mock-extra.mjs');
 if (fs.existsSync(extra)) Object.assign(actions, (await import('./mock-extra.mjs')).default({ db, product, live, uid, now, sum, inRange, order }));
 
+// Haqiqiy serverdagi DEMO_BLOCKED_ACTIONS ro'yxatining o'zi.
+const DEMO_BLOCKED = new Set(fs.readFileSync(path.join(root, 'supabase/functions/shop-api/index.ts'), 'utf8').match(/DEMO_BLOCKED_ACTIONS = new Set\(\[([\s\S]*?)\]\)/)[1].match(/[a-z_]+/g));
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript', css: 'text/css; charset=utf-8', json: 'application/json', svg: 'image/svg+xml', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', woff2: 'font/woff2', ico: 'image/x-icon', wasm: 'application/wasm', txt: 'text/plain' };
 function shopPage(url) {
   const role = url.searchParams.get('role') === 'user' ? 'user' : 'admin';
@@ -231,10 +241,11 @@ http.createServer(async (req, res) => {
       const { action, payload = {}, initData = '' } = JSON.parse(body || '{}'); const role = initData.split(':')[1] === 'user' ? 'user' : 'admin';
       useShop(url.searchParams.get('bot_id') || initData.split(':')[2]);
       if (!actions[action]) { db.unknown[action] = (db.unknown[action] || 0) + 1; return send(200, '{"ok":true}'); }
+      if (role === 'user' && db.design.demo === true && DEMO_BLOCKED.has(action)) { db.refused = (db.refused || 0) + 1; return send(403, '{"error":"demo_shop"}'); }
       try { return send(200, JSON.stringify(actions[action](payload, role) ?? { ok: true })); } catch (e) { return send(400, JSON.stringify({ error: e.message })); }
     }
     if (url.pathname.startsWith('/__namuna/')) { const f = path.join(sampleDir, 'rasm', path.basename(decodeURIComponent(url.pathname))); if (!fs.existsSync(f)) return send(404, '{}'); res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'max-age=3600', 'access-control-allow-origin': '*' }); return res.end(fs.readFileSync(f)); }
-    if (url.pathname === '/__state') return send(200, JSON.stringify({ unknown: db.unknown, orders: db.orders.length, products: db.products.filter(live).length }));
+    if (url.pathname === '/__state') return send(200, JSON.stringify({ unknown: db.unknown, refused: db.refused || 0, favorites: db.favorites.user.length, tickets: db.tickets.length, orders: db.orders.length, products: db.products.filter(live).length }));
     if (url.pathname === '/') { if (!url.searchParams.get('bot_id')) { url.searchParams.set('bot_id', '1'); res.writeHead(302, { location: url.pathname + url.search }); return res.end(); } if (url.searchParams.get('reset')) { useShop('1'); shops[2] = blank(); } return send(200, shopPage(url), TYPES.html); }
     const file = path.join(root, decodeURIComponent(url.pathname)); if (!file.startsWith(root)) return send(403, '{}');
     const target = fs.existsSync(file) && fs.statSync(file).isDirectory() ? path.join(file, 'index.html') : file;

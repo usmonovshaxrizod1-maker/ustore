@@ -499,8 +499,9 @@ test('9-band: "Uyga yetkazish" (non-POST) delivery never shows the "Filialni tan
 
 test('10-band: checkout district selection survives the async normalized-list re-render — matched by a suffix-insensitive key ("Olmazor" == "Olmazor tumani"), not brittle exact string equality that silently drops the selection', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'ustore-shop-app.js'), 'utf8');
-  assert.match(app, /function districtNormalizedKey\(value\)/, 'must be a real reusable helper, not inline duplicated logic');
-  assert.match(app, /replace\(\/\\s\+\(tumani\|shahri\)\$\/, ''\)/, 'must strip the "tumani"/"shahri" suffix before comparing');
+  // 2026-12-27: qo'shimchani va BTS/EMU'dagi boshqacha yozuvni endi bitta umumiy districtKind() ajratadi.
+  assert.match(app, /function districtKind\(/, 'must be a real reusable helper, not inline duplicated logic');
+  assert.match(app, /same = options\.filter\(d => districtKind\(d\)\.base === want\.base\)/, 'must compare without the "tumani"/"shahri" suffix');
   assert.match(app, /function findMatchingDistrictOption\(options, previousValue\)/);
 
   // 11-band: the match/restore logic now lives in the shared

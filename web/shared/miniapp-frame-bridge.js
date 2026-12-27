@@ -86,6 +86,6 @@
     if (!parentOrigin) return;
     window.parent.postMessage({ bridge: 'ustore-miniapp-v1', type: 'APP_READY', kind, nonce }, parentOrigin);
   }
-  window.USTORE_FRAME_BRIDGE = Object.freeze({ kind, ready, request, navigate, appReady, get initialRoute() { return initialRoute; }, get authenticated() { return authenticated; } });
+  window.USTORE_FRAME_BRIDGE = Object.freeze({ kind, ready, request, navigate, appReady, get initialRoute() { return initialRoute; }, /* namuna do'konda mehmon ham o'z nusxasida mijoz */ get authenticated() { return authenticated || window.UDemo?.on === true; }, get signedIn() { return authenticated; } });
   window.parent.postMessage({ bridge: 'ustore-miniapp-v1', type: 'HELLO', kind }, '*');
 })();

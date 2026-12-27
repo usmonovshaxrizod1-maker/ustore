@@ -83,7 +83,13 @@ const DISTRICT_BASE_ALIASES: Record<string, string> = {
   // BTS "Mirobod", EMU "Mirabad" — bir xil Toshkent tumani, ikki provider
   // ikki xil talaffuz/yozuvda beradi. "mirobod" kanonik sifatida tanlandi.
   "mirabad": "mirobod",
+  // BTS va EMU bitta tumanni ikki xil yozgan boshqa nomlar (619 filial ro'yxati bo'yicha, 2026-12-27).
+  akkurgan: "oqqo'rg'on", pskent: "piskent", shaxrixon: "shahrixon", kuva: "quva", uchkuprik: "uchko'prik", angar: "angor",
+  xonka: "xonqa", xazorasp: "hazorasp", xozorasp: "hazorasp", "qo'nlikul": "qanliko'l", taqiyatosh: "taxiatosh", ellikqala: "ellikqal'a",
+  tayloq: "toyloq", "qo'shrobot": "qo'shrabot", "sh.rashidov": "sharof rashidov",
 };
+// Bular faqat shahar: ro'yxatda "Yangiyer tumani" deb kelsa ham shahar deb olinadi.
+const CITY_ONLY = new Set(["yangiyer", "shirin", "nurafshon"]);
 function districtParts(raw: unknown): { base: string; kind: "city" | "district" | "generic"; key: string; labelBase: string } {
   let source = String(raw ?? "").trim().replace(/[ʻʼ‘’`]/g, "'").replace(/\s+/g, " ");
   let normalized = source.toLocaleLowerCase("uz");
@@ -92,9 +98,10 @@ function districtParts(raw: unknown): { base: string; kind: "city" | "district" 
   normalized = normalized.replace(/\.\s+/g, ".");
   let kind: "city" | "district" | "generic" = "generic";
   if (/\s+(?:shahar|shahri)$/.test(normalized)) { kind = "city"; normalized = normalized.replace(/\s+(?:shahar|shahri)$/, ""); }
-  else if (/\s+(?:tuman|tumani)$/.test(normalized)) { kind = "district"; normalized = normalized.replace(/\s+(?:tuman|tumani)$/, ""); }
+  else if (/\s+(?:tuman|tumani|district)$/.test(normalized)) { kind = "district"; normalized = normalized.replace(/\s+(?:tuman|tumani|district)$/, ""); }
   normalized = normalized.trim();
   normalized = DISTRICT_BASE_ALIASES[normalized] || normalized;
+  if (CITY_ONLY.has(normalized)) kind = "city";
   const labelBase = normalized.split(" ").map((part) => part ? part[0].toLocaleUpperCase("uz") + part.slice(1) : part).join(" ");
   return { base: normalized, kind, key: `${normalized}|${kind}`, labelBase };
 }
@@ -1676,6 +1683,7 @@ async function publicWebBoot(db: any, shopId: string) {
     fulfillmentConfig,
     designSettings: { themeId: designR.data?.theme_id || "minimal", colors: sanitizeDesignColors(designR.data?.colors), style: readShopStyle(designR.data?.style) },
     homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style), shopOpen: isShopOpen(designR.data),
+    hallUntil: designR.data?.hall_until || null, demo: designR.data?.demo === true,
     legalDocuments: legalDocuments.filter((d: any) => d.enabled),
   };
 }
@@ -4000,6 +4008,23 @@ const WEB_ADMIN_ACTIONS = new Set(Object.keys(WEB_ADMIN_ACTION_PERMISSIONS));
 // The classic Shop UI is shared by Telegram and the browser. Browser requests
 // may enter the legacy action switch only for this explicit customer surface;
 // tenant and account identity are still resolved from Origin + UStoreSession.
+// Namuna do'kon (design_settings.demo): mijozning yozuvlari o'z brauzerida qoladi (ustore-demo.js).
+// Eski yoki o'zgartirilgan sahifa baribir yuborsa, server qabul qilmaydi: hamma doim asl holatni ko'radi.
+const DEMO_BLOCKED_ACTIONS = new Set([
+  "create_order", "guest_create_order", "cancel_order", "confirm_order_received", "update_profile",
+  "toggle_favorite", "record_product_view", "save_cart_snapshot", "save_checkout_draft", "save_review", "get_review_photo_url",
+  "create_support_ticket", "send_support_message", "close_support_ticket", "get_support_attachment_upload_url", "finalize_support_attachment_upload",
+  "get_payment_receipt_upload_url", "finalize_payment_receipt", "upload_payment_receipt", "subscribe_stock_notification", "unsubscribe_stock_notification",
+  "web_cart_merge_guest", "web_cart_replace", "web_cart_clear", "web_cart_mutate", "web_profile_update", "web_favorite_set",
+  "web_order_cancel", "web_order_confirm_received", "web_support_upload_prepare", "web_support_send", "web_order_create", "web_payment_start",
+]);
+async function demoShopBlocks(db: any, shopId: string, action: string) {
+  if (!DEMO_BLOCKED_ACTIONS.has(action)) return false;
+  const { data, error } = await db.from("design_settings").select("demo").eq("shop_id", shopId).maybeSingle();
+  if (error) throw error;
+  return data?.demo === true;
+}
+
 const WEB_SHARED_CUSTOMER_ACTIONS = new Set([
   "boot", "get_catalog", "get_favorites", "toggle_favorite", "get_recent_views", "record_product_view",
   "get_my_orders", "cancel_order", "confirm_order_received", "create_order", "update_profile",
@@ -4264,6 +4289,7 @@ Deno.serve(async (req: Request) => {
       const principalResult = await resolveWebShopPrincipal(db, tenantResult.tenant.shopId, sessionResult.session.accountId, PLATFORM_SUPER_ADMIN_ID);
       if (!principalResult.ok) return json({ error: principalResult.error }, principalResult.status);
       if (principalResult.principal.appUser?.is_blocked) return json({ error: "forbidden" }, 403);
+      if (!["OWNER", "STAFF"].includes(String(principalResult.principal.actor?.shopRole)) && await demoShopBlocks(db, tenantResult.tenant.shopId, String(action))) return json({ error: "demo_shop" }, 403);
       const result: any = await handleWebPrivateShopAction(db, tenantResult.tenant.shopId, principalResult.principal, String(action), payload || {}, tenantResult.tenant, BOT_TOKEN_MASTER_KEY);
       if (result?.__error) {
         const { __error, __status, ...details } = result;
@@ -4547,6 +4573,7 @@ Deno.serve(async (req: Request) => {
     // shop_memberships instead of the old flat admins table.
     const isAdmin = isPlatformSuperAdmin || !!membershipRow;
     const isSuperAdmin = isPlatformSuperAdmin;
+    if (!isAdmin && await demoShopBlocks(db, shopId, String(action))) return json({ error: "demo_shop" }, 403);
 
     function requireAdmin() { if (!isAdmin) throw new Error("forbidden:not_admin"); }
     function requireSuperAdmin() { if (!isSuperAdmin) throw new Error("forbidden:not_super_admin"); }
@@ -5140,7 +5167,7 @@ Deno.serve(async (req: Request) => {
           },
           homeView: readHomeView(designR.data), shopStyle: readShopStyle(designR.data?.style),
           shopOpen: isShopOpen(designR.data), setup: isAdmin ? readShopSetup(designR.data) : null,
-          hallUntil: designR.data?.hall_until || null, ...(isAdmin ? { hallTried: !!designR.data?.hall_tried_at, hallOffer: Deno.env.get('USTORE_HALL_OFFER') === 'on' } : {}),
+          hallUntil: designR.data?.hall_until || null, demo: designR.data?.demo === true, ...(isAdmin ? { hallTried: !!designR.data?.hall_tried_at, hallOffer: Deno.env.get('USTORE_HALL_OFFER') === 'on' } : {}),
           legalDocuments: isAdmin ? legalDocuments : legalDocuments.filter((d: any) => d.enabled),
           legalConsentRequired,
           profile: selfRow?.phone ? {
